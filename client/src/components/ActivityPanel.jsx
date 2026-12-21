@@ -3,7 +3,7 @@ import { api } from '../lib/api.js';
 import ActivityList from './ActivityList.jsx';
 
 export default function ActivityPanel({ ctx }) {
-  const q = useQuery({ queryKey: ['activity', ctx.matterId], queryFn: () => api.get(`/api/matters/${ctx.matterId}/activity`) });
+  const q = useQuery({ queryKey: ['activity', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/activity`) });
   if (q.isLoading) return <p>Loading…</p>;
   if (q.error) return <p className="error">{q.error.message}</p>;
   return (

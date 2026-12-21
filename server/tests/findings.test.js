@@ -19,7 +19,7 @@ const text = (b) => (b?.runs || []).map((r) => r.text).join('');
 const acq = () => ids.matters['A-ACQ-001'];
 const f01 = () => ids.files['01_acquisition_agreement_v1.docx'];
 const f02 = () => ids.files['02_commercial_terms.pdf'];
-const table = async (files, who = 'arjun') => (await u[who].get(`/api/matters/${acq()}/review-table?files=${files.join(',')}`)).body;
+const table = async (files, who = 'arjun') => (await u[who].get(`/matters/${acq()}/review-table?files=${files.join(',')}`)).body;
 const field = (t, name) => t.fields.find((f) => f.field === name);
 
 beforeAll(async () => {
@@ -63,21 +63,21 @@ describe('review table from the first agreement (01) and commercial terms (02)',
     const f = field(await table([f01(), f02()]), 'effective_date');
     for (const v of f.values) {
       const c = v.citations[0];
-      const paras = (await u.arjun.get(`/api/files/${c.source.fileId}/paragraphs`)).body.paragraphs;
+      const paras = (await u.arjun.get(`/files/${c.source.fileId}/paragraphs`)).body.paragraphs;
       const p = paras.find((x) => x.idx === c.source.paragraphIdx);
       expect(p.text).toContain(c.sentence);
     }
   });
 
   it('people outside the case cannot read the table (same 404)', async () => {
-    expect((await u.leena.get(`/api/matters/${acq()}/review-table`)).status).toBe(404);
-    expect((await u.nisha.get(`/api/matters/${ids.matters['A-RESTRICTED-002']}/review-table`)).status).toBe(404);
+    expect((await u.leena.get(`/matters/${acq()}/review-table`)).status).toBe(404);
+    expect((await u.nisha.get(`/matters/${ids.matters['A-RESTRICTED-002']}/review-table`)).status).toBe(404);
   });
 });
 
 describe('lawyer correction', () => {
   it('Arjun enters INR 4,000,000: shown as a lawyer correction, originals and sources stay visible, no approval created', async () => {
-    const r = await u.arjun.post(`/api/matters/${acq()}/corrections`).send({ field: 'liability_cap', value: 'INR 4,000,000', note: 'Client instruction 19 June' });
+    const r = await u.arjun.post(`/matters/${acq()}/corrections`).send({ field: 'liability_cap', value: 'INR 4,000,000', note: 'Client instruction 19 June' });
     expect(r.status).toBe(201);
     const f = field(await table([f01(), f02()]), 'liability_cap');
     expect(f.correction).toMatchObject({ kind: 'lawyer_correction', display: 'INR 4,000,000', createdByName: expect.stringMatching(/Arjun/), source: null });
@@ -87,39 +87,39 @@ describe('lawyer correction', () => {
   });
 
   it('a newer correction replaces the old one, which stays in history; withdraw works', async () => {
-    await u.maya.post(`/api/matters/${acq()}/corrections`).send({ field: 'liability_cap', value: '4500000' });
+    await u.maya.post(`/matters/${acq()}/corrections`).send({ field: 'liability_cap', value: '4500000' });
     let f = field(await table([f01()]), 'liability_cap');
     expect(f.correction.display).toBe('INR 4,500,000');
     expect(f.correctionHistory).toHaveLength(2);
-    expect((await u.maya.post(`/api/findings/${f.correction.id}/withdraw`)).status).toBe(200);
+    expect((await u.maya.post(`/findings/${f.correction.id}/withdraw`)).status).toBe(200);
     f = field(await table([f01()]), 'liability_cap');
     expect(f.correction).toBeNull();
     expect(f.correctionHistory.every((c) => c.withdrawnAt)).toBe(true);
   });
 
   it('rejects values it cannot read, and reviewers cannot enter corrections', async () => {
-    expect((await u.arjun.post(`/api/matters/${acq()}/corrections`).send({ field: 'notice_period', value: 'soon' })).status).toBe(400);
-    expect((await u.arjun.post(`/api/matters/${acq()}/corrections`).send({ field: 'notice_period', value: '0' })).status).toBe(400);
-    expect((await u.kabir.post(`/api/matters/${acq()}/corrections`).send({ field: 'liability_cap', value: '4000000' })).status).toBe(404);
+    expect((await u.arjun.post(`/matters/${acq()}/corrections`).send({ field: 'notice_period', value: 'soon' })).status).toBe(400);
+    expect((await u.arjun.post(`/matters/${acq()}/corrections`).send({ field: 'notice_period', value: '0' })).status).toBe(400);
+    expect((await u.kabir.post(`/matters/${acq()}/corrections`).send({ field: 'liability_cap', value: '4000000' })).status).toBe(404);
   });
 });
 
 describe('references after moving a cited clause, deleting a commented paragraph and importing 07', () => {
   let branchId;
   let file07;
-  const head = async () => (await u.arjun.get(`/api/branches/${branchId}`)).body.head;
-  const send = (ops) => u.arjun.post(`/api/branches/${branchId}/ops`).send({ opId: crypto.randomUUID(), ops });
-  const refs = async () => (await u.arjun.get(`/api/branches/${branchId}/references`)).body;
+  const head = async () => (await u.arjun.get(`/branches/${branchId}`)).body.head;
+  const send = (ops) => u.arjun.post(`/branches/${branchId}/ops`).send({ opId: crypto.randomUUID(), ops });
+  const refs = async () => (await u.arjun.get(`/branches/${branchId}/references`)).body;
 
   beforeAll(() => { branchId = ids.branches['01_acquisition_agreement_v1.docx']; });
 
   it('setup: values read from the draft, and Kabir comments on the confidentiality paragraph', async () => {
-    const r = await u.arjun.post(`/api/branches/${branchId}/findings`);
+    const r = await u.arjun.post(`/branches/${branchId}/findings`);
     expect(r.status).toBe(201);
     expect(r.body.count).toBe(2); // effective date + liability cap
     const h = await head();
     const conf = h.content.blocks.find((b) => /^Each party shall protect/.test(text(b)));
-    expect((await u.kabir.post(`/api/branches/${branchId}/comments`).send({ blockId: conf.blockId, body: 'Is three years enough?' })).status).toBe(201);
+    expect((await u.kabir.post(`/branches/${branchId}/comments`).send({ blockId: conf.blockId, body: 'Is three years enough?' })).status).toBe(201);
     const x = await refs();
     expect(x.citations.filter((c) => c.source.type === 'draft').every((c) => c.source.state === 'valid')).toBe(true);
   });
@@ -151,14 +151,14 @@ describe('references after moving a cited clause, deleting a commented paragraph
     expect(c.source.state).toBe('changed');
     expect(c.needsReview).toBe(true);
     // The citation still opens the exact version it was read from.
-    const rev = await u.arjun.get(`/api/revisions/${c.source.revisionId}`);
+    const rev = await u.arjun.get(`/revisions/${c.source.revisionId}`);
     expect(rev.status).toBe(200);
     expect(rev.body.revision.content.blocks.find((b) => b.blockId === c.source.blockId).runs[0].text).toContain('INR 3,000,000');
   });
 
   it('importing 07 as the replacement for 01 does not redirect 01 citations: they show "Older version" and still open', async () => {
     const buf = await fs.readFile(path.join(config.sampleDataDir, 'sources', '07_acquisition_agreement_v2.docx'));
-    const up = await u.arjun.post(`/api/matters/${acq()}/files`).field('replacesFileId', f01()).attach('file', buf, '07_acquisition_agreement_v2.docx');
+    const up = await u.arjun.post(`/matters/${acq()}/files`).field('replacesFileId', f01()).attach('file', buf, '07_acquisition_agreement_v2.docx');
     expect(up.status).toBe(201);
     file07 = up.body.fileId;
     const f = field(await table([f01(), f02(), file07]), 'effective_date');
@@ -167,7 +167,7 @@ describe('references after moving a cited clause, deleting a commented paragraph
     expect(c01.source.state).toBe('older_version');
     const c07 = f.values.find((v) => v.valueNorm === '2027-07-01').citations.find((c) => c.source.fileId === file07);
     expect(c07.source).toMatchObject({ sourceId: 'SRC-AGREEMENT', sourceRevision: 2, state: 'current' });
-    expect((await u.arjun.get(`/api/files/${f01()}/preview`)).status).toBe(200);
+    expect((await u.arjun.get(`/files/${f01()}/preview`)).status).toBe(200);
     const refsNow = await refs();
     expect(refsNow.citations.find((x) => x.source.fileId === f01() && x.field === 'effective_date').source.state).toBe('older_version');
     // 07 adds a 30-day notice period.

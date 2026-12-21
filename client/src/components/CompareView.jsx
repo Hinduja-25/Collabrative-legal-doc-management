@@ -18,7 +18,7 @@ export function Diff({ diff }) {
 }
 
 export default function CompareView({ from, to, onBack }) {
-  const q = useQuery({ queryKey: ['compare', from, to], queryFn: () => api.get(`/api/compare?from=${from}&to=${to}`) });
+  const q = useQuery({ queryKey: ['compare', from, to], queryFn: () => api.get(`/compare?from=${from}&to=${to}`) });
   if (q.isLoading) return <p>Comparing…</p>;
   if (q.error) return <p className="error">{q.error.message}</p>;
   const { rows } = q.data;

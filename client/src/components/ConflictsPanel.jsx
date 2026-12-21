@@ -26,7 +26,7 @@ function Conflict({ c, canResolve, onResolved }) {
     setBusy(true);
     setError(null);
     try {
-      await api.post(`/api/conflicts/${c.id}/resolve`, { choice, text, reason: reason || undefined });
+      await api.post(`/conflicts/${c.id}/resolve`, { choice, text, reason: reason || undefined });
       onResolved();
     } catch (e) {
       setError(e.message);

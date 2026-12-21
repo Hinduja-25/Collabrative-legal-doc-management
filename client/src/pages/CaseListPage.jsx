@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { ROLE_LABEL } from '../lib/format.js';
 
 export default function CaseListPage() {
-  const q = useQuery({ queryKey: ['matters'], queryFn: () => api.get('/api/matters') });
+  const q = useQuery({ queryKey: ['matters'], queryFn: () => api.get('/matters') });
   if (q.isLoading) return <div className="page">Loading…</div>;
   if (q.error) return <div className="page error">{q.error.message}</div>;
   const byFirm = {};

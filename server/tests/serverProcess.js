@@ -20,7 +20,7 @@ export async function startServer(extraEnv = {}) {
   for (let i = 0; i < 100; i++) {
     if (child.exitCode !== null) throw new Error(`server exited: ${stderr}`);
     try {
-      const r = await fetch(`${base}/api/health`);
+      const r = await fetch(`${base}/health`);
       if (r.ok) break;
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 100));
@@ -40,7 +40,7 @@ export async function startServer(extraEnv = {}) {
 }
 
 export async function httpLogin(base, email, password) {
-  const r = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const r = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
   if (!r.ok) throw new Error(`login ${r.status}`);
   const cookie = r.headers.get('set-cookie').split(';')[0];
   const call = async (method, url, body) => {

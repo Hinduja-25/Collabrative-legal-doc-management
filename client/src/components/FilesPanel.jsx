@@ -9,7 +9,7 @@ import SearchResults from './SearchResults.jsx';
 export default function FilesPanel({ ctx }) {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tree = useQuery({ queryKey: ['tree', ctx.matterId], queryFn: () => api.get(`/api/matters/${ctx.matterId}/tree`) });
+  const tree = useQuery({ queryKey: ['tree', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/tree`) });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
@@ -55,7 +55,7 @@ export default function FilesPanel({ ctx }) {
               e.preventDefault();
               if (search.trim().length < 2) return;
               try {
-                setResults((await api.get(`/api/matters/${ctx.matterId}/search${qs({ q: search.trim() })}`)).results);
+                setResults((await api.get(`/matters/${ctx.matterId}/search${qs({ q: search.trim() })}`)).results);
               } catch (err) {
                 setError(err.message);
               }
@@ -130,11 +130,11 @@ function FolderRow({ folder, folders, manage, act, folderPath }) {
         <span className="actions">
           <button className="btn small" onClick={() => {
             const name = window.prompt('Rename folder', folder.name);
-            if (name) act(() => api.patch(`/api/folders/${folder.id}`, { name }));
+            if (name) act(() => api.patch(`/folders/${folder.id}`, { name }));
           }}>Rename</button>
           <select
             value=""
-            onChange={(e) => e.target.value && act(() => api.patch(`/api/folders/${folder.id}`, { parentId: e.target.value === 'ROOT' ? null : e.target.value }))}
+            onChange={(e) => e.target.value && act(() => api.patch(`/folders/${folder.id}`, { parentId: e.target.value === 'ROOT' ? null : e.target.value }))}
           >
             <option value="">Move to…</option>
             <option value="ROOT">(top level)</option>
@@ -155,14 +155,14 @@ function FileRow({ file, folders, openFile, openFileId, manage, act, folderPath,
       {file.status === 'superseded' && <span className="badge warn">Older version</span>}
       {file.status === 'archived' && <span className="badge">Archived</span>}
       <span className="actions">
-        <a className="btn small" href={`/api/files/${file.id}/download`}>Download</a>
+        <a className="btn small" href={`/files/${file.id}/download`}>Download</a>
         {manage && (
           <>
             <button className="btn small" onClick={() => {
               const name = window.prompt('Rename file', file.name);
-              if (name) act(() => api.patch(`/api/files/${file.id}`, { name }));
+              if (name) act(() => api.patch(`/files/${file.id}`, { name }));
             }}>Rename</button>
-            <select value="" onChange={(e) => e.target.value && act(() => api.patch(`/api/files/${file.id}`, { folderId: e.target.value === 'ROOT' ? null : e.target.value }))}>
+            <select value="" onChange={(e) => e.target.value && act(() => api.patch(`/files/${file.id}`, { folderId: e.target.value === 'ROOT' ? null : e.target.value }))}>
               <option value="">Move to…</option>
               <option value="ROOT">(top level)</option>
               {folders.map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
@@ -182,10 +182,10 @@ function FileRow({ file, folders, openFile, openFileId, manage, act, folderPath,
                     const fd = new FormData();
                     fd.append('file', f);
                     fd.append('replacesFileId', file.id);
-                    act(() => api.upload(`/api/matters/${ctx.matterId}/files`, fd), `Uploaded ${f.name} as a newer version. The older file is kept.`);
+                    act(() => api.upload(`/matters/${ctx.matterId}/files`, fd), `Uploaded ${f.name} as a newer version. The older file is kept.`);
                   }}
                 />
-                <button className="btn small" onClick={() => window.confirm('Archive this file? It stays readable and labelled “Archived”.') && act(() => api.post(`/api/files/${file.id}/archive`))}>Archive</button>
+                <button className="btn small" onClick={() => window.confirm('Archive this file? It stays readable and labelled “Archived”.') && act(() => api.post(`/files/${file.id}/archive`))}>Archive</button>
               </>
             )}
           </>
@@ -209,7 +209,7 @@ function UploadForm({ ctx, folders, folderPath, act }) {
         fd.append('file', f);
         if (folderId) fd.append('folderId', folderId);
         act(async () => {
-          const res = await api.upload(`/api/matters/${ctx.matterId}/files`, fd);
+          const res = await api.upload(`/matters/${ctx.matterId}/files`, fd);
           ref.current.value = '';
           return res;
         }, `Uploaded ${f.name}`);
@@ -235,7 +235,7 @@ function NewFolderForm({ ctx, folders, folderPath, act }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        act(() => api.post(`/api/matters/${ctx.matterId}/folders`, { name: name.trim(), parentId: parentId || null }));
+        act(() => api.post(`/matters/${ctx.matterId}/folders`, { name: name.trim(), parentId: parentId || null }));
         setName('');
       }}
     >

@@ -145,7 +145,7 @@ describe('live editing on one branch', () => {
 
   it('when Maya removes Nisha: her tab is told, live updates stop, and her edits and re-joins are refused', async () => {
     const told = next(nisha, 'access:changed');
-    const res = await u.maya.delete(`/api/matters/${ids.matters['A-ACQ-001']}/members/${u.nisha.userId}`);
+    const res = await u.maya.delete(`/matters/${ids.matters['A-ACQ-001']}/members/${u.nisha.userId}`);
     expect(res.status).toBe(200);
     expect((await told).type).toBe('removed');
     const quiet = none(nisha, 'doc:changed');
@@ -161,7 +161,7 @@ describe('live editing on one branch', () => {
   it('after logout the same socket can no longer edit', async () => {
     const s = await connect(u.arjun);
     expect((await call(s, 'branch:join', { branchId: branchA() })).ok).toBe(true);
-    await u.arjun.post('/api/auth/logout');
+    await u.arjun.post('/auth/logout');
     const r = await call(s, 'doc:ops', { branchId: branchA(), opId: crypto.randomUUID(), ops: [] });
     expect(r).toMatchObject({ ok: false, status: 401 });
   });

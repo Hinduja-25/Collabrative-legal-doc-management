@@ -10,7 +10,7 @@ const STATE_LABEL = {
 
 // Case overview: documents with their branches, review requests, team, recent activity.
 export default function DocumentsPanel({ ctx }) {
-  const q = useQuery({ queryKey: ['overview', ctx.matterId], queryFn: () => api.get(`/api/matters/${ctx.matterId}/overview`) });
+  const q = useQuery({ queryKey: ['overview', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/overview`) });
   if (q.isLoading) return <p>Loading…</p>;
   if (q.error) return <p className="error">{q.error.message}</p>;
   const { documents, reviews, members, activity } = q.data;

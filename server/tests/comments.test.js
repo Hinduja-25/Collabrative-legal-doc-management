@@ -11,9 +11,9 @@ let ids;
 let u;
 const text = (b) => (b?.runs || []).map((r) => r.text).join('');
 const branchId = () => ids.branches['01_acquisition_agreement_v1.docx'];
-const head = async () => (await u.arjun.get(`/api/branches/${branchId()}`)).body.head;
-const comments = async (who = 'kabir') => (await u[who].get(`/api/branches/${branchId()}/comments`)).body.comments;
-const send = (who, ops) => u[who].post(`/api/branches/${branchId()}/ops`).send({ opId: crypto.randomUUID(), ops });
+const head = async () => (await u.arjun.get(`/branches/${branchId()}`)).body.head;
+const comments = async (who = 'kabir') => (await u[who].get(`/branches/${branchId()}/comments`)).body.comments;
+const send = (who, ops) => u[who].post(`/branches/${branchId()}/ops`).send({ opId: crypto.randomUUID(), ops });
 
 beforeAll(async () => {
   ids = await resetDb();
@@ -24,42 +24,42 @@ describe('creating comments', () => {
   it('Kabir comments on a whole paragraph and on a passage; both record document, branch, version and location', async () => {
     const h = await head();
     const cap = h.content.blocks.find((b) => /INR 3,000,000/.test(text(b)));
-    const r1 = await u.kabir.post(`/api/branches/${branchId()}/comments`).send({ blockId: cap.blockId, body: 'Please confirm the cap with the client.' });
+    const r1 = await u.kabir.post(`/branches/${branchId()}/comments`).send({ blockId: cap.blockId, body: 'Please confirm the cap with the client.' });
     expect(r1.status).toBe(201);
     expect(r1.body.comment).toMatchObject({ target: 'paragraph', blockId: cap.blockId, branchId: branchId(), revisionId: h.id, revisionSeq: h.seq, status: 'open', anchorState: 'ok', authorName: expect.stringMatching(/Kabir/) });
     expect(r1.body.comment.documentId).toBe(ids.documents['01_acquisition_agreement_v1.docx']);
 
     const start = text(cap).indexOf('INR 3,000,000');
-    const r2 = await u.kabir.post(`/api/branches/${branchId()}/comments`).send({ blockId: cap.blockId, start, end: start + 'INR 3,000,000'.length, body: 'Client asked for 4,000,000?' });
+    const r2 = await u.kabir.post(`/branches/${branchId()}/comments`).send({ blockId: cap.blockId, start, end: start + 'INR 3,000,000'.length, body: 'Client asked for 4,000,000?' });
     expect(r2.status).toBe(201);
     expect(r2.body.comment).toMatchObject({ target: 'passage', quote: 'INR 3,000,000', start, end: start + 13 });
   });
 
   it('rejects anchors that are not in the current version', async () => {
-    expect((await u.kabir.post(`/api/branches/${branchId()}/comments`).send({ blockId: 'b_doesnotexist', body: 'x' })).status).toBe(400);
+    expect((await u.kabir.post(`/branches/${branchId()}/comments`).send({ blockId: 'b_doesnotexist', body: 'x' })).status).toBe(400);
     const h = await head();
     const b = h.content.blocks[0];
-    expect((await u.kabir.post(`/api/branches/${branchId()}/comments`).send({ blockId: b.blockId, start: 0, end: 9999, body: 'x' })).status).toBe(400);
+    expect((await u.kabir.post(`/branches/${branchId()}/comments`).send({ blockId: b.blockId, start: 0, end: 9999, body: 'x' })).status).toBe(400);
   });
 
   it('people outside the case cannot read or add comments (same 404 as not found)', async () => {
-    expect((await u.leena.get(`/api/branches/${branchId()}/comments`)).status).toBe(404);
+    expect((await u.leena.get(`/branches/${branchId()}/comments`)).status).toBe(404);
     const h = await head();
-    expect((await u.leena.post(`/api/branches/${branchId()}/comments`).send({ blockId: h.content.blocks[0].blockId, body: 'x' })).status).toBe(404);
+    expect((await u.leena.post(`/branches/${branchId()}/comments`).send({ blockId: h.content.blocks[0].blockId, body: 'x' })).status).toBe(404);
     const [c] = await comments();
-    expect((await u.leena.post(`/api/comments/${c.id}/resolve`)).status).toBe(404);
+    expect((await u.leena.post(`/comments/${c.id}/resolve`)).status).toBe(404);
   });
 });
 
 describe('resolve and reopen', () => {
   it('Kabir resolves and reopens; history is kept; replies work', async () => {
     const [c] = await comments();
-    const res = await u.kabir.post(`/api/comments/${c.id}/resolve`);
+    const res = await u.kabir.post(`/comments/${c.id}/resolve`);
     expect(res.body.comment.status).toBe('resolved');
-    expect((await u.kabir.post(`/api/comments/${c.id}/resolve`)).status).toBe(409);
-    const re = await u.kabir.post(`/api/comments/${c.id}/reopen`);
+    expect((await u.kabir.post(`/comments/${c.id}/resolve`)).status).toBe(409);
+    const re = await u.kabir.post(`/comments/${c.id}/reopen`);
     expect(re.body.comment.status).toBe('open');
-    const rep = await u.arjun.post(`/api/comments/${c.id}/replies`).send({ body: 'Checking with the client.' });
+    const rep = await u.arjun.post(`/comments/${c.id}/replies`).send({ body: 'Checking with the client.' });
     expect(rep.status).toBe(201);
     expect(rep.body.comment.events.map((e) => e.action)).toEqual(['created', 'resolved', 'reopened', 'replied']);
   });

@@ -22,7 +22,7 @@ import CompareView from '../components/CompareView.jsx';
 export default function DocumentPage() {
   const { documentId } = useParams();
   const [params, setParams] = useSearchParams();
-  const q = useQuery({ queryKey: ['document', documentId], queryFn: () => api.get(`/api/documents/${documentId}`) });
+  const q = useQuery({ queryKey: ['document', documentId], queryFn: () => api.get(`/documents/${documentId}`) });
   if (q.isLoading) return <div className="page">Loading…</div>;
   if (q.error) return <div className="page"><h2>Not found</h2><p className="muted">This document does not exist or you do not have access to it.</p><UnsentWork documentId={documentId} /></div>;
   const { document: doc, matter, role, permissions, branches, originFile } = q.data;
@@ -110,11 +110,11 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
   const [hint, setHint] = useState(null);
   const q = useQuery({
     queryKey: ['branch', branchId],
-    queryFn: () => api.get(`/api/branches/${branchId}`),
+    queryFn: () => api.get(`/branches/${branchId}`),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
-  const cq = useQuery({ queryKey: ['comments', branchId], queryFn: () => api.get(`/api/branches/${branchId}/comments`) });
+  const cq = useQuery({ queryKey: ['comments', branchId], queryFn: () => api.get(`/branches/${branchId}/comments`) });
   const comments = useMemo(() => cq.data?.comments || [], [cq.data]);
   const [conflicts, setConflicts] = useState([]);
   useEffect(() => { if (q.data) setConflicts(q.data.conflicts || []); }, [q.data]);
@@ -124,7 +124,7 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
   const live = useLiveBranch(branchId, editorRef, { onComments: refreshComments, onConflicts: () => onConflictsRef.current?.() });
   const peers = useMemo(() => live.users.filter((p) => p.userId !== user?.id || false), [live.users, user]);
   const onConflicts = useCallback(async () => {
-    const r = await api.get(`/api/branches/${branchId}/conflicts`).catch(() => null);
+    const r = await api.get(`/branches/${branchId}/conflicts`).catch(() => null);
     if (r) setConflicts(r.conflicts);
   }, [branchId]);
   const onConflictsRef = useRef(onConflicts);
@@ -192,14 +192,14 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
                 const note = window.prompt('Change note for this saved version:');
                 if (!note) return;
                 try {
-                  await api.post(`/api/branches/${branch.id}/checkpoints`, { note });
+                  await api.post(`/branches/${branch.id}/checkpoints`, { note });
                   qc.invalidateQueries({ queryKey: ['history', documentId] });
                   setSide('history');
                 } catch (e) { setHint(e.message); }
               }}
             >💾 Save version</button>
           )}
-          <a className="btn small" href={`/api/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
+          <a className="btn small" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
         </div>
       </div>
       {hint && <div className="banner info">{hint}</div>}
@@ -284,7 +284,7 @@ function Presence({ users, me }) {
 
 // Any file of the case shown beside the draft (PDF original or extracted text).
 function SourcePane({ matterId, defaultFileId }) {
-  const tree = useQuery({ queryKey: ['tree', matterId], queryFn: () => api.get(`/api/matters/${matterId}/tree`) });
+  const tree = useQuery({ queryKey: ['tree', matterId], queryFn: () => api.get(`/matters/${matterId}/tree`) });
   const [fileId, setFileId] = useState(defaultFileId || null);
   const files = tree.data?.files || [];
   const current = fileId || files[0]?.id;
@@ -305,7 +305,7 @@ function SourcePane({ matterId, defaultFileId }) {
 
 // One exact saved version, read-only (citations open this, never "the latest").
 function RevisionView({ revisionId, blockId, sentence, onBack }) {
-  const q = useQuery({ queryKey: ['revision', revisionId], queryFn: () => api.get(`/api/revisions/${revisionId}`) });
+  const q = useQuery({ queryKey: ['revision', revisionId], queryFn: () => api.get(`/revisions/${revisionId}`) });
   useEffect(() => {
     if (q.data && blockId) setTimeout(() => document.querySelector(`.revision-view [data-block-id="${CSS.escape(blockId)}"]`)?.scrollIntoView({ block: 'center' }), 50);
   }, [q.data, blockId]);
@@ -318,7 +318,7 @@ function RevisionView({ revisionId, blockId, sentence, onBack }) {
         Viewing saved version <strong>v{r.seq}</strong> of “{r.branchName}” by {r.authorName}, {fmtDate(r.createdAt)}
         {r.isHead ? ' (this is the current version)' : ' — the draft has changed since; this view shows the exact cited version'}.{' '}
         <button className="btn small" onClick={onBack}>Back to the live draft</button>
-        <a className="btn small" href={`/api/revisions/${r.id}/export.docx`}>⬇ Export this version (.docx)</a>
+        <a className="btn small" href={`/revisions/${r.id}/export.docx`}>⬇ Export this version (.docx)</a>
       </div>
       <div className="card docx-view revision-view">
         <BlocksView
@@ -356,7 +356,7 @@ function UnsentWork({ documentId }) {
 // Review requests of this document + "Request review" for the current branch.
 function ReviewsStrip({ documentId, branches, branchId, canRequest }) {
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['doc-reviews', documentId], queryFn: () => api.get(`/api/documents/${documentId}/reviews`) });
+  const q = useQuery({ queryKey: ['doc-reviews', documentId], queryFn: () => api.get(`/documents/${documentId}/reviews`) });
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState('');
   const [title, setTitle] = useState('');
@@ -378,7 +378,7 @@ function ReviewsStrip({ documentId, branches, branchId, canRequest }) {
             e.preventDefault();
             setError(null);
             try {
-              const r = await api.post(`/api/documents/${documentId}/reviews`, { sourceBranchId: branchId, targetBranchId: target, title });
+              const r = await api.post(`/documents/${documentId}/reviews`, { sourceBranchId: branchId, targetBranchId: target, title });
               navigate(`/reviews/${r.id}`);
             } catch (err) { setError(err.message); }
           }}

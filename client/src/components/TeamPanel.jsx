@@ -8,10 +8,10 @@ const ROLES = ['partner', 'editor', 'invited_reviewer'];
 export default function TeamPanel({ ctx }) {
   const qc = useQueryClient();
   const manage = can(ctx.permissions, 'manage_members');
-  const members = useQuery({ queryKey: ['members', ctx.matterId], queryFn: () => api.get(`/api/matters/${ctx.matterId}/members`) });
+  const members = useQuery({ queryKey: ['members', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/members`) });
   const invites = useQuery({
     queryKey: ['invites', ctx.matterId],
-    queryFn: () => api.get(`/api/matters/${ctx.matterId}/invitations`),
+    queryFn: () => api.get(`/matters/${ctx.matterId}/invitations`),
     enabled: manage,
   });
   const [error, setError] = useState('');
@@ -45,7 +45,7 @@ export default function TeamPanel({ ctx }) {
                 <td>{m.name}<br /><small className="muted">{m.email}{m.firm_kind === 'guest' ? ' · guest of the firm' : ''}</small></td>
                 <td>
                   {manage ? (
-                    <select value={m.role} onChange={(e) => act(() => api.patch(`/api/matters/${ctx.matterId}/members/${m.id}`, { role: e.target.value }))}>
+                    <select value={m.role} onChange={(e) => act(() => api.patch(`/matters/${ctx.matterId}/members/${m.id}`, { role: e.target.value }))}>
                       {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                     </select>
                   ) : ROLE_LABEL[m.role]}
@@ -55,7 +55,7 @@ export default function TeamPanel({ ctx }) {
                     <button
                       className="btn small danger"
                       onClick={() => window.confirm(`Remove ${m.name} from this case? Their open tabs lose access immediately.`) &&
-                        act(() => api.del(`/api/matters/${ctx.matterId}/members/${m.id}`))}
+                        act(() => api.del(`/matters/${ctx.matterId}/members/${m.id}`))}
                     >Remove</button>
                   </td>
                 )}
@@ -80,7 +80,7 @@ export default function TeamPanel({ ctx }) {
             onSubmit={(e) => {
               e.preventDefault();
               act(async () => {
-                const res = await api.post(`/api/matters/${ctx.matterId}/invitations`, { ...form, expiresInHours: Number(form.expiresInHours) });
+                const res = await api.post(`/matters/${ctx.matterId}/invitations`, { ...form, expiresInHours: Number(form.expiresInHours) });
                 setLink(`${window.location.origin}${res.link}`);
               });
             }}
@@ -108,7 +108,7 @@ export default function TeamPanel({ ctx }) {
                 <li key={i.id}>
                   {i.email} — {ROLE_LABEL[i.role]} · <span className={`badge ${state === 'open' ? 'ok' : ''}`}>{state}</span>{' '}
                   <small className="muted">expires {fmtDate(i.expires_at)}</small>{' '}
-                  {state === 'open' && <button className="btn small" onClick={() => act(() => api.post(`/api/invitations/${i.id}/revoke`))}>Revoke</button>}
+                  {state === 'open' && <button className="btn small" onClick={() => act(() => api.post(`/invitations/${i.id}/revoke`))}>Revoke</button>}
                 </li>
               );
             })}

@@ -25,7 +25,7 @@ export async function resetDb() {
 /** Returns a supertest agent that keeps the session cookie of `who`. */
 export async function loginAs(who) {
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/login').send({ email: EMAIL[who], password: TEST_PASSWORDS[REF[who]] });
+  const res = await agent.post('/auth/login').send({ email: EMAIL[who], password: TEST_PASSWORDS[REF[who]] });
   if (res.status !== 200) throw new Error(`login failed for ${who}: ${res.status}`);
   agent.userId = res.body.user.id;
   agent.cookie = res.headers['set-cookie']?.[0]?.split(';')[0];

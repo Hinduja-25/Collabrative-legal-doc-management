@@ -6,7 +6,7 @@ import SearchResults from '../components/SearchResults.jsx';
 export default function SearchPage() {
   const [params] = useSearchParams();
   const q = params.get('q') || '';
-  const res = useQuery({ queryKey: ['search', q], queryFn: () => api.get(`/api/search${qs({ q })}`), enabled: q.length >= 2 });
+  const res = useQuery({ queryKey: ['search', q], queryFn: () => api.get(`/search${qs({ q })}`), enabled: q.length >= 2 });
   return (
     <div className="page">
       <Link to="/">← My cases</Link>

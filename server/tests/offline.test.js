@@ -148,7 +148,7 @@ describe('access removed while offline', () => {
     n.offline = true;
     edit(n, /aggregate liability/, (t) => t.replace('INR 3,000,000', 'INR 3,500,000'));
     await sync(n);
-    const res = await u.maya.delete(`/api/matters/${ids.matters['A-ACQ-001']}/members/${u.nisha.userId}`);
+    const res = await u.maya.delete(`/matters/${ids.matters['A-ACQ-001']}/members/${u.nisha.userId}`);
     expect(res.status).toBe(200);
     n.offline = false;
     n.engine.online = true;
@@ -160,7 +160,7 @@ describe('access removed while offline', () => {
     const head = await currentHead(branch());
     expect(capText(head.content.blocks)).toContain('INR 3,000,000'); // not saved on the server
     // No more reads either.
-    expect((await u.nisha.get(`/api/branches/${branch()}`)).status).toBe(404);
+    expect((await u.nisha.get(`/branches/${branch()}`)).status).toBe(404);
   });
 });
 
@@ -181,22 +181,22 @@ describe('resolving a conflict', () => {
 
   it('use the other wording: a new version is saved, the choice and reason are recorded', async () => {
     const c = await makeConflict();
-    const r = await u.maya.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'use_incoming', reason: 'Client confirmed 5,000,000' });
+    const r = await u.maya.post(`/conflicts/${c.id}/resolve`).send({ choice: 'use_incoming', reason: 'Client confirmed 5,000,000' });
     expect(r.status).toBe(200);
     expect(capText(r.body.head.content.blocks)).toContain('INR 5,000,000');
-    const all = (await u.maya.get(`/api/branches/${branch()}/conflicts?all=1`)).body.conflicts;
+    const all = (await u.maya.get(`/branches/${branch()}/conflicts?all=1`)).body.conflicts;
     expect(all[0]).toMatchObject({ status: 'resolved', resolution: { choice: 'use_incoming', reason: 'Client confirmed 5,000,000' }, resolvedByName: expect.stringMatching(/Maya/) });
     expect(text(all[0].current)).toContain('INR 4,000,000'); // both originals kept in history
-    expect((await u.maya.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'keep_saved' })).status).toBe(409);
-    expect((await u.maya.get(`/api/branches/${branch()}/conflicts`)).body.conflicts).toHaveLength(0);
+    expect((await u.maya.post(`/conflicts/${c.id}/resolve`).send({ choice: 'keep_saved' })).status).toBe(409);
+    expect((await u.maya.get(`/branches/${branch()}/conflicts`)).body.conflicts).toHaveLength(0);
   });
 
   it('custom wording, keep saved, and permission checks', async () => {
     const c = await makeConflict();
-    expect((await u.kabir.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'keep_saved' })).status).toBe(404);
-    expect((await u.leena.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'keep_saved' })).status).toBe(404);
-    expect((await u.arjun.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'custom' })).status).toBe(400);
-    const r = await u.arjun.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'custom', text: 'The Seller’s aggregate liability shall not exceed INR 4,500,000.', reason: 'Split the difference' });
+    expect((await u.kabir.post(`/conflicts/${c.id}/resolve`).send({ choice: 'keep_saved' })).status).toBe(404);
+    expect((await u.leena.post(`/conflicts/${c.id}/resolve`).send({ choice: 'keep_saved' })).status).toBe(404);
+    expect((await u.arjun.post(`/conflicts/${c.id}/resolve`).send({ choice: 'custom' })).status).toBe(400);
+    const r = await u.arjun.post(`/conflicts/${c.id}/resolve`).send({ choice: 'custom', text: 'The Seller’s aggregate liability shall not exceed INR 4,500,000.', reason: 'Split the difference' });
     expect(r.status).toBe(200);
     expect(capText(r.body.head.content.blocks)).toBe('The Seller’s aggregate liability shall not exceed INR 4,500,000.');
   });
@@ -215,7 +215,7 @@ describe('resolving a conflict', () => {
     await sync(a, n);
     const [c] = await listConflicts(branch());
     expect(c.current).toBeNull();
-    const r = await u.maya.post(`/api/conflicts/${c.id}/resolve`).send({ choice: 'use_incoming', reason: 'Clause still needed' });
+    const r = await u.maya.post(`/conflicts/${c.id}/resolve`).send({ choice: 'use_incoming', reason: 'Clause still needed' });
     const blocks = r.body.head.content.blocks;
     const j = blocks.findIndex((b) => b.blockId === c.blockId);
     expect(text(blocks[j])).toMatch(/Agreed\.$/);

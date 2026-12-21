@@ -13,7 +13,7 @@ export default function InvitePage() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const info = useQuery({ queryKey: ['invite', token], queryFn: () => api.get(`/api/invitations/by-token/${token}`), retry: false });
+  const info = useQuery({ queryKey: ['invite', token], queryFn: () => api.get(`/invitations/by-token/${token}`), retry: false });
 
   if (info.isLoading) return <div className="page">Checking invitation…</div>;
   if (info.error) {
@@ -31,7 +31,7 @@ export default function InvitePage() {
     e.preventDefault();
     setError('');
     try {
-      const res = await api.post(`/api/invitations/by-token/${token}/accept`, inv.hasAccount ? {} : { name, password });
+      const res = await api.post(`/invitations/by-token/${token}/accept`, inv.hasAccount ? {} : { name, password });
       await qc.invalidateQueries();
       navigate(`/cases/${res.matterId}`);
     } catch (err) {

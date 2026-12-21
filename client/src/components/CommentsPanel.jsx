@@ -53,7 +53,7 @@ function NewComment({ branchId, draft, onCancel, onSaved }) {
     try {
       const payload = { blockId: draft.blockId, body };
       if (draft.passage) Object.assign(payload, draft.passage);
-      const r = await api.post(`/api/branches/${branchId}/comments`, payload);
+      const r = await api.post(`/branches/${branchId}/comments`, payload);
       onSaved(r.comment);
     } catch (err) {
       setError(err.message);
@@ -114,13 +114,13 @@ function CommentCard({ c, canComment, active, onSelect, onChanged }) {
       {canComment && (
         <div className="row" onClick={(e) => e.stopPropagation()}>
           {c.status === 'open'
-            ? <button className="btn small" disabled={busy} onClick={() => act(() => api.post(`/api/comments/${c.id}/resolve`))}>✔ Resolve</button>
-            : <button className="btn small" disabled={busy} onClick={() => act(() => api.post(`/api/comments/${c.id}/reopen`))}>↺ Reopen</button>}
+            ? <button className="btn small" disabled={busy} onClick={() => act(() => api.post(`/comments/${c.id}/resolve`))}>✔ Resolve</button>
+            : <button className="btn small" disabled={busy} onClick={() => act(() => api.post(`/comments/${c.id}/reopen`))}>↺ Reopen</button>}
           <form
             className="row grow"
             onSubmit={(e) => {
               e.preventDefault();
-              if (reply.trim()) act(() => api.post(`/api/comments/${c.id}/replies`, { body: reply })).then(() => setReply(''));
+              if (reply.trim()) act(() => api.post(`/comments/${c.id}/replies`, { body: reply })).then(() => setReply(''));
             }}
           >
             <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply…" aria-label="Reply" />

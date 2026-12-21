@@ -15,7 +15,7 @@ import { ingestFile } from '../files/ingest.js';
 import { importDocx } from '../files/importDocx.js';
 import { logActivity } from '../lib/activity.js';
 
-// Mounted at /api next to other routers, so login is required per route
+// Mounted at the root next to other routers, so login is required per route
 // (a router-wide guard would also catch public routes such as invitation links).
 export const filesRouter = Router();
 

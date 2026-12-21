@@ -8,8 +8,8 @@ import BlocksView from './BlocksView.jsx';
 // rendered from its parsed content) plus the extracted paragraphs used for
 // citations. `highlight` = paragraph index to highlight (sentence link target).
 export default function FilePreview({ fileId, highlight = null, sentence = null, onClose, compact = false }) {
-  const meta = useQuery({ queryKey: ['file', fileId], queryFn: () => api.get(`/api/files/${fileId}`), retry: false });
-  const paras = useQuery({ queryKey: ['paras', fileId], queryFn: () => api.get(`/api/files/${fileId}/paragraphs`), retry: false });
+  const meta = useQuery({ queryKey: ['file', fileId], queryFn: () => api.get(`/files/${fileId}`), retry: false });
+  const paras = useQuery({ queryKey: ['paras', fileId], queryFn: () => api.get(`/files/${fileId}/paragraphs`), retry: false });
   const [preview, setPreview] = useState({ state: 'loading' });
   const [view, setView] = useState(highlight !== null ? 'text' : 'original');
 
@@ -23,7 +23,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
     setPreview({ state: 'loading' });
     (async () => {
       try {
-        const res = await api.raw(`/api/files/${fileId}/preview`);
+        const res = await api.raw(`/files/${fileId}/preview`);
         if (res.headers.get('content-type')?.includes('application/pdf')) {
           url = URL.createObjectURL(await res.blob());
           if (!cancelled) setPreview({ state: 'pdf', url });
@@ -74,7 +74,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
       <div className="row">
         <button className={`btn small ${view === 'original' ? 'active' : ''}`} onClick={() => setView('original')}>Original</button>
         <button className={`btn small ${view === 'text' ? 'active' : ''}`} onClick={() => setView('text')}>Extracted text (citations)</button>
-        {f && <a className="btn small" href={`/api/files/${fileId}/download`}>Download</a>}
+        {f && <a className="btn small" href={`/files/${fileId}/download`}>Download</a>}
       </div>
       {view === 'original' && (
         <div className="preview-body">

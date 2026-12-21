@@ -30,7 +30,7 @@ const idem = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())
 export default function ReviewPage() {
   const { reviewId } = useParams();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['review', reviewId], queryFn: () => api.get(`/api/reviews/${reviewId}`) });
+  const q = useQuery({ queryKey: ['review', reviewId], queryFn: () => api.get(`/reviews/${reviewId}`) });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [comment, setComment] = useState('');
@@ -87,31 +87,31 @@ export default function ReviewPage() {
 
       <div className="row">
         {allowed('request_review') && ['draft', 'changes_requested'].includes(review.state) && (
-          <button className="btn" disabled={busy} onClick={() => act(() => api.post(`/api/reviews/${reviewId}/submit`, {}))}>Submit for review</button>
+          <button className="btn" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/submit`, {}))}>Submit for review</button>
         )}
         {allowed('review') && ['in_review', 'approved'].includes(review.state) && (
           <button className="btn" disabled={busy} onClick={() => {
             const body = window.prompt('What needs to change?');
-            if (body) act(() => api.post(`/api/reviews/${reviewId}/request-changes`, { body }));
+            if (body) act(() => api.post(`/reviews/${reviewId}/request-changes`, { body }));
           }}>Request changes</button>
         )}
         {allowed('prepare_merge') && review.state !== 'merged' && (
-          <button className="btn" disabled={busy} onClick={() => act(() => api.post(`/api/reviews/${reviewId}/previews`, {}))}>
+          <button className="btn" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/previews`, {}))}>
             {preview ? 'Make a fresh merge preview' : 'Prepare merge preview'}
           </button>
         )}
         {allowed('approve') && preview && !preview.stale && preview.status === 'open' && !preview.unresolved && !validApproval && ['in_review', 'approved'].includes(review.state) && (
-          <button className="btn primary" disabled={busy} onClick={() => act(() => api.post(`/api/reviews/${reviewId}/approve`, { previewId: preview.id }, { headers: { 'Idempotency-Key': idem() } }))}>
+          <button className="btn primary" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/approve`, { previewId: preview.id }, { headers: { 'Idempotency-Key': idem() } }))}>
             ✔ Approve this combined text
           </button>
         )}
         {allowed('merge') && validApproval && review.state === 'approved' && (
-          <button className="btn primary" disabled={busy} onClick={() => act(() => api.post(`/api/reviews/${reviewId}/merge`, { approvalId: validApproval.id }))}>
+          <button className="btn primary" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/merge`, { approvalId: validApproval.id }))}>
             ⇢ Merge into {review.target.name}
           </button>
         )}
-        {merged && <a className="btn" href={`/api/revisions/${merged.resultRevisionId}/export.docx`}>⬇ Export approved merged version v{merged.resultSeq} (.docx)</a>}
-        {!merged && validApproval && <a className="btn" href={`/api/previews/${preview.id}/export.docx`}>⬇ Export approved text (.docx)</a>}
+        {merged && <a className="btn" href={`/revisions/${merged.resultRevisionId}/export.docx`}>⬇ Export approved merged version v{merged.resultSeq} (.docx)</a>}
+        {!merged && validApproval && <a className="btn" href={`/previews/${preview.id}/export.docx`}>⬇ Export approved text (.docx)</a>}
       </div>
       {!allowed('approve') && review.state !== 'merged' && <p className="muted small">Only a partner with current access to this case can approve and merge.</p>}
 
@@ -152,7 +152,7 @@ export default function ReviewPage() {
             ))}
           </ul>
           {allowed('review') && (
-            <form className="row" onSubmit={(e) => { e.preventDefault(); if (comment.trim()) act(() => api.post(`/api/reviews/${reviewId}/comments`, { body: comment })).then(() => setComment('')); }}>
+            <form className="row" onSubmit={(e) => { e.preventDefault(); if (comment.trim()) act(() => api.post(`/reviews/${reviewId}/comments`, { body: comment })).then(() => setComment('')); }}>
               <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Review comment…" aria-label="Review comment" style={{ flex: 1 }} />
               <button className="btn small" disabled={!comment.trim()}>Comment</button>
             </form>
@@ -198,7 +198,7 @@ function MergeRow({ it, previewId, canResolve, onDone, setError }) {
   const [custom, setCustom] = useState(null);
   const k = KIND[it.kind] || [null, it.kind];
   const result = it.resolution ? it.resolution.block : it.result;
-  const resolve = (choice, text) => onDone(api.post(`/api/previews/${previewId}/resolve`, { blockId: it.blockId, choice, text, reason: reason || undefined }).catch((e) => { setError(e.message); }));
+  const resolve = (choice, text) => onDone(api.post(`/previews/${previewId}/resolve`, { blockId: it.blockId, choice, text, reason: reason || undefined }).catch((e) => { setError(e.message); }));
   return (
     <tr className={it.conflict && !it.resolution ? 'needs-decision' : ''}>
       <td className="small">{it.label || '—'}</td>

@@ -20,7 +20,7 @@ const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 400
 const N = Number(process.env.SAMPLES || 20);
 
 async function login(email, password) {
-  const r = await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const r = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
   if (!r.ok) throw new Error(`login failed for ${email} (${r.status}). Is the app running and seeded?`);
   return r.headers.get('set-cookie').split(';')[0];
 }
@@ -34,11 +34,11 @@ const text = (b) => b.runs.map((r) => r.text).join('');
 
 const arjun = await login('arjun@mehtarao.example', 'Arjun@2026');
 const nisha = await login('nisha@mehtarao.example', 'Nisha@2026');
-const { matters } = await getJson(arjun, '/api/matters');
+const { matters } = await getJson(arjun, '/matters');
 const acq = matters.find((m) => m.ext_ref === 'A-ACQ-001');
-const overview = await getJson(arjun, `/api/matters/${acq.id}/overview`);
+const overview = await getJson(arjun, `/matters/${acq.id}/overview`);
 const doc = overview.documents.find((d) => /acquisition agreement/i.test(d.title));
-const { document } = await getJson(arjun, `/api/documents/${doc.id}`);
+const { document } = await getJson(arjun, `/documents/${doc.id}`);
 const branchId = document.mainBranchId;
 
 const a = await connect(arjun);

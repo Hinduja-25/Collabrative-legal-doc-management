@@ -12,14 +12,14 @@ import { historyRouter } from './history.js';
 import { reviewsRouter } from './reviews.js';
 
 export function registerRoutes(app) {
-  app.use('/api/auth', authRouter);
-  app.use('/api/matters', mattersRouter);
-  app.use('/api/search', searchRouter);
-  app.use('/api', filesRouter);
-  app.use('/api', membersRouter);
-  app.use('/api', documentsRouter);
-  app.use('/api', commentsRouter);
-  app.use('/api', findingsRouter);
-  app.use('/api', historyRouter);
-  app.use('/api', reviewsRouter);
+  app.use('/auth', authRouter);
+  app.use('/matters', mattersRouter);
+  app.use('/search', searchRouter);
+  app.use(filesRouter);
+  app.use(membersRouter);
+  app.use(documentsRouter);
+  app.use(commentsRouter);
+  app.use(findingsRouter);
+  app.use(historyRouter);
+  app.use(reviewsRouter);
 }

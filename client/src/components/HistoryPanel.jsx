@@ -16,7 +16,7 @@ export default function HistoryPanel({ documentId, branchId, canEdit, canBranch,
   const [error, setError] = useState(null);
   const q = useQuery({
     queryKey: ['history', documentId, all, lastSeq],
-    queryFn: () => api.get(`/api/documents/${documentId}/history${qs({ all: all ? 1 : undefined })}`),
+    queryFn: () => api.get(`/documents/${documentId}/history${qs({ all: all ? 1 : undefined })}`),
   });
   const run = async (fn) => {
     setError(null);
@@ -71,7 +71,7 @@ export default function HistoryPanel({ documentId, branchId, canEdit, canBranch,
                   className="link"
                   onClick={() => {
                     const note = window.prompt(`Restore the text of v${v.seq} as a new version on this branch. Change note:`, `Restored the text of version ${v.seq}`);
-                    if (note !== null) run(() => api.post(`/api/revisions/${v.id}/restore`, { branchId, note }));
+                    if (note !== null) run(() => api.post(`/revisions/${v.id}/restore`, { branchId, note }));
                   }}
                 >Restore as new version</button>
               )}
@@ -82,14 +82,14 @@ export default function HistoryPanel({ documentId, branchId, canEdit, canBranch,
                     const name = window.prompt(`Name of the new branch starting at v${v.seq}:`);
                     if (name) {
                       run(async () => {
-                        const r = await api.post(`/api/revisions/${v.id}/branches`, { name });
+                        const r = await api.post(`/revisions/${v.id}/branches`, { name });
                         navigate(`/documents/${documentId}${qs({ branch: r.branchId })}`);
                       });
                     }
                   }}
                 >New branch from here</button>
               )}
-              <a className="link" href={`/api/revisions/${v.id}/export.docx`}>Export .docx</a>
+              <a className="link" href={`/revisions/${v.id}/export.docx`}>Export .docx</a>
             </div>
           </li>
         ))}

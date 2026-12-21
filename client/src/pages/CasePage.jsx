@@ -10,7 +10,7 @@ import ReviewTablePanel from '../components/ReviewTablePanel.jsx';
 
 export default function CasePage() {
   const { matterId } = useParams();
-  const info = useQuery({ queryKey: ['matter', matterId], queryFn: () => api.get(`/api/matters/${matterId}`), retry: false });
+  const info = useQuery({ queryKey: ['matter', matterId], queryFn: () => api.get(`/matters/${matterId}`), retry: false });
   if (info.isLoading) return <div className="page">Loading…</div>;
   if (info.error) {
     return (

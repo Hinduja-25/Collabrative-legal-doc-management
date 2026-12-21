@@ -29,17 +29,17 @@ export function createApp() {
   );
 
   // Private case data must never be cached by the browser or a proxy.
-  app.use('/api', (req, res, next) => {
+  app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
     next();
   });
 
-  app.get('/api/health', (req, res) => res.json({ ok: true }));
+  app.get('/health', (req, res) => res.json({ ok: true }));
 
   registerRoutes(app);
 
-  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

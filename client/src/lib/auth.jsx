@@ -10,7 +10,7 @@ export function AuthProvider({ children }) {
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return (await api.get('/api/auth/me')).user;
+        return (await api.get('/auth/me')).user;
       } catch (e) {
         if (e.status === 401) return null;
         throw e;
@@ -21,13 +21,13 @@ export function AuthProvider({ children }) {
     user: me.data ?? null,
     loading: me.isLoading,
     async login(email, password) {
-      const { user } = await api.post('/api/auth/login', { email, password });
+      const { user } = await api.post('/auth/login', { email, password });
       qc.clear();
       qc.setQueryData(['me'], user);
       return user;
     },
     async logout() {
-      await api.post('/api/auth/logout');
+      await api.post('/auth/logout');
       qc.clear();
       qc.setQueryData(['me'], null);
     },

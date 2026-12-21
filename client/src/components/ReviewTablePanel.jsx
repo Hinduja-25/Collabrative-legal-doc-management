@@ -47,7 +47,7 @@ export default function ReviewTablePanel({ ctx }) {
   const key = ['review-table', ctx.matterId, fileIds, branchIds];
   const q = useQuery({
     queryKey: key,
-    queryFn: () => api.get(`/api/matters/${ctx.matterId}/review-table${qs({ files: fileIds ? fileIds.join(',') || '-' : undefined, branches: branchIds ? branchIds.join(',') || '-' : undefined })}`),
+    queryFn: () => api.get(`/matters/${ctx.matterId}/review-table${qs({ files: fileIds ? fileIds.join(',') || '-' : undefined, branches: branchIds ? branchIds.join(',') || '-' : undefined })}`),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['review-table', ctx.matterId] });
   const canCorrect = can(ctx.permissions, 'correct_finding');
@@ -81,7 +81,7 @@ export default function ReviewTablePanel({ ctx }) {
                 <button
                   type="button"
                   className="btn small"
-                  onClick={async () => { await api.post(`/api/branches/${d.id}/findings`); refresh(); }}
+                  onClick={async () => { await api.post(`/branches/${d.id}/findings`); refresh(); }}
                   title="Read the values from the current saved version of this draft"
                 >Read values from current version</button>
               )}
@@ -153,7 +153,7 @@ function CorrectionBox({ field, matterId, canCorrect, onDone }) {
     e.preventDefault();
     setError(null);
     try {
-      await api.post(`/api/matters/${matterId}/corrections`, { field: field.field, value, note: note || undefined });
+      await api.post(`/matters/${matterId}/corrections`, { field: field.field, value, note: note || undefined });
       setOpen(false);
       setValue('');
       setNote('');
@@ -171,7 +171,7 @@ function CorrectionBox({ field, matterId, canCorrect, onDone }) {
             by {c.createdByName} · {fmtDate(c.createdAt)}{c.note ? ` · “${c.note}”` : ''} — not partner approval; the document values above are unchanged.
           </div>
           {canCorrect && (
-            <button type="button" className="link small" onClick={async () => { await api.post(`/api/findings/${c.id}/withdraw`); onDone(); }}>Withdraw correction</button>
+            <button type="button" className="link small" onClick={async () => { await api.post(`/findings/${c.id}/withdraw`); onDone(); }}>Withdraw correction</button>
           )}
         </div>
       )}
