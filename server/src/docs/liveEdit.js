@@ -111,12 +111,14 @@ export async function applyLiveOp(userId, branchId, batch, hooks = {}) {
   return db.transaction(async (trx) => {
     // Permission is checked on EVERY attempt, including retries of saved ops.
     const { row: branch } = await accessBranch(userId, branchId, ACTIONS.EDIT, trx);
-    const done = await trx('edit_ops').where({ op_id: opId }).first();
+    // Lock the branch first, then look for this opId with a locking read, so a
+    // concurrent resend of the same batch waits and then sees the first result.
+    const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
+    const done = await trx('edit_ops').where({ op_id: opId }).forUpdate().first();
     if (done) {
       if (done.user_id !== userId || done.branch_id !== branchId) throw badRequest('opId already used');
       return { ...parseJson(done.result), duplicate: true };
     }
-    const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
     const head = await getRevision(locked.head_revision_id, trx);
     const { blocks, conflicts, notes } = applyOpsToBlocks(head.content.blocks, ops);
     const changed = contentHash({ blocks }) !== head.content_hash;

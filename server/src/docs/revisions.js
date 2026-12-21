@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { db, parseJson } from '../db.js';
 import { normalizeContent, contentHash } from './blocks.js';
 import { relocateComments } from '../evidence/comments.js';
+import { onBranchHeadMoved } from './review.js';
 
 /**
  * Inserts a new revision and (optionally) moves the branch head to it.
@@ -12,7 +13,7 @@ import { relocateComments } from '../evidence/comments.js';
  */
 export async function insertRevision(trx, {
   documentId, branchId, parent1Id = null, parent2Id = null, authorId, kind, note = null,
-  content, restoredFromId = null, idempotencyKey = null, moveHead = true,
+  content, restoredFromId = null, idempotencyKey = null, moveHead = true, skipApprovalCheck = false,
 }) {
   const doc = await trx('documents').where({ id: documentId }).forUpdate().first('next_seq');
   if (!doc) throw new Error('document missing');
@@ -38,6 +39,8 @@ export async function insertRevision(trx, {
     await trx('branches').where({ id: branchId }).update({ head_revision_id: row.id });
     // Comments follow their paragraphs; anchors are re-checked against every new head.
     await relocateComments(trx, branchId, normalized.blocks);
+    // Approvals that covered the previous head no longer count.
+    if (!skipApprovalCheck) await onBranchHeadMoved(trx, branchId, { actorId: authorId, newSeq: row.seq });
   }
   return { ...row, content: normalized };
 }

@@ -35,11 +35,11 @@ export async function listHistory(documentId, { branchId = null, includeEdits = 
 
 /** Named "Save version" on a branch: a new immutable version with a note (same text as the head). */
 export async function saveCheckpoint(trx, { branch, userId, note, idempotencyKey = null }) {
+  const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
   if (idempotencyKey) {
-    const prev = await trx('revisions').where({ idempotency_key: idempotencyKey }).first();
+    const prev = await trx('revisions').where({ idempotency_key: idempotencyKey }).forUpdate().first();
     if (prev) return { revision: prev, duplicate: true };
   }
-  const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
   const head = await getRevision(locked.head_revision_id, trx);
   const revision = await insertRevision(trx, {
     documentId: branch.document_id, branchId: branch.id, parent1Id: head.id, authorId: userId,
@@ -50,11 +50,11 @@ export async function saveCheckpoint(trx, { branch, userId, note, idempotencyKey
 
 /** Restores the text of `fromRevision` on `branch` as a NEW version after its current head. */
 export async function restoreRevision(trx, { branch, fromRevision, userId, note, idempotencyKey = null }) {
+  const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
   if (idempotencyKey) {
-    const prev = await trx('revisions').where({ idempotency_key: idempotencyKey }).first();
+    const prev = await trx('revisions').where({ idempotency_key: idempotencyKey }).forUpdate().first();
     if (prev) return { revision: prev, duplicate: true };
   }
-  const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
   const head = await getRevision(locked.head_revision_id, trx);
   const revision = await insertRevision(trx, {
     documentId: branch.document_id, branchId: branch.id, parent1Id: head.id, authorId: userId, kind: 'restore',

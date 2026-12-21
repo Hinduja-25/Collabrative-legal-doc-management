@@ -9,6 +9,7 @@ import { documentsRouter } from './documents.js';
 import { commentsRouter } from './comments.js';
 import { findingsRouter } from './findings.js';
 import { historyRouter } from './history.js';
+import { reviewsRouter } from './reviews.js';
 
 export function registerRoutes(app) {
   app.use('/api/auth', authRouter);
@@ -20,4 +21,5 @@ export function registerRoutes(app) {
   app.use('/api', commentsRouter);
   app.use('/api', findingsRouter);
   app.use('/api', historyRouter);
+  app.use('/api', reviewsRouter);
 }
