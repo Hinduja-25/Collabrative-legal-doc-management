@@ -1,0 +1,17 @@
+:root {
+  --bg: #f7f7f5;
+  --panel: #ffffff;
+  --border: #d9d9d4;
+  --text: #1f2328;
+  --muted: #5f6670;
+  --accent: #8b1e2d;
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --bad: #cf222e;
+  font-family: system-ui, 'Segoe UI', 'Nirmala UI', 'Mangal', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.page { max-width: 1200px; margin: 0 auto; padding: 16px; }

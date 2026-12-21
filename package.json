@@ -1,0 +1,30 @@
+{
+  "name": "legal-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Collaborative legal document workspace (React + Express + MySQL) - IIT Kanpur Exploration Lab assignment",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "db:create": "npm run db:create -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "seed": "npm run seed -w server",
+    "setup": "npm run db:create && npm run db:migrate && npm run seed",
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "start": "concurrently -n api,web -c blue,green \"npm run start -w server\" \"npm run preview -w client\"",
+    "test": "npm run test -w server",
+    "measure:latency": "npm run measure:latency -w server",
+    "build": "npm run build -w client",
+    "package": "node scripts/package-zip.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

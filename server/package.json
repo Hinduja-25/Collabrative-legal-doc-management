@@ -1,0 +1,44 @@
+{
+  "name": "@legal-ws/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch-path=src --watch-path=../shared src/index.js",
+    "start": "node src/index.js",
+    "db:create": "node db/create.js",
+    "db:migrate": "node db/migrate.js",
+    "seed": "node db/seed.js",
+    "test": "vitest run",
+    "measure:latency": "node scripts/measure-latency.js"
+  },
+  "dependencies": {
+    "@legal-ws/shared": "*",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "diff-match-patch": "^1.0.5",
+    "docx": "^9.1.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "file-type": "^22.4.0",
+    "helmet": "^8.0.0",
+    "jszip": "^3.10.1",
+    "knex": "^3.1.0",
+    "mammoth": "^1.8.0",
+    "multer": "^2.5.0",
+    "mysql2": "^3.11.5",
+    "node-diff3": "^3.1.2",
+    "pdfjs-dist": "^6.5.438",
+    "pino": "^9.5.0",
+    "pino-http": "^10.3.0",
+    "socket.io": "^4.8.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1",
+    "supertest": "^7.0.0",
+    "vitest": "^5.1.2"
+  }
+}

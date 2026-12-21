@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.test
+server/storage/
+server/storage-test/
+client/dist/
+coverage/
+*.log
+dist-zip/
+.DS_Store
+.vscode/
