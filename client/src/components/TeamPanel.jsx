@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/api.js';
+import { ROLE_LABEL, can, fmtDate } from '../lib/format.js';
+
+const ROLES = ['partner', 'editor', 'invited_reviewer'];
+
+export default function TeamPanel({ ctx }) {
+  const qc = useQueryClient();
+  const manage = can(ctx.permissions, 'manage_members');
+  const members = useQuery({ queryKey: ['members', ctx.matterId], queryFn: () => api.get(`/api/matters/${ctx.matterId}/members`) });
+  const invites = useQuery({
+    queryKey: ['invites', ctx.matterId],
+    queryFn: () => api.get(`/api/matters/${ctx.matterId}/invitations`),
+    enabled: manage,
+  });
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({ email: '', name: '', role: 'invited_reviewer', expiresInHours: 72 });
+  const [link, setLink] = useState(null);
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['members', ctx.matterId] });
+    qc.invalidateQueries({ queryKey: ['invites', ctx.matterId] });
+    qc.invalidateQueries({ queryKey: ['overview', ctx.matterId] });
+  };
+  async function act(fn) {
+    setError('');
+    try {
+      await fn();
+      refresh();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  return (
+    <div className="two-col">
+      <section className="card">
+        <h2>Team members</h2>
+        <table className="table">
+          <thead><tr><th>Name</th><th>Role</th>{manage && <th />}</tr></thead>
+          <tbody>
+            {members.data?.members.map((m) => (
+              <tr key={m.id}>
+                <td>{m.name}<br /><small className="muted">{m.email}{m.firm_kind === 'guest' ? ' · guest of the firm' : ''}</small></td>
+                <td>
+                  {manage ? (
+                    <select value={m.role} onChange={(e) => act(() => api.patch(`/api/matters/${ctx.matterId}/members/${m.id}`, { role: e.target.value }))}>
+                      {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                    </select>
+                  ) : ROLE_LABEL[m.role]}
+                </td>
+                {manage && (
+                  <td>
+                    <button
+                      className="btn small danger"
+                      onClick={() => window.confirm(`Remove ${m.name} from this case? Their open tabs lose access immediately.`) &&
+                        act(() => api.del(`/api/matters/${ctx.matterId}/members/${m.id}`))}
+                    >Remove</button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {error && <p className="error">{error}</p>}
+        <details>
+          <summary>What can each role do?</summary>
+          <ul>
+            <li><strong>Partner</strong>: everything, including approving and merging reviewed drafts, managing the team and invitations.</li>
+            <li><strong>Editor</strong>: edit drafts, upload and organise files, create branches, request review, prepare merge previews, use AI suggestions. Cannot approve or merge.</li>
+            <li><strong>Invited reviewer</strong>: read, comment (and resolve/reopen comments), review and request changes. Cannot edit, upload or branch.</li>
+          </ul>
+        </details>
+      </section>
+      {manage && (
+        <section className="card">
+          <h2>Invite someone</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              act(async () => {
+                const res = await api.post(`/api/matters/${ctx.matterId}/invitations`, { ...form, expiresInHours: Number(form.expiresInHours) });
+                setLink(`${window.location.origin}${res.link}`);
+              });
+            }}
+          >
+            <label>Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
+            <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label>Role
+              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </select>
+            </label>
+            <label>Expires after (hours)<input type="number" min="1" max="720" value={form.expiresInHours} onChange={(e) => setForm({ ...form, expiresInHours: e.target.value })} /></label>
+            <button className="btn primary">Create single-use link</button>
+          </form>
+          {link && (
+            <div className="banner ok">
+              Send this link to the invitee (shown once, works once): <br /><code className="break">{link}</code>
+            </div>
+          )}
+          <h3>Invitations</h3>
+          <ul className="plain">
+            {invites.data?.invitations.map((i) => {
+              const state = i.revoked_at ? 'revoked' : i.used_at ? 'used' : new Date(i.expires_at) < new Date() ? 'expired' : 'open';
+              return (
+                <li key={i.id}>
+                  {i.email} — {ROLE_LABEL[i.role]} · <span className={`badge ${state === 'open' ? 'ok' : ''}`}>{state}</span>{' '}
+                  <small className="muted">expires {fmtDate(i.expires_at)}</small>{' '}
+                  {state === 'open' && <button className="btn small" onClick={() => act(() => api.post(`/api/invitations/${i.id}/revoke`))}>Revoke</button>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
