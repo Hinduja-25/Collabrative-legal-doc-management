@@ -1,0 +1,40 @@
+// Small fetch wrapper. The session lives in an httpOnly cookie, so requests
+// just include credentials. Errors carry the HTTP status and server message.
+export class ApiError extends Error {
+  constructor(status, body) {
+    super(body?.error || `Request failed (${status})`);
+    this.status = status;
+    this.body = body || {};
+  }
+}
+
+async function request(method, url, body, opts = {}) {
+  const init = { method, credentials: 'include', headers: {} };
+  if (body instanceof FormData) init.body = body;
+  else if (body !== undefined) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, init);
+  if (opts.raw) {
+    if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+    return res;
+  }
+  const data = res.status === 204 ? null : await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data;
+}
+
+export const api = {
+  get: (url) => request('GET', url),
+  post: (url, body) => request('POST', url, body ?? {}),
+  patch: (url, body) => request('PATCH', url, body),
+  del: (url) => request('DELETE', url),
+  raw: (url) => request('GET', url, undefined, { raw: true }),
+  upload: (url, formData) => request('POST', url, formData),
+};
+
+export function qs(params) {
+  const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+  return s.toString() ? `?${s}` : '';
+}

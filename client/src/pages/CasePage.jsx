@@ -1,0 +1,44 @@
+import { NavLink, Routes, Route, useParams, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api.js';
+import { ROLE_LABEL } from '../lib/format.js';
+import FilesPanel from '../components/FilesPanel.jsx';
+import TeamPanel from '../components/TeamPanel.jsx';
+import ActivityPanel from '../components/ActivityPanel.jsx';
+import DocumentsPanel from '../components/DocumentsPanel.jsx';
+
+export default function CasePage() {
+  const { matterId } = useParams();
+  const info = useQuery({ queryKey: ['matter', matterId], queryFn: () => api.get(`/api/matters/${matterId}`), retry: false });
+  if (info.isLoading) return <div className="page">Loading…</div>;
+  if (info.error) {
+    return (
+      <div className="page">
+        <h2>{info.error.status === 404 ? 'Not found' : 'Error'}</h2>
+        <p>This case does not exist or you do not have access to it.</p>
+        <Link to="/">← My cases</Link>
+      </div>
+    );
+  }
+  const { matter, role, permissions } = info.data;
+  const ctx = { matterId, role, permissions, matter };
+  return (
+    <div className="page wide">
+      <Link to="/">← My cases</Link>
+      <h1>{matter.client_name} — {matter.name}</h1>
+      <p className="muted">{matter.firm_name} · {matter.ext_ref} · your role: <strong>{ROLE_LABEL[role]}</strong></p>
+      <nav className="tabs">
+        <NavLink end to="">Overview</NavLink>
+        <NavLink to="files">Files</NavLink>
+        <NavLink to="team">Team</NavLink>
+        <NavLink to="activity">Activity</NavLink>
+      </nav>
+      <Routes>
+        <Route index element={<DocumentsPanel ctx={ctx} />} />
+        <Route path="files" element={<FilesPanel ctx={ctx} />} />
+        <Route path="team" element={<TeamPanel ctx={ctx} />} />
+        <Route path="activity" element={<ActivityPanel ctx={ctx} />} />
+      </Routes>
+    </div>
+  );
+}
