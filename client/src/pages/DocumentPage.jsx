@@ -16,6 +16,8 @@ import { outboxForDocument, clearOutbox } from '../editor/outbox.js';
 import FilePreview from '../components/FilePreview.jsx';
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
 import BlocksView from '../components/BlocksView.jsx';
+import HistoryPanel from '../components/HistoryPanel.jsx';
+import CompareView from '../components/CompareView.jsx';
 
 export default function DocumentPage() {
   const { documentId } = useParams();
@@ -44,10 +46,12 @@ export default function DocumentPage() {
         </div>
       </div>
       {originFile && <ImportReport file={originFile} />}
-      {params.get('rev') ? (
+      {params.get('compare') ? (
+        <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={() => setParams({ branch: branchId })} />
+      ) : params.get('rev') ? (
         <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} onBack={() => setParams({ branch: branchId })} />
       ) : branch ? (
-        <BranchEditor key={branchId} branchId={branchId} matterId={matter.id} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} />
+        <BranchEditor key={branchId} documentId={doc.id} branchId={branchId} matterId={matter.id} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} canBranch={can('create_branch')} />
       ) : <p className="error">This draft is not available.</p>}
     </div>
   );
@@ -95,7 +99,7 @@ function SaveStatus({ state }) {
   );
 }
 
-function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment }) {
+function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, canComment, canBranch }) {
   const qc = useQueryClient();
   const editorRef = useRef(null);
   const [state, setState] = useState(null);
@@ -178,6 +182,22 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
             <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
           </label>
           {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
+          {canEdit && (
+            <button
+              className="btn small"
+              disabled={state?.status !== 'saved'}
+              title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note'}
+              onClick={async () => {
+                const note = window.prompt('Change note for this saved version:');
+                if (!note) return;
+                try {
+                  await api.post(`/api/branches/${branch.id}/checkpoints`, { note });
+                  qc.invalidateQueries({ queryKey: ['history', documentId] });
+                  setSide('history');
+                } catch (e) { setHint(e.message); }
+              }}
+            >💾 Save version</button>
+          )}
           <a className="btn small" href={`/api/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
         </div>
       </div>
@@ -215,6 +235,7 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
             <a href="#comments" className={side === 'comments' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('comments'); }}>Comments ({openCount})</a>
             <a href="#source" className={side === 'source' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('source'); }}>Source</a>
             <a href="#references" className={side === 'references' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('references'); }}>References</a>
+            <a href="#history" className={side === 'history' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('history'); }}>History</a>
           </div>
           {side === 'comments' && (
             <CommentsPanel
@@ -229,6 +250,7 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
             />
           )}
           {side === 'source' && <SourcePane matterId={matterId} defaultFileId={originFileId} />}
+          {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} lastSeq={state?.lastSavedSeq} />}
           {side === 'references' && (
             <ReferencesPanel
               branchId={branch.id}

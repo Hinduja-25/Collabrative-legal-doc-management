@@ -1,0 +1,99 @@
+// Saved versions of a document: view, compare any two, restore as a new
+// version, or start a branch from a version.
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, qs } from '../lib/api.js';
+import { fmtDate } from '../lib/format.js';
+
+const KIND_LABEL = { import: 'Imported', edit: 'Autosave', checkpoint: 'Saved version', restore: 'Restored', merge: 'Merge', ai: 'AI suggestion', revert: 'Undo', source_import: 'Source import' };
+
+export default function HistoryPanel({ documentId, branchId, canEdit, canBranch, lastSeq }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState([]);
+  const [error, setError] = useState(null);
+  const q = useQuery({
+    queryKey: ['history', documentId, all, lastSeq],
+    queryFn: () => api.get(`/api/documents/${documentId}/history${qs({ all: all ? 1 : undefined })}`),
+  });
+  const run = async (fn) => {
+    setError(null);
+    try {
+      await fn();
+      qc.invalidateQueries({ queryKey: ['history', documentId] });
+      qc.invalidateQueries({ queryKey: ['document', documentId] });
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p.slice(-1), id]));
+  if (q.isLoading) return <p>Loading…</p>;
+  if (q.error) return <p className="error">{q.error.message}</p>;
+  const versions = q.data.versions;
+  return (
+    <div className="history">
+      <div className="row space small">
+        <label><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show autosaves</label>
+        <button
+          className="btn small"
+          disabled={picked.length !== 2}
+          onClick={() => {
+            const [a, b] = [...picked].sort((x, y) => versions.find((v) => v.id === x).seq - versions.find((v) => v.id === y).seq);
+            navigate(`/documents/${documentId}${qs({ branch: branchId, compare: `${a},${b}` })}`);
+          }}
+        >Compare selected ({picked.length}/2)</button>
+      </div>
+      {error && <div className="error small">{error}</div>}
+      <ul className="versions">
+        {versions.map((v) => (
+          <li key={v.id} className={v.headOf.length ? 'head' : ''}>
+            <div className="row space">
+              <label className="small">
+                <input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} aria-label={`Select version ${v.seq}`} />{' '}
+                <strong>v{v.seq}</strong> <span className="badge">{KIND_LABEL[v.kind] || v.kind}</span>
+                {v.headOf.map((h) => <span key={h} className="badge ok">current on {h}</span>)}
+              </label>
+              <span className="muted small">⎇ {v.branchName}</span>
+            </div>
+            {v.note && <div className="note">{v.note}</div>}
+            <div className="muted small">
+              {v.authorName} · {fmtDate(v.createdAt)}
+              {v.parent1Seq != null && ` · after v${v.parent1Seq}`}
+              {v.parent2Seq != null && ` + v${v.parent2Seq}`}
+              {v.restoredFromSeq != null && ` · text of v${v.restoredFromSeq}`}
+            </div>
+            <div className="row small">
+              <button className="link" onClick={() => navigate(`/documents/${documentId}${qs({ branch: branchId, rev: v.id })}`)}>View</button>
+              {canEdit && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    const note = window.prompt(`Restore the text of v${v.seq} as a new version on this branch. Change note:`, `Restored the text of version ${v.seq}`);
+                    if (note !== null) run(() => api.post(`/api/revisions/${v.id}/restore`, { branchId, note }));
+                  }}
+                >Restore as new version</button>
+              )}
+              {canBranch && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    const name = window.prompt(`Name of the new branch starting at v${v.seq}:`);
+                    if (name) {
+                      run(async () => {
+                        const r = await api.post(`/api/revisions/${v.id}/branches`, { name });
+                        navigate(`/documents/${documentId}${qs({ branch: r.branchId })}`);
+                      });
+                    }
+                  }}
+                >New branch from here</button>
+              )}
+              <a className="link" href={`/api/revisions/${v.id}/export.docx`}>Export .docx</a>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

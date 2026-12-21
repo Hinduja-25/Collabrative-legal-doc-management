@@ -170,3 +170,13 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .conflicts-panel .conflict { margin-top: 8px; background: #fff; }
 .conflicts-panel .wording { padding: 6px 8px; background: #f6f8fa; border-radius: 4px; white-space: pre-wrap; }
 .conflicts-panel .reason, .conflicts-panel textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }
+
+/* ---- history / compare ---- */
+.versions { list-style: none; padding: 0; margin: 8px 0; }
+.versions li { border-bottom: 1px solid #eaeef2; padding: 6px 0; }
+.versions li.head { background: #f3fbf5; }
+.versions .note { margin: 2px 0; }
+.compare .cmp-row { padding: 4px 0; border-bottom: 1px dashed #eaeef2; }
+.compare .cmp-row .badge { margin-right: 6px; }
+.compare del, .merge del { background: #ffe3e3; color: #a61e4d; }
+.compare ins, .merge ins { background: #d3f9d8; color: #2b8a3e; text-decoration: none; }
