@@ -1,0 +1,199 @@
+// Browser-side sync engine for one (document, branch) in one tab.
+//
+// - Edits are collected into a batch with a random opId and sent one batch at a
+//   time. The batch is written to IndexedDB (outbox) BEFORE sending, together
+//   with the editor's text, so typing done offline survives a reload.
+// - A failed send (offline / server down) is retried later with the SAME opId,
+//   so the server applies it at most once even if the first "Saved" reply was lost.
+// - "Saved" is shown only after the server confirms the batch.
+// - If the server refuses (access removed), the unsent text stays visible and
+//   the tab says clearly that it was NOT saved.
+import { get, set, del } from 'idb-keyval';
+import { computeOps, reconcile } from './syncCore.js';
+
+const DEBOUNCE_MS = 400;
+const RETRY_MS = 2000;
+const storeKey = (branchId) => `lw-outbox:${branchId}`;
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+export class SyncEngine {
+  /**
+   * @param {object} o
+   * @param {string} o.branchId
+   * @param {(batch) => Promise<result>} o.send  transport (socket or HTTP)
+   * @param {() => blocks} o.getEditorBlocks
+   * @param {(blocks) => void} o.setEditorBlocks
+   * @param {(state) => void} o.onState  { status, pendingCount, lastSavedSeq, error, conflicts }
+   */
+  constructor(o) {
+    Object.assign(this, o);
+    this.server = [];
+    this.serverRev = null;
+    this.base = {};
+    this.inflight = null;
+    this.timer = null;
+    this.online = true;
+    this.denied = false;
+    this.lastSavedSeq = null;
+    this.lastError = null;
+    this.destroyed = false;
+  }
+
+  /** Called once with the branch head from the server. Restores any unsent work. */
+  async start(head) {
+    this.server = head.content.blocks;
+    this.serverRev = head.id;
+    this.lastSavedSeq = head.seq;
+    const saved = await get(storeKey(this.branchId)).catch(() => null);
+    if (saved && saved.editor) {
+      // Unsent work from before a reload/crash: rebuild it on top of the current head.
+      const { blocks, base } = reconcile({ editor: saved.editor, oldServer: saved.server, newServer: this.server, base: saved.base || {} });
+      this.base = base;
+      this.inflight = saved.inflight || null;
+      this.setEditorBlocks(blocks);
+      this.restored = true;
+    } else {
+      this.setEditorBlocks(this.server);
+    }
+    this.emit();
+    if (this.inflight || this.hasChanges()) this.flushSoon(50);
+  }
+
+  hasChanges() {
+    return computeOps(this.getEditorBlocks(), this.server, this.base).length > 0;
+  }
+
+  pendingCount() {
+    return computeOps(this.getEditorBlocks(), this.server, this.base).length + (this.inflight ? this.inflight.ops.length : 0);
+  }
+
+  status() {
+    if (this.denied) return 'denied';
+    if (!this.online) return 'offline';
+    if (this.inflight || this.hasChanges()) return 'saving';
+    return 'saved';
+  }
+
+  emit() {
+    if (this.destroyed) return;
+    this.onState?.({
+      status: this.status(),
+      pendingCount: this.pendingCount(),
+      lastSavedSeq: this.lastSavedSeq,
+      error: this.lastError,
+    });
+  }
+
+  /** Editor content changed (typing). */
+  localChange() {
+    if (this.denied) {
+      this.emit();
+      return;
+    }
+    this.persist();
+    this.emit();
+    this.flushSoon(DEBOUNCE_MS);
+  }
+
+  flushSoon(ms) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), ms);
+  }
+
+  async persist() {
+    const editor = this.getEditorBlocks();
+    const dirty = this.inflight || computeOps(editor, this.server, this.base).length;
+    if (!dirty) {
+      await del(storeKey(this.branchId)).catch(() => {});
+      return;
+    }
+    await set(storeKey(this.branchId), {
+      editor, server: this.server, base: this.base, inflight: this.inflight, savedAt: Date.now(),
+    }).catch(() => {});
+  }
+
+  async flush() {
+    if (this.destroyed || this.denied || this.sending) return;
+    if (!this.inflight) {
+      const ops = computeOps(this.getEditorBlocks(), this.server, this.base);
+      if (!ops.length) {
+        await this.persist();
+        this.emit();
+        return;
+      }
+      this.inflight = { opId: uuid(), ops };
+    }
+    await this.persist(); // write the outbox BEFORE sending
+    this.sending = true;
+    this.emit();
+    try {
+      const result = await this.send(this.inflight);
+      this.online = true;
+      this.lastError = null;
+      this.inflight = null;
+      this.lastSavedSeq = result.seq;
+      this.applyServer(result.head, new Set((result.conflicts || []).map((c) => c.blockId)));
+      if (result.conflicts?.length) this.onConflicts?.(result.conflicts);
+    } catch (e) {
+      if (e.status === 404 || e.status === 401 || e.code === 'denied') {
+        this.denied = true;
+        this.lastError = 'Your access to this case was removed. Your unsent changes were NOT saved.';
+      } else if (e.status === 400 || e.status === 409) {
+        // The server rejected this batch as invalid: drop it, keep the text, recompute.
+        this.inflight = null;
+        this.lastError = e.message;
+      } else {
+        this.online = false; // network / server down: retry the same opId later
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.flush(), RETRY_MS);
+      }
+    } finally {
+      this.sending = false;
+      await this.persist();
+      this.emit();
+    }
+    if (!this.denied && this.online && this.hasChanges()) this.flushSoon(DEBOUNCE_MS);
+  }
+
+  /** A newer server version arrived (our own ack, or someone else's edit). */
+  applyServer(head, conflictIds = new Set()) {
+    if (!head || this.destroyed) return;
+    if (head.id === this.serverRev && !conflictIds.size) return;
+    const { blocks, base } = reconcile({
+      editor: this.getEditorBlocks(), oldServer: this.server, newServer: head.content.blocks, base: this.base, conflictIds,
+    });
+    this.server = head.content.blocks;
+    this.serverRev = head.id;
+    this.base = base;
+    this.setEditorBlocks(blocks);
+    this.persist();
+    this.emit();
+  }
+
+  setOnline(online) {
+    this.online = online;
+    this.emit();
+    if (online) this.flushSoon(10);
+  }
+
+  markDenied(message) {
+    this.denied = true;
+    this.lastError = message || 'Your access to this case was removed. Your unsent changes were NOT saved.';
+    clearTimeout(this.timer);
+    this.emit();
+  }
+
+  /** Throw away unsent local work (after the user has seen it). */
+  async discardLocal() {
+    this.inflight = null;
+    this.base = {};
+    await del(storeKey(this.branchId)).catch(() => {});
+    this.setEditorBlocks(this.server);
+    this.emit();
+  }
+
+  destroy() {
+    this.destroyed = true;
+    clearTimeout(this.timer);
+  }
+}

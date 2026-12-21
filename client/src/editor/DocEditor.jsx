@@ -1,0 +1,165 @@
+// Rich-text editor for one branch. Formatting: title, headings, bullet and
+// numbered lists, bold, italic. Every paragraph keeps a stable blockId.
+// Saving goes through SyncEngine (autosave; "Saved" only after the server confirms).
+import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
+import { TextSelection } from '@tiptap/pm/state';
+import { BlockIds } from './blockIds.js';
+import { blocksToDoc, docToBlocks } from './convert.js';
+import { SyncEngine } from './syncEngine.js';
+
+const extensions = [
+  StarterKit.configure({ code: false, codeBlock: false, blockquote: false, strike: false, horizontalRule: false, heading: { levels: [1, 2, 3] } }),
+  Placeholder.configure({ placeholder: 'Start writing…' }),
+  BlockIds,
+];
+
+// Where the cursor is, as (blockId, offset) — survives content replacement.
+function captureCursor(editor) {
+  const { from } = editor.state.selection;
+  const $pos = editor.state.doc.resolve(from);
+  const node = $pos.parent;
+  return node?.attrs?.blockId ? { blockId: node.attrs.blockId, offset: $pos.parentOffset } : null;
+}
+
+function restoreCursor(editor, cur) {
+  if (!cur) return;
+  let target = null;
+  editor.state.doc.descendants((node, pos) => {
+    if (target !== null) return false;
+    if (node.attrs?.blockId === cur.blockId) {
+      target = pos + 1 + Math.min(cur.offset, node.content.size);
+      return false;
+    }
+    return true;
+  });
+  if (target === null) return;
+  const tr = editor.state.tr.setSelection(TextSelection.create(editor.state.doc, target));
+  tr.setMeta('addToHistory', false);
+  editor.view.dispatch(tr);
+}
+
+const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks }, ref) {
+  const engineRef = useRef(null);
+  const applyingRef = useRef(false);
+  const [ready, setReady] = useState(false);
+
+  const editor = useEditor({
+    extensions,
+    editable: false,
+    content: blocksToDoc(head.content.blocks),
+    onUpdate: ({ editor: ed }) => {
+      if (applyingRef.current) return;
+      onBlocks?.(docToBlocks(ed.getJSON()));
+      engineRef.current?.localChange();
+    },
+  });
+
+  useEffect(() => {
+    if (!editor) return undefined;
+    const setBlocks = (blocks) => {
+      applyingRef.current = true;
+      try {
+        const hadFocus = editor.isFocused;
+        const cur = captureCursor(editor);
+        editor.commands.setContent(blocksToDoc(blocks), false);
+        if (hadFocus) restoreCursor(editor, cur);
+      } finally {
+        applyingRef.current = false;
+      }
+      onBlocks?.(blocks);
+    };
+    const engine = new SyncEngine({
+      branchId,
+      send,
+      getEditorBlocks: () => docToBlocks(editor.getJSON()),
+      setEditorBlocks: setBlocks,
+      onState,
+      onConflicts,
+    });
+    engineRef.current = engine;
+    engine.start(head).then(() => setReady(true));
+    const goOnline = () => engine.setOnline(true);
+    const goOffline = () => engine.setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+      engine.destroy();
+      engineRef.current = null;
+    };
+    // The engine is created once per branch; head/send are read at start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, branchId]);
+
+  useEffect(() => {
+    if (editor) editor.setEditable(!!canEdit && ready);
+  }, [editor, canEdit, ready]);
+
+  useImperativeHandle(ref, () => ({
+    engine: () => engineRef.current,
+    editor: () => editor,
+    applyServer: (h, conflictIds) => engineRef.current?.applyServer(h, conflictIds),
+    flush: () => engineRef.current?.flush(),
+  }), [editor]);
+
+  if (!editor) return null;
+  return (
+    <div className="editor-wrap">
+      {canEdit && <Toolbar editor={editor} />}
+      <EditorContent editor={editor} className="editor" />
+    </div>
+  );
+});
+
+export default DocEditor;
+
+function Toolbar({ editor }) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((n) => n + 1);
+    editor.on('selectionUpdate', f);
+    editor.on('transaction', f);
+    return () => {
+      editor.off('selectionUpdate', f);
+      editor.off('transaction', f);
+    };
+  }, [editor]);
+  const isTitle = editor.isActive('heading', { level: 1 }) && editor.getAttributes('heading').title;
+  const btn = (label, title, active, run, disabled) => (
+    <button
+      type="button"
+      className={`btn small${active ? ' active' : ''}`}
+      title={title}
+      aria-pressed={!!active}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={run}
+    >{label}</button>
+  );
+  const chain = () => editor.chain().focus();
+  const setHeading = (level, title = false) => {
+    if (editor.isActive('heading', { level }) && !!editor.getAttributes('heading').title === title) chain().setParagraph().run();
+    else chain().setHeading({ level }).updateAttributes('heading', { title }).run();
+  };
+  return (
+    <div className="toolbar" role="toolbar" aria-label="Formatting">
+      {btn('Title', 'Document title', isTitle, () => setHeading(1, true))}
+      {btn('H2', 'Heading', editor.isActive('heading', { level: 2 }), () => setHeading(2))}
+      {btn('H3', 'Sub-heading', editor.isActive('heading', { level: 3 }), () => setHeading(3))}
+      {btn('¶', 'Normal paragraph', editor.isActive('paragraph') && !editor.isActive('listItem'), () => chain().setParagraph().run())}
+      <span className="sep" />
+      {btn('• List', 'Bulleted list', editor.isActive('bulletList'), () => chain().toggleBulletList().run())}
+      {btn('1. List', 'Numbered list', editor.isActive('orderedList'), () => chain().toggleOrderedList().run())}
+      <span className="sep" />
+      {btn(<b>B</b>, 'Bold (Ctrl+B)', editor.isActive('bold'), () => chain().toggleBold().run())}
+      {btn(<i>I</i>, 'Italic (Ctrl+I)', editor.isActive('italic'), () => chain().toggleItalic().run())}
+      <span className="sep" />
+      {btn('↶', 'Undo (Ctrl+Z)', false, () => chain().undo().run(), !editor.can().undo())}
+      {btn('↷', 'Redo (Ctrl+Y)', false, () => chain().redo().run(), !editor.can().redo())}
+    </div>
+  );
+}

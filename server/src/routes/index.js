@@ -5,6 +5,7 @@ import { authRouter } from './auth.js';
 import { mattersRouter, searchRouter } from './matters.js';
 import { filesRouter } from './files.js';
 import { membersRouter } from './members.js';
+import { documentsRouter } from './documents.js';
 
 export function registerRoutes(app) {
   app.use('/api/auth', authRouter);
@@ -12,4 +13,5 @@ export function registerRoutes(app) {
   app.use('/api/search', searchRouter);
   app.use('/api', filesRouter);
   app.use('/api', membersRouter);
+  app.use('/api', documentsRouter);
 }

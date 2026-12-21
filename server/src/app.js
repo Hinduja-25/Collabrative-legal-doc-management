@@ -52,7 +52,7 @@ export function createApp() {
     if (err?.code === 'LIMIT_FILE_SIZE') {
       return res.status(413).json({ error: `File too large (max ${config.maxUploadBytes / 1024 / 1024} MB)` });
     }
-    req.log?.error({ errName: err?.name, errCode: err?.code }, 'unhandled error');
+    req.log?.error({ errName: err?.name, errCode: err?.code, ...(config.isTest ? { stack: err?.stack } : {}) }, 'unhandled error');
     return res.status(500).json({ error: 'Something went wrong' });
   });
 

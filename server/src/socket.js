@@ -72,3 +72,9 @@ export function notifyAccessChanged(userId, matterId, change) {
     }
   }
 }
+
+/** Tells everyone viewing a branch that a new saved revision exists. */
+export function emitBranchChange(branchId, payload) {
+  if (!io) return;
+  io.to(`branch:${branchId}`).emit('doc:changed', { branchId, ...payload });
+}
