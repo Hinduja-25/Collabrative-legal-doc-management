@@ -6,6 +6,7 @@ import FilesPanel from '../components/FilesPanel.jsx';
 import TeamPanel from '../components/TeamPanel.jsx';
 import ActivityPanel from '../components/ActivityPanel.jsx';
 import DocumentsPanel from '../components/DocumentsPanel.jsx';
+import ReviewTablePanel from '../components/ReviewTablePanel.jsx';
 
 export default function CasePage() {
   const { matterId } = useParams();
@@ -30,12 +31,14 @@ export default function CasePage() {
       <nav className="tabs">
         <NavLink end to="">Overview</NavLink>
         <NavLink to="files">Files</NavLink>
+        <NavLink to="review-table">Review table</NavLink>
         <NavLink to="team">Team</NavLink>
         <NavLink to="activity">Activity</NavLink>
       </nav>
       <Routes>
         <Route index element={<DocumentsPanel ctx={ctx} />} />
         <Route path="files" element={<FilesPanel ctx={ctx} />} />
+        <Route path="review-table" element={<ReviewTablePanel ctx={ctx} />} />
         <Route path="team" element={<TeamPanel ctx={ctx} />} />
         <Route path="activity" element={<ActivityPanel ctx={ctx} />} />
       </Routes>

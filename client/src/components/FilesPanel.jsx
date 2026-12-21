@@ -18,6 +18,7 @@ export default function FilesPanel({ ctx }) {
   const canUpload = can(ctx.permissions, 'upload');
   const openFileId = params.get('file');
   const openPara = params.get('p');
+  const openSentence = params.get('s');
 
   const folders = tree.data?.folders || [];
   const files = tree.data?.files || [];
@@ -96,7 +97,7 @@ export default function FilesPanel({ ctx }) {
       </div>
       <div>
         {openFileId ? (
-          <FilePreview fileId={openFileId} highlight={openPara !== null ? Number(openPara) : null} onClose={() => setParams({})} />
+          <FilePreview key={openFileId} fileId={openFileId} highlight={openPara !== null ? Number(openPara) : null} sentence={openSentence} onClose={() => setParams({})} />
         ) : (
           <section className="card muted">Select a file to preview it.</section>
         )}

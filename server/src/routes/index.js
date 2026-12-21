@@ -7,6 +7,7 @@ import { filesRouter } from './files.js';
 import { membersRouter } from './members.js';
 import { documentsRouter } from './documents.js';
 import { commentsRouter } from './comments.js';
+import { findingsRouter } from './findings.js';
 
 export function registerRoutes(app) {
   app.use('/api/auth', authRouter);
@@ -16,4 +17,5 @@ export function registerRoutes(app) {
   app.use('/api', membersRouter);
   app.use('/api', documentsRouter);
   app.use('/api', commentsRouter);
+  app.use('/api', findingsRouter);
 }

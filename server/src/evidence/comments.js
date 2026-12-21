@@ -26,7 +26,7 @@ export function locateQuote(text, quote, oldStart) {
 }
 
 // Ids that kept their relative order between two versions (longest common subsequence).
-function stableIds(before, after) {
+export function stableIds(before, after) {
   const inAfter = new Set(after);
   const inBefore = new Set(before);
   const a = before.filter((id) => inAfter.has(id));

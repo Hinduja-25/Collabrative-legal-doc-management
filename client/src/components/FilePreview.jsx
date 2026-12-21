@@ -7,7 +7,7 @@ import BlocksView from './BlocksView.jsx';
 // Shows an original source exactly as uploaded (PDF in the browser viewer, DOCX
 // rendered from its parsed content) plus the extracted paragraphs used for
 // citations. `highlight` = paragraph index to highlight (sentence link target).
-export default function FilePreview({ fileId, highlight = null, onClose, compact = false }) {
+export default function FilePreview({ fileId, highlight = null, sentence = null, onClose, compact = false }) {
   const meta = useQuery({ queryKey: ['file', fileId], queryFn: () => api.get(`/api/files/${fileId}`), retry: false });
   const paras = useQuery({ queryKey: ['paras', fileId], queryFn: () => api.get(`/api/files/${fileId}/paragraphs`), retry: false });
   const [preview, setPreview] = useState({ state: 'loading' });
@@ -89,7 +89,7 @@ export default function FilePreview({ fileId, highlight = null, onClose, compact
         <ol className="paras" start={0}>
           {paras.data?.paragraphs.map((p) => (
             <li key={p.idx} id={`para-${fileId}-${p.idx}`} className={`${p.kind} ${highlight === p.idx ? 'hl' : ''}`}>
-              {p.text}
+              {highlight === p.idx && sentence ? <MarkSentence text={p.text} sentence={sentence} /> : p.text}
             </li>
           ))}
         </ol>
@@ -103,4 +103,11 @@ export default function FilePreview({ fileId, highlight = null, onClose, compact
       )}
     </section>
   );
+}
+
+// Marks the cited sentence inside its paragraph.
+function MarkSentence({ text, sentence }) {
+  const i = text.indexOf(sentence);
+  if (i === -1) return text;
+  return <>{text.slice(0, i)}<mark className="cited">{sentence}</mark>{text.slice(i + sentence.length)}</>;
 }

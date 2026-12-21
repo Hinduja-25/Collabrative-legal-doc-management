@@ -8,6 +8,7 @@ import { badRequest } from '../lib/errors.js';
 import { storeEncrypted, sha256 } from './crypto.js';
 import { importDocx, blocksToParagraphs } from './importDocx.js';
 import { extractPdfParagraphs } from './pdfText.js';
+import { saveSourceFindings } from '../evidence/findings.js';
 
 /** Checks real file type (magic bytes, not the name) and size. Returns 'pdf' | 'docx'. */
 export async function validateUpload(buffer, originalName = '') {
@@ -82,6 +83,8 @@ export async function ingestFile(trx, {
         file_id: fileId, matter_id: matterId, idx: p.idx, kind: p.kind, text: p.text,
       })),
     );
+    // Review-table values found by code, pinned to THIS file version + paragraph + sentence.
+    await saveSourceFindings(trx, { matterId, fileId, paragraphs: parsed.paragraphs });
   }
   return { fileId, kind, content: parsed.content, report: parsed.report, sha256: hash };
 }

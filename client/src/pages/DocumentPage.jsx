@@ -10,6 +10,8 @@ import DocEditor from '../editor/DocEditor.jsx';
 import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
 import FilePreview from '../components/FilePreview.jsx';
+import ReferencesPanel from '../components/ReferencesPanel.jsx';
+import BlocksView from '../components/BlocksView.jsx';
 
 export default function DocumentPage() {
   const { documentId } = useParams();
@@ -38,7 +40,9 @@ export default function DocumentPage() {
         </div>
       </div>
       {originFile && <ImportReport file={originFile} />}
-      {branch ? (
+      {params.get('rev') ? (
+        <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} onBack={() => setParams({ branch: branchId })} />
+      ) : branch ? (
         <BranchEditor key={branchId} branchId={branchId} matterId={matter.id} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} />
       ) : <p className="error">This draft is not available.</p>}
     </div>
@@ -206,6 +210,7 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
           <div className="tabs">
             <a href="#comments" className={side === 'comments' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('comments'); }}>Comments ({openCount})</a>
             <a href="#source" className={side === 'source' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('source'); }}>Source</a>
+            <a href="#references" className={side === 'references' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('references'); }}>References</a>
           </div>
           {side === 'comments' && (
             <CommentsPanel
@@ -220,6 +225,14 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
             />
           )}
           {side === 'source' && <SourcePane matterId={matterId} defaultFileId={originFileId} />}
+          {side === 'references' && (
+            <ReferencesPanel
+              branchId={branch.id}
+              matterId={matterId}
+              lastSeq={state?.lastSavedSeq}
+              onShowComment={(c) => { setSide('comments'); setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
+            />
+          )}
         </aside>
       </div>
     </>
@@ -248,3 +261,31 @@ function SourcePane({ matterId, defaultFileId }) {
 
 const conflictKind = (c) => (!c.current ? 'Edited a paragraph someone else deleted' : !c.incoming ? 'Deleted a paragraph someone else edited' : 'Both changed the same words');
 const plain = (b) => (b ? (b.runs || []).map((r) => r.text).join('') || '(empty)' : '(deleted)');
+
+// One exact saved version, read-only (citations open this, never "the latest").
+function RevisionView({ revisionId, blockId, sentence, onBack }) {
+  const q = useQuery({ queryKey: ['revision', revisionId], queryFn: () => api.get(`/api/revisions/${revisionId}`) });
+  useEffect(() => {
+    if (q.data && blockId) setTimeout(() => document.querySelector(`.revision-view [data-block-id="${CSS.escape(blockId)}"]`)?.scrollIntoView({ block: 'center' }), 50);
+  }, [q.data, blockId]);
+  if (q.isLoading) return <p>Loading saved version…</p>;
+  if (q.error) return <p className="error">This version is not available.</p>;
+  const r = q.data.revision;
+  return (
+    <div>
+      <div className="banner info">
+        Viewing saved version <strong>v{r.seq}</strong> of “{r.branchName}” by {r.authorName}, {fmtDate(r.createdAt)}
+        {r.isHead ? ' (this is the current version)' : ' — the draft has changed since; this view shows the exact cited version'}.{' '}
+        <button className="btn small" onClick={onBack}>Back to the live draft</button>
+        <a className="btn small" href={`/api/revisions/${r.id}/export.docx`}>⬇ Export this version (.docx)</a>
+      </div>
+      <div className="card docx-view revision-view">
+        <BlocksView
+          content={r.content}
+          renderExtra={(b) => (b.blockId === blockId ? <span className="badge info" style={{ marginLeft: 6 }}>cited{sentence ? '' : ' paragraph'}</span> : null)}
+        />
+      </div>
+      <style>{blockId ? `.revision-view [data-block-id="${blockId}"] { background: #fff3bf; }` : ''}</style>
+    </div>
+  );
+}
