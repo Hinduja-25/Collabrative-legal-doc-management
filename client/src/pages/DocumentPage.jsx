@@ -1,11 +1,15 @@
 // One editable document: branch picker, editor with autosave, save status,
-// Word export, import report and edit conflicts.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// Word export, import report, edit conflicts, and a side panel with comments
+// and the source documents shown beside the draft.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import DocEditor from '../editor/DocEditor.jsx';
+import { selectionAnchor } from '../editor/commentMarks.js';
+import CommentsPanel from '../components/CommentsPanel.jsx';
+import FilePreview from '../components/FilePreview.jsx';
 
 export default function DocumentPage() {
   const { documentId } = useParams();
@@ -35,7 +39,7 @@ export default function DocumentPage() {
       </div>
       {originFile && <ImportReport file={originFile} />}
       {branch ? (
-        <BranchEditor key={branchId} branchId={branchId} canEdit={can('edit')} />
+        <BranchEditor key={branchId} branchId={branchId} matterId={matter.id} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} />
       ) : <p className="error">This draft is not available.</p>}
     </div>
   );
@@ -83,23 +87,34 @@ function SaveStatus({ state }) {
   );
 }
 
-function BranchEditor({ branchId, canEdit }) {
+function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment }) {
+  const qc = useQueryClient();
   const editorRef = useRef(null);
   const [state, setState] = useState(null);
+  const [side, setSide] = useState('comments');
+  const [draft, setDraft] = useState(null);
+  const [activeId, setActiveId] = useState(null);
+  const [hint, setHint] = useState(null);
   const q = useQuery({
     queryKey: ['branch', branchId],
     queryFn: () => api.get(`/api/branches/${branchId}`),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
+  const cq = useQuery({ queryKey: ['comments', branchId], queryFn: () => api.get(`/api/branches/${branchId}/comments`) });
+  const comments = useMemo(() => cq.data?.comments || [], [cq.data]);
   const [conflicts, setConflicts] = useState([]);
   useEffect(() => { if (q.data) setConflicts(q.data.conflicts || []); }, [q.data]);
 
   const send = useCallback((batch) => api.post(`/api/branches/${branchId}/ops`, batch), [branchId]);
+  const refreshComments = useCallback(() => qc.invalidateQueries({ queryKey: ['comments', branchId] }), [qc, branchId]);
   const onConflicts = useCallback(async () => {
     const r = await api.get(`/api/branches/${branchId}/conflicts`).catch(() => null);
     if (r) setConflicts(r.conflicts);
   }, [branchId]);
+  // Anchors are re-checked on the server whenever a new version is saved.
+  const lastSeq = state?.lastSavedSeq;
+  useEffect(() => { if (lastSeq != null) refreshComments(); }, [lastSeq, refreshComments]);
 
   // Warn before closing the tab while something is not yet confirmed saved.
   useEffect(() => {
@@ -113,9 +128,29 @@ function BranchEditor({ branchId, canEdit }) {
     return () => window.removeEventListener('beforeunload', h);
   }, [state]);
 
+  const marks = useMemo(() => comments
+    .filter((c) => c.status === 'open' && c.anchorState !== 'unresolved')
+    .map((c) => ({
+      blockId: c.blockId,
+      start: c.target === 'passage' && c.anchorState !== 'changed' ? c.start : null,
+      end: c.target === 'passage' && c.anchorState !== 'changed' ? c.end : null,
+      active: c.id === activeId,
+    })), [comments, activeId]);
+
+  const startComment = () => {
+    const a = selectionAnchor(editorRef.current?.root());
+    if (!a) { setHint('Click a paragraph or select words in the draft first.'); return; }
+    if (a.multi) { setHint('Select words inside one paragraph (or just click the paragraph).'); return; }
+    setHint(null);
+    editorRef.current?.flush();
+    setSide('comments');
+    setDraft(a);
+  };
+
   if (q.isLoading) return <p>Loading draft…</p>;
   if (q.error) return <p className="error">This draft is not available.</p>;
   const { branch, head } = q.data;
+  const openCount = comments.filter((c) => c.status === 'open').length;
   return (
     <>
       <div className="row space doc-bar">
@@ -125,9 +160,11 @@ function BranchEditor({ branchId, canEdit }) {
           {!canEdit && <span className="badge">Read only</span>}
         </div>
         <div className="row">
+          {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
           <a className="btn small" href={`/api/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
         </div>
       </div>
+      {hint && <div className="banner info">{hint}</div>}
       {state?.status === 'denied' && (
         <div className="banner bad" role="alert">
           <strong>Not saved.</strong> {state.error} The text below is only in this tab. Copy anything you need now.
@@ -148,16 +185,64 @@ function BranchEditor({ branchId, canEdit }) {
           </ul>
         </div>
       )}
-      <DocEditor
-        ref={editorRef}
-        branchId={branch.id}
-        head={head}
-        canEdit={canEdit}
-        send={send}
-        onState={setState}
-        onConflicts={onConflicts}
-      />
+      <div className="doc-layout">
+        <div className="doc-main">
+          <DocEditor
+            ref={editorRef}
+            branchId={branch.id}
+            head={head}
+            canEdit={canEdit}
+            send={send}
+            onState={setState}
+            onConflicts={onConflicts}
+            marks={marks}
+            onBlockClick={(blockId) => {
+              const c = comments.find((x) => x.blockId === blockId && x.status === 'open');
+              if (c) setActiveId(c.id);
+            }}
+          />
+        </div>
+        <aside className="doc-side">
+          <div className="tabs">
+            <a href="#comments" className={side === 'comments' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('comments'); }}>Comments ({openCount})</a>
+            <a href="#source" className={side === 'source' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('source'); }}>Source</a>
+          </div>
+          {side === 'comments' && (
+            <CommentsPanel
+              branchId={branch.id}
+              comments={comments}
+              canComment={canComment}
+              draft={draft}
+              setDraft={setDraft}
+              activeId={activeId}
+              onSelect={(c) => { setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
+              onChanged={refreshComments}
+            />
+          )}
+          {side === 'source' && <SourcePane matterId={matterId} defaultFileId={originFileId} />}
+        </aside>
+      </div>
     </>
+  );
+}
+
+// Any file of the case shown beside the draft (PDF original or extracted text).
+function SourcePane({ matterId, defaultFileId }) {
+  const tree = useQuery({ queryKey: ['tree', matterId], queryFn: () => api.get(`/api/matters/${matterId}/tree`) });
+  const [fileId, setFileId] = useState(defaultFileId || null);
+  const files = tree.data?.files || [];
+  const current = fileId || files[0]?.id;
+  return (
+    <div className="source-pane">
+      <select value={current || ''} onChange={(e) => setFileId(e.target.value)} aria-label="Source file">
+        {files.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}{f.status !== 'active' ? ` (${f.status === 'superseded' ? 'older version' : f.status})` : ''}
+          </option>
+        ))}
+      </select>
+      {current && <FilePreview key={current} fileId={current} compact />}
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { db, parseJson } from '../db.js';
 import { normalizeContent, contentHash } from './blocks.js';
+import { relocateComments } from '../evidence/comments.js';
 
 /**
  * Inserts a new revision and (optionally) moves the branch head to it.
@@ -33,7 +34,11 @@ export async function insertRevision(trx, {
   };
   await trx('revisions').insert(row);
   await trx('documents').where({ id: documentId }).update({ next_seq: doc.next_seq + 1 });
-  if (moveHead) await trx('branches').where({ id: branchId }).update({ head_revision_id: row.id });
+  if (moveHead) {
+    await trx('branches').where({ id: branchId }).update({ head_revision_id: row.id });
+    // Comments follow their paragraphs; anchors are re-checked against every new head.
+    await relocateComments(trx, branchId, normalized.blocks);
+  }
   return { ...row, content: normalized };
 }
 

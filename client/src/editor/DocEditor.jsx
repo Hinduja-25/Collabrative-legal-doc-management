@@ -7,6 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TextSelection } from '@tiptap/pm/state';
 import { BlockIds } from './blockIds.js';
+import { CommentMarks, setCommentMarks } from './commentMarks.js';
 import { blocksToDoc, docToBlocks } from './convert.js';
 import { SyncEngine } from './syncEngine.js';
 
@@ -14,6 +15,7 @@ const extensions = [
   StarterKit.configure({ code: false, codeBlock: false, blockquote: false, strike: false, horizontalRule: false, heading: { levels: [1, 2, 3] } }),
   Placeholder.configure({ placeholder: 'Start writing…' }),
   BlockIds,
+  CommentMarks,
 ];
 
 // Where the cursor is, as (blockId, offset) — survives content replacement.
@@ -41,7 +43,7 @@ function restoreCursor(editor, cur) {
   editor.view.dispatch(tr);
 }
 
-const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks }, ref) {
+const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick }, ref) {
   const engineRef = useRef(null);
   const applyingRef = useRef(false);
   const [ready, setReady] = useState(false);
@@ -99,18 +101,34 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
     if (editor) editor.setEditable(!!canEdit && ready);
   }, [editor, canEdit, ready]);
 
+  useEffect(() => {
+    if (editor) setCommentMarks(editor, marks || []);
+  }, [editor, marks]);
+
   useImperativeHandle(ref, () => ({
     engine: () => engineRef.current,
     editor: () => editor,
     applyServer: (h, conflictIds) => engineRef.current?.applyServer(h, conflictIds),
     flush: () => engineRef.current?.flush(),
+    root: () => editor?.view.dom,
+    scrollToBlock: (blockId) => {
+      const el = editor?.view.dom.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
   }), [editor]);
 
   if (!editor) return null;
   return (
     <div className="editor-wrap">
       {canEdit && <Toolbar editor={editor} />}
-      <EditorContent editor={editor} className="editor" />
+      <EditorContent
+        editor={editor}
+        className="editor"
+        onClick={(e) => {
+          const el = e.target.closest?.('[data-block-id]');
+          if (el && onBlockClick) onBlockClick(el.getAttribute('data-block-id'));
+        }}
+      />
     </div>
   );
 });
