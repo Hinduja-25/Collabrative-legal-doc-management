@@ -1,5 +1,15 @@
-// All HTTP routes are registered here. Each feature adds its own router.
+// All HTTP routes. Each router checks the session (requireAuth) and then the
+// case permission (requireCaseAccess) for every read, change, search,
+// preview and download.
+import { authRouter } from './auth.js';
+import { mattersRouter, searchRouter } from './matters.js';
+import { filesRouter } from './files.js';
+import { membersRouter } from './members.js';
+
 export function registerRoutes(app) {
-  // Routers are added phase by phase (auth, cases, files, documents, reviews, ai).
-  void app;
+  app.use('/api/auth', authRouter);
+  app.use('/api/matters', mattersRouter);
+  app.use('/api/search', searchRouter);
+  app.use('/api', filesRouter);
+  app.use('/api', membersRouter);
 }
