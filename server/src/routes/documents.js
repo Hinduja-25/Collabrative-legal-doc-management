@@ -8,12 +8,12 @@ import { ah, badRequest, notFound } from '../lib/errors.js';
 import { requireAuth } from '../auth/sessions.js';
 import { requireCaseAccess, accessDocument, accessBranch, accessRevision, accessFile } from '../auth/access.js';
 import { getRevision, createDocument } from '../docs/revisions.js';
-import { applyLiveOp, listConflicts } from '../docs/liveEdit.js';
+import { applyLiveOp, listConflicts, resolveConflict } from '../docs/liveEdit.js';
 import { exportDocx } from '../files/exportDocx.js';
 import { readDecrypted } from '../files/crypto.js';
 import { importDocx } from '../files/importDocx.js';
 import { logActivity } from '../lib/activity.js';
-import { emitBranchChange } from '../socket.js';
+import { emitBranchChange, io } from '../socket.js';
 
 export const documentsRouter = Router();
 
@@ -70,7 +70,26 @@ documentsRouter.post('/branches/:branchId/ops', requireAuth, ah(async (req, res)
 
 documentsRouter.get('/branches/:branchId/conflicts', requireAuth, ah(async (req, res) => {
   const { row: branch } = await accessBranch(req.user.id, req.params.branchId, ACTIONS.READ);
-  res.json({ conflicts: await listConflicts(branch.id) });
+  res.json({ conflicts: await listConflicts(branch.id, { includeResolved: req.query.all === '1' }) });
+}));
+
+const Resolve = z.object({
+  choice: z.enum(['keep_saved', 'use_incoming', 'custom']),
+  text: z.string().max(20000).optional(),
+  reason: z.string().trim().max(500).optional(),
+}).refine((b) => b.choice !== 'custom' || (b.text && b.text.trim()), { message: 'Enter the wording to keep' });
+
+documentsRouter.post('/conflicts/:conflictId/resolve', requireAuth, ah(async (req, res) => {
+  const body = Resolve.parse(req.body);
+  const r = await resolveConflict(req.user.id, req.params.conflictId, body);
+  await logActivity(null, {
+    matterId: r.matterId, actorId: req.user.id, action: 'conflict.resolved', targetType: 'edit_conflict', targetId: req.params.conflictId,
+    documentId: r.documentId, branchId: r.branchId, revisionId: r.revisionId, meta: { choice: body.choice },
+  });
+  const head = await currentHead(r.branchId);
+  if (r.changed) emitBranchChange(r.branchId, { status: 'applied', head, seq: head.seq, revisionId: head.id, authorId: req.user.id, authorName: req.user.name, sentAt: Date.now() });
+  io?.to(`branch:${r.branchId}`).emit('conflicts:changed', { branchId: r.branchId });
+  res.json({ ...r, head });
 }));
 
 // ---- DOCX export: current branch head, or an exact saved revision ----

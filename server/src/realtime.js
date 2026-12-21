@@ -89,6 +89,7 @@ registerSocketHandlers((io, socket) => {
       if (!result.duplicate && result.status !== 'noop') {
         socket.to(`branch:${branchId}`).emit('doc:changed', { branchId, ...result, head, authorId: user.id, authorName: user.name, sentAt: Date.now() });
       }
+      if (!result.duplicate && result.conflicts?.length) io.to(`branch:${branchId}`).emit('conflicts:changed', { branchId });
     } catch (e) {
       if (!e?.status) logger.error({ errName: e?.name }, 'doc:ops failed');
       ack(errorAck(e));

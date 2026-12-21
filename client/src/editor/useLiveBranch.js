@@ -6,7 +6,7 @@ import { getSocket } from '../lib/socket.js';
 
 const ACK_TIMEOUT_MS = 10000;
 
-export function useLiveBranch(branchId, editorRef, { onComments } = {}) {
+export function useLiveBranch(branchId, editorRef, { onComments, onConflicts } = {}) {
   const [users, setUsers] = useState([]);
   const [connected, setConnected] = useState(false);
   const [forcedOffline, setForcedOffline] = useState(false);
@@ -14,6 +14,8 @@ export function useLiveBranch(branchId, editorRef, { onComments } = {}) {
   const offlineRef = useRef(false);
   const onCommentsRef = useRef(onComments);
   onCommentsRef.current = onComments;
+  const onConflictsRef = useRef(onConflicts);
+  onConflictsRef.current = onConflicts;
   const engine = () => editorRef.current?.engine();
 
   useEffect(() => {
@@ -43,11 +45,13 @@ export function useLiveBranch(branchId, editorRef, { onComments } = {}) {
     };
     const onPresence = (msg) => { if (msg.branchId === branchId) setUsers(msg.users); };
     const onComments = (msg) => { if (msg.branchId === branchId) onCommentsRef.current?.(); };
+    const onConflictsMsg = (msg) => { if (msg.branchId === branchId) onConflictsRef.current?.(); };
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('doc:changed', onChanged);
     socket.on('presence', onPresence);
     socket.on('comments:changed', onComments);
+    socket.on('conflicts:changed', onConflictsMsg);
     if (socket.connected) onConnect();
     return () => {
       alive = false;
@@ -56,6 +60,7 @@ export function useLiveBranch(branchId, editorRef, { onComments } = {}) {
       socket.off('doc:changed', onChanged);
       socket.off('presence', onPresence);
       socket.off('comments:changed', onComments);
+      socket.off('conflicts:changed', onConflictsMsg);
       if (socket.connected) socket.emit('branch:leave', { branchId });
     };
     // editorRef is stable

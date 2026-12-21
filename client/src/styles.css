@@ -165,3 +165,8 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .presence .peer { display: inline-block; border: 2px solid #ccc; border-radius: 10px; padding: 0 6px; margin-right: 4px; }
 .editor .peer-focus { position: relative; box-shadow: inset 3px 0 0 var(--peer-color, #1971c2); }
 .editor .peer-focus::after { content: attr(data-peers); position: absolute; right: -4px; top: -10px; font-size: 10px; line-height: 14px; padding: 0 4px; border-radius: 3px; color: #fff; background: var(--peer-color, #1971c2); pointer-events: none; }
+
+/* ---- conflicts ---- */
+.conflicts-panel .conflict { margin-top: 8px; background: #fff; }
+.conflicts-panel .wording { padding: 6px 8px; background: #f6f8fa; border-radius: 4px; white-space: pre-wrap; }
+.conflicts-panel .reason, .conflicts-panel textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }

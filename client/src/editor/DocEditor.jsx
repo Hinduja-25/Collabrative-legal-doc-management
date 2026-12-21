@@ -44,7 +44,7 @@ function restoreCursor(editor, cur) {
   editor.view.dispatch(tr);
 }
 
-const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick, peers, onFocusBlock }, ref) {
+const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick, peers, onFocusBlock, meta }, ref) {
   const engineRef = useRef(null);
   const applyingRef = useRef(false);
   const [ready, setReady] = useState(false);
@@ -81,6 +81,7 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
       setEditorBlocks: setBlocks,
       onState,
       onConflicts,
+      meta,
     });
     engineRef.current = engine;
     engine.start(head).then(() => setReady(true));

@@ -20,7 +20,7 @@ import crypto from 'node:crypto';
 import { ACTIONS } from '@legal-ws/shared';
 import { db, parseJson } from '../db.js';
 import { accessBranch } from '../auth/access.js';
-import { badRequest } from '../lib/errors.js';
+import { badRequest, notFound, conflict as conflictError } from '../lib/errors.js';
 import { normalizeBlock, blocksEqual, contentHash } from './blocks.js';
 import { mergeBlock } from './merge3.js';
 import { insertRevision, getRevision } from './revisions.js';
@@ -157,12 +157,81 @@ export async function applyLiveOp(userId, branchId, batch, hooks = {}) {
 }
 
 /** Open conflicts on a branch, with both texts (nothing is ever discarded). */
-export async function listConflicts(branchId) {
+export async function listConflicts(branchId, { includeResolved = false } = {}) {
   const rows = await db('edit_conflicts as c').join('users as u', 'u.id', 'c.incoming_user_id')
-    .where({ 'c.branch_id': branchId, 'c.status': 'open' }).orderBy('c.created_at')
-    .select('c.*', 'u.name as incoming_user_name');
+    .leftJoin('users as r', 'r.id', 'c.resolved_by')
+    .where({ 'c.branch_id': branchId }).modify((q) => { if (!includeResolved) q.where('c.status', 'open'); })
+    .orderBy('c.created_at')
+    .select('c.*', 'u.name as incoming_user_name', 'r.name as resolved_by_name');
   return rows.map((r) => ({
     id: r.id, blockId: r.block_id, createdAt: r.created_at, incomingUserName: r.incoming_user_name,
     base: parseJson(r.base_block), current: parseJson(r.current_block), incoming: parseJson(r.incoming_block),
+    status: r.status, resolution: parseJson(r.resolution), resolvedAt: r.resolved_at, resolvedByName: r.resolved_by_name,
   }));
+}
+
+/** Where a deleted paragraph used to be: the id of the paragraph before it in the latest version that had it. */
+async function previousNeighbour(trx, branchId, blockId) {
+  const revs = await trx('revisions').where({ branch_id: branchId }).orderBy('seq', 'desc').limit(50).select('content');
+  for (const r of revs) {
+    const blocks = parseJson(r.content, { blocks: [] }).blocks;
+    const i = blocks.findIndex((b) => b.blockId === blockId);
+    if (i !== -1) return i === 0 ? null : blocks[i - 1].blockId;
+  }
+  return null;
+}
+
+/**
+ * Resolves an edit conflict. choice:
+ *   keep_saved   — the saved text stays (no new version)
+ *   use_incoming — apply the text that was not applied (re-insert / delete as needed)
+ *   custom       — apply wording typed by the lawyer (e.g. combining both)
+ * The choice, the reason and both original texts stay in the conflict record.
+ */
+export async function resolveConflict(userId, conflictId, { choice, text, reason }) {
+  return db.transaction(async (trx) => {
+    const c = await trx('edit_conflicts').where({ id: conflictId }).forUpdate().first();
+    if (!c) throw notFound();
+    const { row: branch } = await accessBranch(userId, c.branch_id, ACTIONS.EDIT, trx);
+    if (c.status !== 'open') throw conflictError('This conflict was already resolved');
+    const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
+    const head = await getRevision(locked.head_revision_id, trx);
+    const blocks = head.content.blocks.map((b) => ({ ...b }));
+    const incoming = parseJson(c.incoming_block);
+    const current = parseJson(c.current_block);
+    const i = blocks.findIndex((b) => b.blockId === c.block_id);
+
+    let next; // undefined = no change, null = delete
+    if (choice === 'use_incoming') next = incoming ? normalizeBlock(incoming) : null;
+    else if (choice === 'custom') {
+      const shape = (i !== -1 ? blocks[i] : incoming || current);
+      next = normalizeBlock({ ...shape, blockId: c.block_id, runs: [{ text }] });
+    }
+    let changed = false;
+    if (next === null && i !== -1) {
+      blocks.splice(i, 1);
+      changed = true;
+    } else if (next) {
+      if (i !== -1) {
+        if (!blocksEqual(blocks[i], next)) { blocks[i] = next; changed = true; }
+      } else {
+        const after = await previousNeighbour(trx, branch.id, c.block_id);
+        const j = after ? blocks.findIndex((b) => b.blockId === after) : -1;
+        blocks.splice(j + 1, 0, next);
+        changed = true;
+      }
+    }
+    let revision = null;
+    if (changed) {
+      revision = await insertRevision(trx, {
+        documentId: branch.document_id, branchId: branch.id, parent1Id: head.id, authorId: userId, kind: 'edit',
+        note: `Resolved an edit conflict (${choice.replace('_', ' ')})${reason ? `: ${reason}` : ''}`.slice(0, 500), content: { blocks },
+      });
+    }
+    await trx('edit_conflicts').where({ id: c.id }).update({
+      status: 'resolved', resolved_by: userId, resolved_at: new Date(),
+      resolution: JSON.stringify({ choice, reason: reason || null, text: choice === 'custom' ? text : null, revisionId: revision?.id || null }),
+    });
+    return { branchId: branch.id, matterId: branch.matter_id, documentId: branch.document_id, revisionId: revision?.id || head.id, changed };
+  });
 }

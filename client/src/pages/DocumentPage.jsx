@@ -11,6 +11,8 @@ import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
 import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
+import ConflictsPanel from '../components/ConflictsPanel.jsx';
+import { outboxForDocument, clearOutbox } from '../editor/outbox.js';
 import FilePreview from '../components/FilePreview.jsx';
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
 import BlocksView from '../components/BlocksView.jsx';
@@ -20,7 +22,7 @@ export default function DocumentPage() {
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ['document', documentId], queryFn: () => api.get(`/api/documents/${documentId}`) });
   if (q.isLoading) return <div className="page">Loading…</div>;
-  if (q.error) return <div className="page"><h2>Not found</h2><p className="muted">This document does not exist or you do not have access to it.</p></div>;
+  if (q.error) return <div className="page"><h2>Not found</h2><p className="muted">This document does not exist or you do not have access to it.</p><UnsentWork documentId={documentId} /></div>;
   const { document: doc, matter, role, permissions, branches, originFile } = q.data;
   const branchId = params.get('branch') || doc.mainBranchId;
   const branch = branches.find((b) => b.id === branchId);
@@ -114,12 +116,14 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
 
   const refreshComments = useCallback(() => qc.invalidateQueries({ queryKey: ['comments', branchId] }), [qc, branchId]);
   const { user } = useAuth();
-  const live = useLiveBranch(branchId, editorRef, { onComments: refreshComments });
+  const live = useLiveBranch(branchId, editorRef, { onComments: refreshComments, onConflicts: () => onConflictsRef.current?.() });
   const peers = useMemo(() => live.users.filter((p) => p.userId !== user?.id || false), [live.users, user]);
   const onConflicts = useCallback(async () => {
     const r = await api.get(`/api/branches/${branchId}/conflicts`).catch(() => null);
     if (r) setConflicts(r.conflicts);
   }, [branchId]);
+  const onConflictsRef = useRef(onConflicts);
+  onConflictsRef.current = onConflicts;
   // Anchors are re-checked on the server whenever a new version is saved.
   const lastSeq = state?.lastSavedSeq;
   useEffect(() => { if (lastSeq != null) refreshComments(); }, [lastSeq, refreshComments]);
@@ -185,20 +189,7 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
         </div>
       )}
       {state?.error && state.status !== 'denied' && <div className="banner warn">{state.error}</div>}
-      {conflicts.length > 0 && (
-        <div className="banner warn">
-          {conflicts.length} edit conflict{conflicts.length === 1 ? '' : 's'} on this draft — both versions are kept.
-          <ul className="conflicts">
-            {conflicts.map((c) => (
-              <li key={c.id}>
-                <strong>{conflictKind(c)}</strong> · {c.incomingUserName} · {fmtDate(c.createdAt)}
-                <div className="small">Saved: “{plain(c.current)}”</div>
-                <div className="small">Not applied: “{plain(c.incoming)}”</div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} />
       <div className="doc-layout">
         <div className="doc-main">
           <DocEditor
@@ -209,6 +200,7 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
             send={live.send}
             onState={setState}
             onConflicts={onConflicts}
+            meta={{ documentId: branch.documentId, title: branch.name }}
             marks={marks}
             peers={peers}
             onFocusBlock={live.focus}
@@ -287,8 +279,6 @@ function SourcePane({ matterId, defaultFileId }) {
   );
 }
 
-const conflictKind = (c) => (!c.current ? 'Edited a paragraph someone else deleted' : !c.incoming ? 'Deleted a paragraph someone else edited' : 'Both changed the same words');
-const plain = (b) => (b ? (b.runs || []).map((r) => r.text).join('') || '(empty)' : '(deleted)');
 
 // One exact saved version, read-only (citations open this, never "the latest").
 function RevisionView({ revisionId, blockId, sentence, onBack }) {
@@ -314,6 +304,28 @@ function RevisionView({ revisionId, blockId, sentence, onBack }) {
         />
       </div>
       <style>{blockId ? `.revision-view [data-block-id="${blockId}"] { background: #fff3bf; }` : ''}</style>
+    </div>
+  );
+}
+
+// Shown when the document can no longer be opened (e.g. access removed while
+// offline) but this browser still holds edits that were never saved.
+function UnsentWork({ documentId }) {
+  const [items, setItems] = useState([]);
+  useEffect(() => { outboxForDocument(documentId).then(setItems); }, [documentId]);
+  if (!items.length) return null;
+  return (
+    <div className="banner bad" role="alert">
+      <strong>Not saved.</strong> This browser still has changes you made to this document that were never saved,
+      because you no longer have access. They exist only here:
+      {items.map((it) => (
+        <div key={it.branchId} className="card">
+          <div className="small muted">Last typed {new Date(it.savedAt).toLocaleString()}</div>
+          {(it.editor || []).filter((b) => !(it.server || []).some((s) => s.blockId === b.blockId && JSON.stringify(s.runs) === JSON.stringify(b.runs)))
+            .map((b) => <p key={b.blockId}>{b.runs.map((r) => r.text).join('')}</p>)}
+          <button className="btn small" onClick={async () => { await clearOutbox(it.branchId); setItems((x) => x.filter((y) => y !== it)); }}>Discard</button>
+        </div>
+      ))}
     </div>
   );
 }

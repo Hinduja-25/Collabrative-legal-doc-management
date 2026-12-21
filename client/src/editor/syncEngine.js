@@ -8,12 +8,11 @@
 // - "Saved" is shown only after the server confirms the batch.
 // - If the server refuses (access removed), the unsent text stays visible and
 //   the tab says clearly that it was NOT saved.
-import { get, set, del } from 'idb-keyval';
 import { computeOps, reconcile } from './syncCore.js';
+import { readOutbox, writeOutbox, clearOutbox } from './outbox.js';
 
 const DEBOUNCE_MS = 400;
 const RETRY_MS = 2000;
-const storeKey = (branchId) => `lw-outbox:${branchId}`;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 export class SyncEngine {
@@ -24,6 +23,7 @@ export class SyncEngine {
    * @param {() => blocks} o.getEditorBlocks
    * @param {(blocks) => void} o.setEditorBlocks
    * @param {(state) => void} o.onState  { status, pendingCount, lastSavedSeq, error, conflicts }
+   * @param {object} [o.meta]  { documentId, title } stored with unsent work
    */
   constructor(o) {
     Object.assign(this, o);
@@ -45,7 +45,7 @@ export class SyncEngine {
     this.serverRev = head.id;
     this.serverSeq = head.seq;
     this.lastSavedSeq = head.seq;
-    const saved = await get(storeKey(this.branchId)).catch(() => null);
+    const saved = await readOutbox(this.branchId);
     if (saved && saved.editor) {
       // Unsent work from before a reload/crash: rebuild it on top of the current head.
       const { blocks, base } = reconcile({ editor: saved.editor, oldServer: saved.server, newServer: this.server, base: saved.base || {} });
@@ -109,12 +109,12 @@ export class SyncEngine {
     const editor = this.getEditorBlocks();
     const dirty = this.inflight || computeOps(editor, this.server, this.base).length;
     if (!dirty) {
-      await del(storeKey(this.branchId)).catch(() => {});
+      await clearOutbox(this.branchId);
       return;
     }
-    await set(storeKey(this.branchId), {
-      editor, server: this.server, base: this.base, inflight: this.inflight, savedAt: Date.now(),
-    }).catch(() => {});
+    await writeOutbox(this.branchId, {
+      editor, server: this.server, base: this.base, inflight: this.inflight, savedAt: Date.now(), meta: this.meta || null,
+    });
   }
 
   async flush() {
@@ -204,7 +204,7 @@ export class SyncEngine {
   async discardLocal() {
     this.inflight = null;
     this.base = {};
-    await del(storeKey(this.branchId)).catch(() => {});
+    await clearOutbox(this.branchId);
     this.setEditorBlocks(this.server);
     this.emit();
   }
