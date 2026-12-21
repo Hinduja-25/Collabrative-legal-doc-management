@@ -43,6 +43,7 @@ export class SyncEngine {
   async start(head) {
     this.server = head.content.blocks;
     this.serverRev = head.id;
+    this.serverSeq = head.seq;
     this.lastSavedSeq = head.seq;
     const saved = await get(storeKey(this.branchId)).catch(() => null);
     if (saved && saved.editor) {
@@ -55,6 +56,10 @@ export class SyncEngine {
     } else {
       this.setEditorBlocks(this.server);
     }
+    this.started = true;
+    // A newer version may have arrived (live update) while we were starting.
+    if (this.pendingHead) this.applyServer(this.pendingHead);
+    this.pendingHead = null;
     this.emit();
     if (this.inflight || this.hasChanges()) this.flushSoon(50);
   }
@@ -158,12 +163,24 @@ export class SyncEngine {
   /** A newer server version arrived (our own ack, or someone else's edit). */
   applyServer(head, conflictIds = new Set()) {
     if (!head || this.destroyed) return;
+    if (!this.started) {
+      if (!this.pendingHead || head.seq > this.pendingHead.seq) this.pendingHead = head;
+      return;
+    }
     if (head.id === this.serverRev && !conflictIds.size) return;
+    // Messages can arrive out of order: never go back to an older version.
+    // (Conflicts reported with an older ack are still applied on the current version,
+    // so the conflicting text is not sent again.)
+    if (head.seq < this.serverSeq) {
+      if (!conflictIds.size) return;
+      head = { id: this.serverRev, seq: this.serverSeq, content: { blocks: this.server } };
+    }
     const { blocks, base } = reconcile({
       editor: this.getEditorBlocks(), oldServer: this.server, newServer: head.content.blocks, base: this.base, conflictIds,
     });
     this.server = head.content.blocks;
     this.serverRev = head.id;
+    this.serverSeq = head.seq;
     this.base = base;
     this.setEditorBlocks(blocks);
     this.persist();

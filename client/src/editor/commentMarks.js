@@ -79,3 +79,54 @@ export function selectionAnchor(root) {
   if (!quote.trim()) return { blockId, text, passage: null };
   return { blockId, text, passage: { start, end: start + quote.length, quote } };
 }
+
+// ---- other people's cursors: which paragraph each online user is in ----
+export const peerKey = new PluginKey('peerMarks');
+
+function buildPeers(doc, peers) {
+  if (!peers?.length) return DecorationSet.empty;
+  const byBlock = new Map();
+  for (const p of peers) {
+    if (!p.blockId) continue;
+    if (!byBlock.has(p.blockId)) byBlock.set(p.blockId, []);
+    byBlock.get(p.blockId).push(p);
+  }
+  const decos = [];
+  doc.descendants((node, pos) => {
+    const list = node.attrs?.blockId && byBlock.get(node.attrs.blockId);
+    if (!list) return true;
+    decos.push(Decoration.node(pos, pos + node.nodeSize, {
+      class: 'peer-focus',
+      'data-peers': list.map((p) => p.name.split(' ')[0]).join(', '),
+      style: `--peer-color: ${list[0].color}`,
+    }));
+    return false;
+  });
+  return DecorationSet.create(doc, decos);
+}
+
+export const PeerMarks = Extension.create({
+  name: 'peerMarks',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: peerKey,
+        state: {
+          init: () => ({ peers: [], set: DecorationSet.empty }),
+          apply(tr, value, _old, newState) {
+            const peers = tr.getMeta(peerKey);
+            if (peers) return { peers, set: buildPeers(newState.doc, peers) };
+            if (tr.docChanged) return { peers: value.peers, set: buildPeers(newState.doc, value.peers) };
+            return value;
+          },
+        },
+        props: { decorations: (state) => peerKey.getState(state).set },
+      }),
+    ];
+  },
+});
+
+export function setPeerMarks(editor, peers) {
+  if (!editor || editor.isDestroyed) return;
+  editor.view.dispatch(editor.state.tr.setMeta(peerKey, peers).setMeta('addToHistory', false));
+}

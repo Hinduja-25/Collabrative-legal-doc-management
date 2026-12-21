@@ -7,7 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TextSelection } from '@tiptap/pm/state';
 import { BlockIds } from './blockIds.js';
-import { CommentMarks, setCommentMarks } from './commentMarks.js';
+import { CommentMarks, setCommentMarks, PeerMarks, setPeerMarks } from './commentMarks.js';
 import { blocksToDoc, docToBlocks } from './convert.js';
 import { SyncEngine } from './syncEngine.js';
 
@@ -16,6 +16,7 @@ const extensions = [
   Placeholder.configure({ placeholder: 'Start writing…' }),
   BlockIds,
   CommentMarks,
+  PeerMarks,
 ];
 
 // Where the cursor is, as (blockId, offset) — survives content replacement.
@@ -43,7 +44,7 @@ function restoreCursor(editor, cur) {
   editor.view.dispatch(tr);
 }
 
-const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick }, ref) {
+const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick, peers, onFocusBlock }, ref) {
   const engineRef = useRef(null);
   const applyingRef = useRef(false);
   const [ready, setReady] = useState(false);
@@ -104,6 +105,34 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
   useEffect(() => {
     if (editor) setCommentMarks(editor, marks || []);
   }, [editor, marks]);
+
+  useEffect(() => {
+    if (editor) setPeerMarks(editor, peers || []);
+  }, [editor, peers]);
+
+  // Tell others which paragraph this user is in (presence).
+  const focusRef = useRef(onFocusBlock);
+  focusRef.current = onFocusBlock;
+  useEffect(() => {
+    if (!editor) return undefined;
+    let last = null;
+    const report = () => {
+      const cur = editor.isFocused ? captureCursor(editor) : null;
+      const id = cur?.blockId || null;
+      if (id !== last) {
+        last = id;
+        focusRef.current?.(id);
+      }
+    };
+    editor.on('selectionUpdate', report);
+    editor.on('focus', report);
+    editor.on('blur', report);
+    return () => {
+      editor.off('selectionUpdate', report);
+      editor.off('focus', report);
+      editor.off('blur', report);
+    };
+  }, [editor]);
 
   useImperativeHandle(ref, () => ({
     engine: () => engineRef.current,

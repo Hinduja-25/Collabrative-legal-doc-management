@@ -7,6 +7,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import DocEditor from '../editor/DocEditor.jsx';
+import { useLiveBranch } from '../editor/useLiveBranch.js';
+import { useAuth } from '../lib/auth.jsx';
 import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
 import FilePreview from '../components/FilePreview.jsx';
@@ -110,8 +112,10 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
   const [conflicts, setConflicts] = useState([]);
   useEffect(() => { if (q.data) setConflicts(q.data.conflicts || []); }, [q.data]);
 
-  const send = useCallback((batch) => api.post(`/api/branches/${branchId}/ops`, batch), [branchId]);
   const refreshComments = useCallback(() => qc.invalidateQueries({ queryKey: ['comments', branchId] }), [qc, branchId]);
+  const { user } = useAuth();
+  const live = useLiveBranch(branchId, editorRef, { onComments: refreshComments });
+  const peers = useMemo(() => live.users.filter((p) => p.userId !== user?.id || false), [live.users, user]);
   const onConflicts = useCallback(async () => {
     const r = await api.get(`/api/branches/${branchId}/conflicts`).catch(() => null);
     if (r) setConflicts(r.conflicts);
@@ -162,8 +166,13 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
           <SaveStatus state={state} />
           {state?.lastSavedSeq != null && <span className="muted small">Version {state.lastSavedSeq}</span>}
           {!canEdit && <span className="badge">Read only</span>}
+          <Presence users={live.users} me={user?.id} />
+          {live.lastRemote && <span className="muted small">Last update from {live.lastRemote.by}{live.lastRemote.latencyMs != null ? ` (${live.lastRemote.latencyMs} ms)` : ''}</span>}
         </div>
         <div className="row">
+          <label className="small" title="Demo: disconnect this tab to type offline, then reconnect">
+            <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
+          </label>
           {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
           <a className="btn small" href={`/api/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
         </div>
@@ -171,7 +180,8 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
       {hint && <div className="banner info">{hint}</div>}
       {state?.status === 'denied' && (
         <div className="banner bad" role="alert">
-          <strong>Not saved.</strong> {state.error} The text below is only in this tab. Copy anything you need now.
+          <strong>Not saved.</strong> {state.error} The text below is only in this tab. Copy anything you need now.{' '}
+          <button className="btn small" onClick={() => editorRef.current?.engine()?.discardLocal()}>Discard my unsent changes</button>
         </div>
       )}
       {state?.error && state.status !== 'denied' && <div className="banner warn">{state.error}</div>}
@@ -195,11 +205,13 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
             ref={editorRef}
             branchId={branch.id}
             head={head}
-            canEdit={canEdit}
-            send={send}
+            canEdit={canEdit && state?.status !== 'denied'}
+            send={live.send}
             onState={setState}
             onConflicts={onConflicts}
             marks={marks}
+            peers={peers}
+            onFocusBlock={live.focus}
             onBlockClick={(blockId) => {
               const c = comments.find((x) => x.blockId === blockId && x.status === 'open');
               if (c) setActiveId(c.id);
@@ -236,6 +248,22 @@ function BranchEditor({ branchId, matterId, originFileId, canEdit, canComment })
         </aside>
       </div>
     </>
+  );
+}
+
+// Who else has this branch open.
+function Presence({ users, me }) {
+  const seen = new Map();
+  for (const u of users) if (!seen.has(u.userId)) seen.set(u.userId, u);
+  const list = [...seen.values()];
+  if (!list.length) return null;
+  return (
+    <span className="presence small" aria-label="Online on this draft">
+      Online:{' '}
+      {list.map((u) => (
+        <span key={u.userId} className="peer" style={{ borderColor: u.color }}>{u.name.split(' ')[0]}{u.userId === me ? ' (you)' : ''}</span>
+      ))}
+    </span>
   );
 }
 

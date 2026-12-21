@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { logger } from './lib/logger.js';
 import { createApp } from './app.js';
 import { attachSocket } from './socket.js';
+import './realtime.js'; // registers the live-editing socket handlers
 import { db } from './db.js';
 
 const app = createApp();

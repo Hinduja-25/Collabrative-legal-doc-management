@@ -160,3 +160,8 @@ details summary { cursor: pointer; color: var(--muted); }
 .citation .sentence { color: #57606a; font-style: italic; }
 .references h4 { margin: 12px 0 4px; }
 mark.cited { background: #ffe066; padding: 0 2px; }
+
+/* ---- presence ---- */
+.presence .peer { display: inline-block; border: 2px solid #ccc; border-radius: 10px; padding: 0 6px; margin-right: 4px; }
+.editor .peer-focus { position: relative; box-shadow: inset 3px 0 0 var(--peer-color, #1971c2); }
+.editor .peer-focus::after { content: attr(data-peers); position: absolute; right: -4px; top: -10px; font-size: 10px; line-height: 14px; padding: 0 4px; border-radius: 3px; color: #fff; background: var(--peer-color, #1971c2); pointer-events: none; }
