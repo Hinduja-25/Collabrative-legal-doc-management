@@ -9,6 +9,7 @@ import CasePage from './pages/CasePage.jsx';
 import InvitePage from './pages/InvitePage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import DocumentPage from './pages/DocumentPage.jsx';
+import ReviewPage from './pages/ReviewPage.jsx';
 
 export default function App() {
   return (
@@ -35,6 +36,7 @@ function Shell() {
         <Route path="/search" element={<SearchPage />} />
         <Route path="/cases/:matterId/*" element={<CasePage />} />
         <Route path="/documents/:documentId" element={<DocumentPage />} />
+        <Route path="/reviews/:reviewId" element={<ReviewPage />} />
         <Route path="*" element={<div className="page"><h2>Not found</h2></div>} />
       </Routes>
     </>

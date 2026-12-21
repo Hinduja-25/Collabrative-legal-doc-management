@@ -2,7 +2,7 @@
 // Word export, import report, edit conflicts, and a side panel with comments
 // and the source documents shown beside the draft.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
@@ -46,6 +46,7 @@ export default function DocumentPage() {
         </div>
       </div>
       {originFile && <ImportReport file={originFile} />}
+      <ReviewsStrip documentId={doc.id} branches={branches} branchId={branchId} canRequest={can('request_review')} />
       {params.get('compare') ? (
         <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={() => setParams({ branch: branchId })} />
       ) : params.get('rev') ? (
@@ -348,6 +349,47 @@ function UnsentWork({ documentId }) {
           <button className="btn small" onClick={async () => { await clearOutbox(it.branchId); setItems((x) => x.filter((y) => y !== it)); }}>Discard</button>
         </div>
       ))}
+    </div>
+  );
+}
+
+// Review requests of this document + "Request review" for the current branch.
+function ReviewsStrip({ documentId, branches, branchId, canRequest }) {
+  const navigate = useNavigate();
+  const q = useQuery({ queryKey: ['doc-reviews', documentId], queryFn: () => api.get(`/api/documents/${documentId}/reviews`) });
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState('');
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState(null);
+  const others = branches.filter((b) => b.id !== branchId);
+  const reviews = (q.data?.reviews || []).filter((r) => r.state !== 'merged').slice(0, 5);
+  return (
+    <div className="row small reviews-strip">
+      {reviews.map((r) => (
+        <Link key={r.id} to={`/reviews/${r.id}`} className="review-chip">
+          {r.title} <span className={`badge state-${r.state}`}>{r.state.replace('_', ' ')}</span> <span className="muted">{r.source_name} → {r.target_name}</span>
+        </Link>
+      ))}
+      {canRequest && others.length > 0 && !open && <button className="btn small" onClick={() => { setOpen(true); setTarget(others[0].id); }}>⇢ Request review of this branch</button>}
+      {open && (
+        <form
+          className="row"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError(null);
+            try {
+              const r = await api.post(`/api/documents/${documentId}/reviews`, { sourceBranchId: branchId, targetBranchId: target, title });
+              navigate(`/reviews/${r.id}`);
+            } catch (err) { setError(err.message); }
+          }}
+        >
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Review title" aria-label="Review title" required />
+          <label>merge into <select value={target} onChange={(e) => setTarget(e.target.value)}>{others.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}</select></label>
+          <button className="btn small primary" disabled={!title.trim()}>Request review</button>
+          <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
+          {error && <span className="error">{error}</span>}
+        </form>
+      )}
     </div>
   );
 }

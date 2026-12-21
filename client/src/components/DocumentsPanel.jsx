@@ -40,7 +40,7 @@ export default function DocumentsPanel({ ctx }) {
           <ul className="plain">
             {reviews.map((r) => (
               <li key={r.id}>
-                <Link to={`/documents/${r.document_id}?review=${r.id}`}>{r.title}</Link>{' '}
+                <Link to={`/reviews/${r.id}`}>{r.title}</Link>{' '}
                 <span className={`badge state-${r.state}`}>{STATE_LABEL[r.state]}</span>{' '}
                 <small className="muted">{r.source_branch} → {r.target_branch} · {r.created_by_name}</small>
               </li>

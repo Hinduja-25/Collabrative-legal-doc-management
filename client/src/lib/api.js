@@ -9,7 +9,7 @@ export class ApiError extends Error {
 }
 
 async function request(method, url, body, opts = {}) {
-  const init = { method, credentials: 'include', headers: {} };
+  const init = { method, credentials: 'include', headers: { ...(opts.headers || {}) } };
   if (body instanceof FormData) init.body = body;
   else if (body !== undefined) {
     init.headers['Content-Type'] = 'application/json';
@@ -27,7 +27,7 @@ async function request(method, url, body, opts = {}) {
 
 export const api = {
   get: (url) => request('GET', url),
-  post: (url, body) => request('POST', url, body ?? {}),
+  post: (url, body, opts) => request('POST', url, body ?? {}, opts),
   patch: (url, body) => request('PATCH', url, body),
   del: (url) => request('DELETE', url),
   raw: (url) => request('GET', url, undefined, { raw: true }),
