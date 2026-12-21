@@ -16,6 +16,7 @@ export function knexConfig(database = config.db.database) {
       timezone: 'Z',
       dateStrings: false,
       supportBigNumbers: true,
+      allowPublicKeyRetrieval: config.db.allowPublicKeyRetrieval,
     },
     pool: { min: 0, max: 10 },
     migrations: {

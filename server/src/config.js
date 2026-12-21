@@ -30,6 +30,11 @@ export const config = {
     database: isTest
       ? process.env.DB_NAME_TEST || 'legal_ws_test'
       : process.env.DB_NAME || 'legal_ws',
+    // MySQL 8's default login (caching_sha2_password) over a non-TLS connection
+    // needs the server's public key. Allowed by default only for a local server.
+    allowPublicKeyRetrieval:
+      (process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL ??
+        String(['127.0.0.1', 'localhost', '::1'].includes(process.env.DB_HOST || '127.0.0.1'))) === 'true',
   },
   storageDir: path.resolve(
     SERVER_ROOT,
@@ -49,6 +54,6 @@ export const config = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
-  logLevel: process.env.LOG_LEVEL || (isTest ? 'silent' : 'info'),
+  logLevel: isTest ? process.env.LOG_LEVEL_TEST || 'silent' : process.env.LOG_LEVEL || 'info',
   sampleDataDir: path.join(REPO_ROOT, 'sample_data'),
 };
