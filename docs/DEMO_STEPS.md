@@ -24,7 +24,7 @@ button for each test account.
 5. As **Nisha**, *My cases* has no *Restricted review*. Searching `Aravali` returns nothing.
 
 **Files**
-6. As **Arjun** → *Sahyadri* → **Files**: **Create folder** (also inside another folder), **Upload** a PDF or DOCX, then **More ▾** on a file or folder → **Rename** / **Move to…**. Try uploading a `.txt` renamed to `.pdf` → refused: *"Only PDF and Word (.docx) files are accepted"*.
+6. As **Arjun** → *Sahyadri* → **Files**: **Create folder** (also inside another folder), **Upload** a PDF or DOCX, then **More ▾** on a file, or on a folder (the folder's button appears when you point at it) → **Rename** / **Move to…**. Try uploading a `.txt` renamed to `.pdf` → refused: *"Only PDF and Word (.docx) files are accepted"*.
 7. Search inside the case with *Search this case…*.
 
 **Members and live permission changes**
