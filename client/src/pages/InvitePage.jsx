@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_LABEL, fmtDate } from '../lib/format.js';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 // The code is kept for this browser tab only, so an existing user can log in
 // and come back to the same invitation without typing it again.
@@ -81,53 +82,61 @@ export default function InvitePage() {
     setError('');
   }
 
+  const back = <Link className="auth-link" to={user ? '/' : '/login'}>{user ? '← My cases' : '← Back to log in'}</Link>;
+
   if (unavailable) {
     return (
-      <div className="page narrow card">
-        <h2>Invitation not available</h2>
-        <p>{UNAVAILABLE[unavailable] || 'This invitation code is not valid.'} Check the code, or ask the partner for a new invitation.</p>
-        <button type="button" className="btn" onClick={startOver}>Enter another code</button>{' '}
-        <Link to={user ? '/' : '/login'}>{user ? 'My cases' : 'Back to log in'}</Link>
-      </div>
+      <AuthLayout title="Invitation not available" subtitle="This code cannot be used to join a case.">
+        <div className="banner warn" role="alert">{UNAVAILABLE[unavailable] || 'This invitation code is not valid.'}</div>
+        <p className="muted">Check the code, or ask the partner who invited you for a new one.</p>
+        <button type="button" className="btn primary auth-submit" onClick={startOver}><span>Enter another code</span><span aria-hidden="true">→</span></button>
+        {back}
+      </AuthLayout>
     );
   }
 
   if (!inv) {
     return (
-      <div className="page narrow">
-        <form className="card" onSubmit={lookup}>
-          <h2>Use an invitation code</h2>
-          <p className="muted">Enter the code the partner gave you.</p>
-          <label>Invitation code
+      <AuthLayout title="Invitation code" subtitle="Enter the code the partner gave you to join their case.">
+        <form onSubmit={lookup}>
+          <label className="auth-field">Invitation code
             <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} autoFocus />
           </label>
-          {error && <p className="error">{error}</p>}
-          <button className="btn primary" disabled={busy}>Continue</button>
+          {error && <div className="banner bad" role="alert">{error}</div>}
+          <button className="btn primary auth-submit" disabled={busy}><span>{busy ? 'Checking…' : 'Continue'}</span><span aria-hidden="true">→</span></button>
         </form>
-        <Link to={user ? '/' : '/login'}>{user ? 'My cases' : 'Back to log in'}</Link>
-      </div>
+        {back}
+      </AuthLayout>
     );
   }
 
   const signedInAsInvitee = user?.email?.toLowerCase() === inv.email.toLowerCase();
   return (
-    <div className="page narrow">
-      <form className="card" onSubmit={accept}>
-        <h2>Invitation to {inv.firmName}</h2>
-        <p>Case: <strong>{inv.matterName}</strong><br />Role: {ROLE_LABEL[inv.role]}<br />For: {inv.email}<br />Expires: {fmtDate(inv.expiresAt)}</p>
-        <p className="muted">This code works once and only before it expires.</p>
+    <AuthLayout title="You're invited" subtitle={`${inv.firmName} invited you to work on a case.`}>
+      <dl className="invite-details">
+        <dt>Case</dt><dd><strong>{inv.matterName}</strong></dd>
+        <dt>Role</dt><dd>{ROLE_LABEL[inv.role]}</dd>
+        <dt>For</dt><dd>{inv.email}</dd>
+        <dt>Expires</dt><dd>{fmtDate(inv.expiresAt)}</dd>
+      </dl>
+      <p className="muted small">This code works once and only before it expires.</p>
+      <form onSubmit={accept}>
         {inv.hasAccount ? (
-          signedInAsInvitee ? <p>You are logged in as {user.email}.</p> : <p className="warn">Log in as {inv.email} first, then come back to accept. <Link to="/login" state={{ from: '/invite' }}>Log in</Link></p>
+          signedInAsInvitee
+            ? <div className="banner info">You are logged in as {user.email}.</div>
+            : <div className="banner warn">Log in as {inv.email} first, then come back to accept. <Link to="/login" state={{ from: '/invite' }}>Log in</Link></div>
         ) : (
           <>
-            <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label>Choose a password (8+ characters)<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <label className="auth-field">Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
+            <label className="auth-field">Choose a password (8+ characters)<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>
           </>
         )}
-        {error && <p className="error">{error}</p>}
-        <button className="btn primary" disabled={busy || (inv.hasAccount && !signedInAsInvitee)}>Accept invitation</button>{' '}
-        <button type="button" className="btn" onClick={startOver}>Use a different code</button>
+        {error && <div className="banner bad" role="alert">{error}</div>}
+        <button className="btn primary auth-submit" disabled={busy || (inv.hasAccount && !signedInAsInvitee)}>
+          <span>{busy ? 'Accepting…' : 'Accept invitation'}</span><span aria-hidden="true">→</span>
+        </button>
       </form>
-    </div>
+      <button type="button" className="link auth-link" onClick={startOver}>Use a different code</button>
+    </AuthLayout>
   );
 }

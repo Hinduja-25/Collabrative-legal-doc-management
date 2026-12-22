@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 const DEMO = [
   ['maya@mehtarao.example', 'Maya@2026', 'Maya Sen — partner, Mehta & Rao'],
@@ -33,29 +34,36 @@ export default function LoginPage() {
     }
   }
 
+  const testAccounts = (
+    <details className="demo-accounts">
+      <summary>Local test accounts</summary>
+      <p className="muted small">Fictional users from seed_data.json. Use a different browser profile per user to see live collaboration.</p>
+      <ul className="plain">
+        {DEMO.map(([em, pw, label]) => (
+          <li key={em}>
+            <button type="button" className="btn small" onClick={(e) => submit(e, em, pw)} disabled={busy}>Log in</button>
+            <span>{label}<br /><code>{em}</code> / <code>{pw}</code></span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+
   return (
-    <div className="page narrow">
-      <h1>⚖ Legal Workspace</h1>
-      <form onSubmit={submit} className="card">
-        <h2>Log in</h2>
-        <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
-        {error && <p className="error">{error}</p>}
-        <button className="btn primary" disabled={busy}>Log in</button>
-        <p><Link to="/invite">Use an invitation code</Link></p>
+    <AuthLayout title="Log in" subtitle="Open your cases, files and team workspace." below={testAccounts}>
+      <form onSubmit={submit}>
+        <label className="auth-field">Email address
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" placeholder="you@firm.com" />
+        </label>
+        <label className="auth-field">Password
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </label>
+        {error && <div className="banner bad" role="alert">{error}</div>}
+        <button className="btn primary auth-submit" disabled={busy}>
+          <span>{busy ? 'Logging in…' : 'Log in'}</span><span aria-hidden="true">→</span>
+        </button>
       </form>
-      <div className="card">
-        <h3>Local test accounts</h3>
-        <p className="muted">Fictional users from seed_data.json. Use a different browser profile per user to see live collaboration.</p>
-        <ul className="plain">
-          {DEMO.map(([em, pw, label]) => (
-            <li key={em}>
-              <button className="btn small" onClick={(e) => submit(e, em, pw)} disabled={busy}>Log in</button>{' '}
-              {label} <code>{em}</code> / <code>{pw}</code>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+      <Link className="auth-link" to="/invite">Use an invitation code</Link>
+    </AuthLayout>
   );
 }

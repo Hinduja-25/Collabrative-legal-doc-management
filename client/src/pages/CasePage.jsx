@@ -25,9 +25,11 @@ export default function CasePage() {
   const ctx = { matterId, role, permissions, matter };
   return (
     <div className="page wide">
-      <Link to="/">← My cases</Link>
-      <h1>{matter.client_name} — {matter.name}</h1>
-      <p className="muted">{matter.firm_name} · {matter.ext_ref} · your role: <strong>{ROLE_LABEL[role]}</strong></p>
+      <header className="page-head">
+        <Link className="crumb" to="/">← My cases</Link>
+        <h1>{matter.client_name} — {matter.name}</h1>
+        <p className="muted">{matter.firm_name} · {matter.ext_ref} · your role: <strong>{ROLE_LABEL[role]}</strong></p>
+      </header>
       <nav className="tabs">
         {/* Full paths: inside a splat route (/cases/:matterId/*) React Router 7
             resolves relative links from the current URL, which would append

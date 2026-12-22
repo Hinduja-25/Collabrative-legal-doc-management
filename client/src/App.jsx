@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-r
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import { getSocket, closeSocket } from './lib/socket.js';
+import { BrandIcon } from './components/AuthLayout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import CaseListPage from './pages/CaseListPage.jsx';
 import CasePage from './pages/CasePage.jsx';
@@ -50,7 +51,7 @@ function Header() {
   const [q, setQ] = useState('');
   return (
     <header className="topbar">
-      <Link to="/" className="brand">⚖ Legal Workspace</Link>
+      <Link to="/" className="brand"><BrandIcon size={22} /> Legal Workspace</Link>
       <form
         className="topsearch"
         onSubmit={(e) => {
@@ -60,9 +61,12 @@ function Header() {
       >
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search my cases…" aria-label="Search my cases" />
       </form>
-      <span className="who">{user.name} <small>({user.email})</small></span>
+      <span className="who">
+        <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+        <span className="who-text">{user.name}<small>{user.email}</small></span>
+      </span>
       <button
-        className="btn small"
+        className="btn small topbar-btn"
         onClick={async () => {
           closeSocket();
           await logout();
@@ -72,6 +76,8 @@ function Header() {
     </header>
   );
 }
+
+const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
 // Live permission changes: when a partner changes this user's role or removes
 // them, every open tab is told immediately. Cached case data is dropped.

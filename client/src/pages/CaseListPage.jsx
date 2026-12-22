@@ -11,18 +11,23 @@ export default function CaseListPage() {
   for (const m of q.data.matters) (byFirm[m.firm_name] ||= []).push(m);
   return (
     <div className="page">
-      <h1>My cases</h1>
-      <p className="muted">Only the cases you are currently a member of are listed.</p>
+      <header className="page-head">
+        <h1>My cases</h1>
+        <p className="muted">Only the cases you are currently a member of are listed.</p>
+      </header>
       {!q.data.matters.length && <p className="card">You do not have access to any cases.</p>}
       {Object.entries(byFirm).map(([firm, matters]) => (
         <section key={firm}>
-          <h2>{firm}</h2>
+          <h2 className="firm-name">{firm}</h2>
           <div className="grid">
             {matters.map((m) => (
               <Link key={m.id} to={`/cases/${m.id}`} className="card case-card">
-                <strong>{m.client_name}</strong>
+                <strong className="case-client">{m.client_name}</strong>
                 <span>{m.name}</span>
-                <small className="muted">{m.ext_ref} · your role: {ROLE_LABEL[m.role]}</small>
+                <span className="case-meta">
+                  <small className="muted">{m.ext_ref}</small>
+                  <span className={`badge role-${m.role}`}>{ROLE_LABEL[m.role]}</span>
+                </span>
               </Link>
             ))}
           </div>
