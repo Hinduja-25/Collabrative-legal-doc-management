@@ -15,6 +15,7 @@ export default function FilesPanel({ ctx }) {
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [results, setResults] = useState(null);
+  const [searched, setSearched] = useState(''); // the words the shown results are for
   const manage = can(ctx.permissions, 'manage_files');
   const canUpload = can(ctx.permissions, 'upload');
   const openFileId = params.get('file');
@@ -60,6 +61,7 @@ export default function FilesPanel({ ctx }) {
               if (search.trim().length < 2) return;
               try {
                 setResults((await api.get(`/matters/${ctx.matterId}/search${qs({ q: search.trim() })}`)).results);
+                setSearched(search.trim());
               } catch (err) {
                 setError(err.message);
               }
@@ -70,7 +72,7 @@ export default function FilesPanel({ ctx }) {
             {results && <button type="button" className="btn small" onClick={() => setResults(null)}>Clear</button>}
             </form>
           </div>
-          {results && <div className="search-box-results"><SearchResults results={results} onOpenFile={openFile} /></div>}
+          {results && <div className="search-box-results"><SearchResults results={results} q={searched} onOpenFile={openFile} /></div>}
           {error && <p className="error">{error}</p>}
           {notice && <p className="ok">{notice}</p>}
           <Folder
