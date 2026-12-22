@@ -18,7 +18,14 @@ export function knexConfig(database = config.db.database) {
       supportBigNumbers: true,
       allowPublicKeyRetrieval: config.db.allowPublicKeyRetrieval,
     },
-    pool: { min: 0, max: 10 },
+    pool: {
+      min: 0,
+      max: 10,
+      // Run every session in UTC, to match `timezone: 'Z'` above. Otherwise MySQL
+      // fills CURRENT_TIMESTAMP defaults in the server's local zone (e.g. IST),
+      // the driver reads them as UTC, and every time shows hours ahead.
+      afterCreate: (conn, done) => conn.query("SET time_zone = '+00:00'", (err) => done(err, conn)),
+    },
     migrations: {
       directory: path.join(SERVER_ROOT, 'db', 'migrations'),
       loadExtensions: ['.js'],
