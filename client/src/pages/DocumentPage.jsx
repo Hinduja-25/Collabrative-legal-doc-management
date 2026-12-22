@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
-import { fmtDate } from '../lib/format.js';
+import { fmtDate, ROLE_LABEL } from '../lib/format.js';
+import { DocIcon } from '../components/AppChrome.jsx';
 import DocEditor from '../editor/DocEditor.jsx';
 import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -34,21 +35,28 @@ export default function DocumentPage() {
   const can = (a) => permissions.includes(a);
   return (
     <div className="page full">
-      <div className="row space">
-        <div>
-          <div className="muted small"><Link to={`/cases/${matter.id}`}>{matter.client_name} · {matter.name}</Link></div>
-          <h2 style={{ margin: '4px 0' }}>{doc.title}</h2>
+      <header className="doc-head">
+        <div className="doc-head-main">
+          <Link className="crumb" to={`/cases/${matter.id}`}>← {matter.name}</Link>
+          <div className="row doc-head-title">
+            <span className="doc-head-icon" aria-hidden="true"><DocIcon /></span>
+            <h1 className="doc-page-title">{doc.title}</h1>
+          </div>
+          <div className="doc-head-meta">
+            <span>{matter.client_name}</span>
+            {originFile && <ImportReport file={originFile} />}
+          </div>
         </div>
-        <div className="row">
-          <label className="small">Draft{' '}
+        <div className="doc-head-side">
+          <label className="draft-pick">
+            <span>Draft</span>
             <select value={branchId} onChange={(e) => setParams({ branch: e.target.value })} aria-label="Branch">
               {branches.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}
             </select>
           </label>
-          <span className="badge info">{role.replace('_', ' ')}</span>
+          <span className="role-chip">Your role: <strong>{ROLE_LABEL[role] || role}</strong></span>
         </div>
-      </div>
-      {originFile && <ImportReport file={originFile} />}
+      </header>
       <ReviewsStrip documentId={doc.id} branches={branches} branchId={branchId} canRequest={can('request_review')} />
       {params.get('compare') ? (
         <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={() => setParams({ branch: branchId })} />
@@ -65,22 +73,24 @@ function ImportReport({ file }) {
   const r = file.import_report;
   if (!r) return null;
   return (
-    <details className="card import-report">
+    <details className="import-report">
       <summary>
-        Imported from <strong>{file.name}</strong> — Word import/export notes
-        {r.notImported?.length ? <span className="badge warn" style={{ marginLeft: 8 }}>{r.notImported.length} not kept</span> : null}
+        Imported from <strong>{file.name}</strong> · Word notes
+        {r.notImported?.length ? <span className="badge warn">{r.notImported.length} not kept</span> : null}
       </summary>
-      <div className="two-col">
-        <div>
-          <h4>Kept</h4>
-          <ul>{(r.preserved || []).map((x) => <li key={x}>✔ {x}</li>)}</ul>
+      <div className="import-report-pop">
+        <div className="two-col">
+          <div>
+            <h4>Kept</h4>
+            <ul>{(r.preserved || []).map((x) => <li key={x}>✔ {x}</li>)}</ul>
+          </div>
+          <div>
+            <h4>Not kept / may differ</h4>
+            <ul>{(r.notImported || []).map((x) => <li key={x}>✖ {x}</li>)}</ul>
+          </div>
         </div>
-        <div>
-          <h4>Not kept / may differ</h4>
-          <ul>{(r.notImported || []).map((x) => <li key={x}>✖ {x}</li>)}</ul>
-        </div>
+        <p className="muted small import-report-note">The original Word file is never changed. Export creates a new .docx from this draft.</p>
       </div>
-      <p className="muted small">The original Word file is never changed. Export creates a new .docx from this draft.</p>
     </details>
   );
 }
@@ -208,40 +218,48 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
   const openCount = comments.filter((c) => c.status === 'open').length;
   return (
     <>
-      <div className="row space doc-bar">
-        <div className="row">
+      <div className="doc-bar">
+        <div className="doc-bar-status">
           <SaveStatus state={state} />
-          {state?.lastSavedSeq != null && <span className="muted small">Version {state.lastSavedSeq}</span>}
+          {state?.lastSavedSeq != null && <span className="doc-bar-version">Version {state.lastSavedSeq}</span>}
           {!canEdit && <span className="badge">Read only</span>}
           <Presence users={live.users} me={user?.id} />
           {live.lastRemote && <span className="muted small">Last update from {live.lastRemote.by}{live.lastRemote.latencyMs != null ? ` (${live.lastRemote.latencyMs} ms)` : ''}</span>}
         </div>
-        <div className="row">
-          <label className="small" title="Demo: disconnect this tab to type offline, then reconnect">
-            <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
-          </label>
-          {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
-          {permissions.includes('ai_request') && canEdit && (
-            <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startAi} title="Ask the AI to rewrite the selected words. You review the proposal before anything changes.">✨ Rewrite with AI</button>
+        <div className="doc-bar-actions">
+          {(canComment || (permissions.includes('ai_request') && canEdit)) && (
+            <div className="btn-group">
+              {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
+              {permissions.includes('ai_request') && canEdit && (
+                <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startAi} title="Ask the AI to rewrite the selected words. You review the proposal before anything changes.">✨ Rewrite with AI</button>
+              )}
+            </div>
           )}
-          {canEdit && (
-            <button
-              className="btn small"
-              disabled={state?.status !== 'saved'}
-              title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note'}
-              onClick={async () => {
-                const note = window.prompt('Change note for this saved version:');
-                if (!note) return;
-                try {
-                  await api.post(`/branches/${branch.id}/checkpoints`, { note });
-                  qc.invalidateQueries({ queryKey: ['history', documentId] });
-                  setSide('history');
-                } catch (e) { setHint(e.message); }
-              }}
-            >💾 Save version</button>
-          )}
-          <a className="btn small" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
-          <button className="btn small" onClick={() => setShowSources((v) => !v)} aria-pressed={showSources}>{showSources ? 'Hide sources' : 'Show sources'}</button>
+          <div className="btn-group">
+            {canEdit && (
+              <button
+                className="btn small"
+                disabled={state?.status !== 'saved'}
+                title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note'}
+                onClick={async () => {
+                  const note = window.prompt('Change note for this saved version:');
+                  if (!note) return;
+                  try {
+                    await api.post(`/branches/${branch.id}/checkpoints`, { note });
+                    qc.invalidateQueries({ queryKey: ['history', documentId] });
+                    setSide('history');
+                  } catch (e) { setHint(e.message); }
+                }}
+              >💾 Save version</button>
+            )}
+            <a className="btn small" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
+          </div>
+          <div className="btn-group">
+            <label className={`toggle-chip${live.forcedOffline ? ' on' : ''}`} title="Demo: disconnect this tab to type offline, then reconnect">
+              <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
+            </label>
+            <button className="btn small" onClick={() => setShowSources((v) => !v)} aria-pressed={showSources}>{showSources ? 'Hide sources' : 'Show sources'}</button>
+          </div>
         </div>
       </div>
       {hint && <div className="banner info">{hint}</div>}
@@ -333,9 +351,11 @@ function Presence({ users, me }) {
   if (!list.length) return null;
   return (
     <span className="presence small" aria-label="Online on this draft">
-      Online:{' '}
+      <span className="presence-label">Online</span>
       {list.map((u) => (
-        <span key={u.userId} className="peer" style={{ borderColor: u.color }}>{u.name.split(' ')[0]}{u.userId === me ? ' (you)' : ''}</span>
+        <span key={u.userId} className="peer" style={{ '--peer-color': u.color }} title={u.name}>
+          <span className="peer-dot" aria-hidden="true" />{u.name.split(' ')[0]}{u.userId === me ? ' (you)' : ''}
+        </span>
       ))}
     </span>
   );

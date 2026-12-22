@@ -46,12 +46,15 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
   const showTarget = target && current && target.fileId === current.id;
 
   if (tree.isLoading) return <div className="sources-pane"><p className="muted">Loading sources…</p></div>;
-  if (!files.length) return <div className="sources-pane"><h3>Sources</h3><p className="muted">This case has no source files yet.</p></div>;
+  if (!files.length) return <div className="sources-pane"><h3 className="pane-title">Sources</h3><p className="muted">This case has no source files yet.</p></div>;
 
   return (
     <div className="sources-pane">
+      <div className="pane-title-row">
+        <h3 className="pane-title">Sources</h3>
+        <a className="small" href={`/files/${current.id}/download`} title="Download the original file, unchanged">⬇ Original</a>
+      </div>
       <div className="sources-head">
-        <h3>Sources</h3>
         <label>Document
           <select
             value={family?.key || ''}
@@ -67,14 +70,13 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
           </select>
         </label>
       </div>
-      <div className="sources-file row space small">
-        <span>
-          {current.name}{' '}
+      {(current.id !== family.latest.id || current.status === 'archived') && (
+        <div className="sources-file small">
           {current.id !== family.latest.id && <span className="badge warn">Older version</span>}
           {current.status === 'archived' && <span className="badge">Archived</span>}
-        </span>
-        <a href={`/files/${current.id}/download`} title="Download the original file, unchanged">⬇ Original</a>
-      </div>
+          <span className="muted">{current.id !== family.latest.id ? `Showing ${current.name}; the current version is ${family.latest.name}.` : `${current.name} is archived.`}</span>
+        </div>
+      )}
       {showTarget && target.sentence && (
         <div className="cited-banner">
           <div className="cited-label">
