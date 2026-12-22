@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
-import { getSocket, closeSocket } from './lib/socket.js';
+import { getSocket } from './lib/socket.js';
+import { SearchBox, LogoutButton, initials } from './components/AppChrome.jsx';
 import { BrandIcon } from './components/AuthLayout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import CaseListPage from './pages/CaseListPage.jsx';
@@ -28,7 +29,8 @@ function Shell() {
   if (!user && !isPublic) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return (
     <>
-      {user && <Header />}
+      {/* The dashboard (My cases) has its own sidebar instead of the top bar. */}
+      {user && location.pathname !== '/' && <Header />}
       {user && <AccessWatcher />}
       <Routes>
         {/* A logged-in user on /login goes where they were heading (same target as LoginPage uses). */}
@@ -46,38 +48,19 @@ function Shell() {
 }
 
 function Header() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [q, setQ] = useState('');
+  const { user } = useAuth();
   return (
     <header className="topbar">
       <Link to="/" className="brand"><BrandIcon size={22} /> Legal Workspace</Link>
-      <form
-        className="topsearch"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (q.trim().length >= 2) navigate(`/search?q=${encodeURIComponent(q.trim())}`);
-        }}
-      >
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search my cases…" aria-label="Search my cases" />
-      </form>
+      <SearchBox />
       <span className="who">
         <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
         <span className="who-text">{user.name}<small>{user.email}</small></span>
       </span>
-      <button
-        className="btn small topbar-btn"
-        onClick={async () => {
-          closeSocket();
-          await logout();
-          navigate('/login');
-        }}
-      >Log out</button>
+      <LogoutButton />
     </header>
   );
 }
-
-const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
 // Live permission changes: when a partner changes this user's role or removes
 // them, every open tab is told immediately. Cached case data is dropped.
