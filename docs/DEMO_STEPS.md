@@ -38,7 +38,7 @@ button for each test account.
 2. Use the toolbar: heading, bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
 3. **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
 4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.
-5. Side panel **Source** shows the original file next to the draft (PDF or Word).
+5. The document page has three columns: **Sources** on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file), the **draft** in the middle, and **Comments / Review table / References / History** on the right. **Hide sources** gives the draft more room.
 6. **Comments** (as **Kabir**, the invited reviewer):
    - Click in a paragraph → **💬 Comment** → comment on the whole paragraph.
    - Select a few words → **💬 Comment** → comment on just that passage.
@@ -47,11 +47,11 @@ button for each test account.
    - Effective date: *15 June 2027* (01) vs *1 July 2027* (02, proposed) → **Different values — needs review**.
    - Liability cap: *INR 3,000,000* vs *INR 5,000,000* (proposed) → different values.
    - Notice period → **Unknown — not 0 days** (02 says *"No notice period has been agreed."*).
-   - Click a citation → the exact sentence is highlighted in that exact file version.
+   - Click a citation → the exact sentence is highlighted in that exact file version. On the document page the right-hand **Review table** tab does the same, and the citation opens in the **Sources** column beside the draft (*Cited sentence · v1*).
    - **✎ Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
 8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
-   - Side panel **References** → **Read values from current version**. Kabir comments on the confidentiality paragraph.
-   - Move the effective-date clause: select it, `Ctrl+X`, click lower down, `Ctrl+V`. Its reference shows **moved** (still valid).
+   - Right-hand **Review table** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
+   - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare** shows the paragraph as *moved*, not deleted and re-added.
    - Delete the commented confidentiality paragraph → the comment is kept and marked **unresolved / needs review**. It is not attached to other text.
    - Case **Files** → on `01_acquisition_agreement_v1.docx` click **Replace…** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
 
@@ -75,7 +75,7 @@ button for each test account.
 
 1. **Versions:**
    - As Arjun, **💾 Save version** with a note ("draft 1"). Change the cap and save "draft 2".
-   - Side panel **History** → **Restore as new version** on draft 1 → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
+   - Right-hand **History** → **Restore as new version** on draft 1 → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
 2. **Compare:** in **History** tick any two versions → **Compare selected** → changed words, moved, added and removed paragraphs.
 3. **Branches:**
    - In **History** on the saved version → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).

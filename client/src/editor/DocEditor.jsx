@@ -143,7 +143,12 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
     root: () => editor?.view.dom,
     scrollToBlock: (blockId) => {
       const el = editor?.view.dom.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('flash');
+      void el.offsetWidth; // restart the animation
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1800);
     },
   }), [editor]);
 
@@ -164,6 +169,39 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
 });
 
 export default DocEditor;
+
+// Moves the paragraph/heading under the cursor (or the list item, inside its
+// list) one place up or down. The node itself is moved, keeping its blockId,
+// so comments and citations follow it and the save is recorded as a "move".
+function unitDepth($from) {
+  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'listItem') return d;
+  return 1;
+}
+export function canMoveBlock(state, dir) {
+  const $from = state.selection.$from;
+  if ($from.depth < 1) return false;
+  const d = unitDepth($from);
+  const i = $from.index(d - 1) + dir;
+  return i >= 0 && i < $from.node(d - 1).childCount;
+}
+export function moveBlock(editor, dir) {
+  const { state, view } = editor;
+  if (!canMoveBlock(state, dir)) return false;
+  const $from = state.selection.$from;
+  const d = unitDepth($from);
+  const node = $from.node(d);
+  const start = $from.before(d);
+  const end = $from.after(d);
+  const offset = state.selection.from - start;
+  const sibling = $from.node(d - 1).child($from.index(d - 1) + dir);
+  const tr = state.tr.delete(start, end);
+  const at = dir < 0 ? start - sibling.nodeSize : start + sibling.nodeSize;
+  tr.insert(at, node);
+  tr.setSelection(TextSelection.create(tr.doc, Math.min(at + offset, tr.doc.content.size)));
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+  return true;
+}
 
 function Toolbar({ editor }) {
   const [, force] = useState(0);
@@ -208,6 +246,9 @@ function Toolbar({ editor }) {
       <span className="sep" />
       {btn('↶', 'Undo (Ctrl+Z)', false, () => chain().undo().run(), !editor.can().undo())}
       {btn('↷', 'Redo (Ctrl+Y)', false, () => chain().redo().run(), !editor.can().redo())}
+      <span className="sep" />
+      {btn('↑', 'Move this paragraph up (comments and citations move with it)', false, () => moveBlock(editor, -1), !canMoveBlock(editor.state, -1))}
+      {btn('↓', 'Move this paragraph down (comments and citations move with it)', false, () => moveBlock(editor, 1), !canMoveBlock(editor.state, 1))}
     </div>
   );
 }

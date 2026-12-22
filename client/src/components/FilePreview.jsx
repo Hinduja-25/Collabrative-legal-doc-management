@@ -7,7 +7,9 @@ import BlocksView from './BlocksView.jsx';
 // Shows an original source exactly as uploaded (PDF in the browser viewer, DOCX
 // rendered from its parsed content) plus the extracted paragraphs used for
 // citations. `highlight` = paragraph index to highlight (sentence link target).
-export default function FilePreview({ fileId, highlight = null, sentence = null, onClose, compact = false }) {
+// `bare`: inside the Sources pane, which already shows the file name and the
+// download link, so only the content is rendered.
+export default function FilePreview({ fileId, highlight = null, sentence = null, onClose, compact = false, bare = false }) {
   const meta = useQuery({ queryKey: ['file', fileId], queryFn: () => api.get(`/files/${fileId}`), retry: false });
   const paras = useQuery({ queryKey: ['paras', fileId], queryFn: () => api.get(`/files/${fileId}/paragraphs`), retry: false });
   const [preview, setPreview] = useState({ state: 'loading' });
@@ -58,11 +60,13 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
   }
   const f = meta.data?.file;
   return (
-    <section className={`card preview ${compact ? 'compact' : ''}`}>
-      <div className="row space">
-        <h3>{f ? f.name : 'Loading…'}</h3>
-        {onClose && <button className="btn small" onClick={onClose}>Close</button>}
-      </div>
+    <section className={`card preview ${compact ? 'compact' : ''} ${bare ? 'bare' : ''}`}>
+      {!bare && (
+        <div className="row space">
+          <h3>{f ? f.name : 'Loading…'}</h3>
+          {onClose && <button className="btn small" onClick={onClose}>Close</button>}
+        </div>
+      )}
       {f && (
         <p className="muted small">
           {f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}
@@ -74,7 +78,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
       <div className="row">
         <button className={`btn small ${view === 'original' ? 'active' : ''}`} onClick={() => setView('original')}>Original</button>
         <button className={`btn small ${view === 'text' ? 'active' : ''}`} onClick={() => setView('text')}>Extracted text (citations)</button>
-        {f && <a className="btn small" href={`/files/${fileId}/download`}>Download</a>}
+        {f && !bare && <a className="btn small" href={`/files/${fileId}/download`}>Download</a>}
       </div>
       {view === 'original' && (
         <div className="preview-body">

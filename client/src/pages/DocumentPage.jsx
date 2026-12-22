@@ -1,6 +1,7 @@
-// One editable document: branch picker, editor with autosave, save status,
-// Word export, import report, edit conflicts, and a side panel with comments
-// and the source documents shown beside the draft.
+// One editable document in three columns: the case's sources (left, always
+// beside the draft), the draft editor with autosave (middle), and comments,
+// review table, references and history (right). Citations clicked anywhere open
+// the exact source version and sentence in the left column.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +14,8 @@ import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
 import ConflictsPanel from '../components/ConflictsPanel.jsx';
 import { outboxForDocument, clearOutbox } from '../editor/outbox.js';
-import FilePreview from '../components/FilePreview.jsx';
+import SourcesPane from '../components/SourcesPane.jsx';
+import ReviewTablePanel, { CitationOpener } from '../components/ReviewTablePanel.jsx';
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
 import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
@@ -30,7 +32,7 @@ export default function DocumentPage() {
   const branch = branches.find((b) => b.id === branchId);
   const can = (a) => permissions.includes(a);
   return (
-    <div className="page wide">
+    <div className="page full">
       <div className="row space">
         <div>
           <div className="muted small"><Link to={`/cases/${matter.id}`}>{matter.client_name} · {matter.name}</Link></div>
@@ -52,7 +54,7 @@ export default function DocumentPage() {
       ) : params.get('rev') ? (
         <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} onBack={() => setParams({ branch: branchId })} />
       ) : branch ? (
-        <BranchEditor key={branchId} documentId={doc.id} branchId={branchId} matterId={matter.id} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} canBranch={can('create_branch')} />
+        <BranchEditor key={branchId} documentId={doc.id} branchId={branchId} matterId={matter.id} permissions={permissions} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} canBranch={can('create_branch')} />
       ) : <p className="error">This draft is not available.</p>}
     </div>
   );
@@ -100,7 +102,7 @@ function SaveStatus({ state }) {
   );
 }
 
-function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, canComment, canBranch }) {
+function BranchEditor({ documentId, branchId, matterId, permissions, originFileId, canEdit, canComment, canBranch }) {
   const qc = useQueryClient();
   const editorRef = useRef(null);
   const [state, setState] = useState(null);
@@ -108,6 +110,9 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
   const [draft, setDraft] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [hint, setHint] = useState(null);
+  const [citeTarget, setCiteTarget] = useState(null); // citation shown in the Sources pane
+  const [showSources, setShowSources] = useState(() => localStorage.getItem('lw.showSources') !== '0');
+  useEffect(() => { localStorage.setItem('lw.showSources', showSources ? '1' : '0'); }, [showSources]);
   const q = useQuery({
     queryKey: ['branch', branchId],
     queryFn: () => api.get(`/branches/${branchId}`),
@@ -153,6 +158,24 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
       end: c.target === 'passage' && c.anchorState !== 'changed' ? c.end : null,
       active: c.id === activeId,
     })), [comments, activeId]);
+
+  // Open a citation beside the draft. Source files: Sources pane, exact version
+  // and sentence. This draft's own paragraphs (still present): scroll the editor.
+  // Anything else (another draft, a changed or deleted clause): the exact saved
+  // version page, via the normal link.
+  const openCitation = useCallback((c) => {
+    const s = c.source;
+    if (s.type === 'file') {
+      setShowSources(true);
+      setCiteTarget({ fileId: s.fileId, paragraphIdx: s.paragraphIdx, sentence: c.sentence, nonce: Date.now() });
+      return true;
+    }
+    if (s.type === 'draft' && s.branchId === branchId && (s.state === 'valid' || s.state === 'moved')) {
+      editorRef.current?.scrollToBlock(s.blockId);
+      return true;
+    }
+    return false;
+  }, [branchId]);
 
   const startComment = () => {
     const a = selectionAnchor(editorRef.current?.root());
@@ -200,6 +223,7 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
             >💾 Save version</button>
           )}
           <a className="btn small" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
+          <button className="btn small" onClick={() => setShowSources((v) => !v)} aria-pressed={showSources}>{showSources ? 'Hide sources' : 'Show sources'}</button>
         </div>
       </div>
       {hint && <div className="banner info">{hint}</div>}
@@ -211,57 +235,64 @@ function BranchEditor({ documentId, branchId, matterId, originFileId, canEdit, c
       )}
       {state?.error && state.status !== 'denied' && <div className="banner warn">{state.error}</div>}
       <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} />
-      <div className="doc-layout">
-        <div className="doc-main">
-          <DocEditor
-            ref={editorRef}
-            branchId={branch.id}
-            head={head}
-            canEdit={canEdit && state?.status !== 'denied'}
-            send={live.send}
-            onState={setState}
-            onConflicts={onConflicts}
-            meta={{ documentId: branch.documentId, title: branch.name }}
-            marks={marks}
-            peers={peers}
-            onFocusBlock={live.focus}
-            onBlockClick={(blockId) => {
-              const c = comments.find((x) => x.blockId === blockId && x.status === 'open');
-              if (c) setActiveId(c.id);
-            }}
-          />
-        </div>
-        <aside className="doc-side">
-          <div className="tabs">
-            <a href="#comments" className={side === 'comments' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('comments'); }}>Comments ({openCount})</a>
-            <a href="#source" className={side === 'source' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('source'); }}>Source</a>
-            <a href="#references" className={side === 'references' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('references'); }}>References</a>
-            <a href="#history" className={side === 'history' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide('history'); }}>History</a>
+      <CitationOpener.Provider value={openCitation}>
+        <div className={`doc-3col ${showSources ? '' : 'no-sources'}`}>
+          {showSources && (
+            <aside className="doc-col sources-col" aria-label="Sources">
+              <SourcesPane matterId={matterId} defaultFileId={originFileId} target={citeTarget} onClearTarget={() => setCiteTarget(null)} />
+            </aside>
+          )}
+          <div className="doc-col editor-col">
+            <DocEditor
+              ref={editorRef}
+              branchId={branch.id}
+              head={head}
+              canEdit={canEdit && state?.status !== 'denied'}
+              send={live.send}
+              onState={setState}
+              onConflicts={onConflicts}
+              meta={{ documentId: branch.documentId, title: branch.name }}
+              marks={marks}
+              peers={peers}
+              onFocusBlock={live.focus}
+              onBlockClick={(blockId) => {
+                const c = comments.find((x) => x.blockId === blockId && x.status === 'open');
+                if (c) setActiveId(c.id);
+              }}
+            />
+            <p className="muted small export-note">Word export keeps text, headings, bulleted and numbered lists, bold, italic and Hindi. Fonts, margins and page breaks may differ.</p>
           </div>
-          {side === 'comments' && (
-            <CommentsPanel
-              branchId={branch.id}
-              comments={comments}
-              canComment={canComment}
-              draft={draft}
-              setDraft={setDraft}
-              activeId={activeId}
-              onSelect={(c) => { setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
-              onChanged={refreshComments}
-            />
-          )}
-          {side === 'source' && <SourcePane matterId={matterId} defaultFileId={originFileId} />}
-          {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} lastSeq={state?.lastSavedSeq} />}
-          {side === 'references' && (
-            <ReferencesPanel
-              branchId={branch.id}
-              matterId={matterId}
-              lastSeq={state?.lastSavedSeq}
-              onShowComment={(c) => { setSide('comments'); setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
-            />
-          )}
-        </aside>
-      </div>
+          <aside className="doc-col side-col">
+            <div className="tabs">
+              {[['comments', `Comments (${openCount})`], ['review', 'Review table'], ['references', 'References'], ['history', 'History']].map(([key, label]) => (
+                <a key={key} href={`#${key}`} className={side === key ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide(key); }}>{label}</a>
+              ))}
+            </div>
+            {side === 'comments' && (
+              <CommentsPanel
+                branchId={branch.id}
+                comments={comments}
+                canComment={canComment}
+                draft={draft}
+                setDraft={setDraft}
+                activeId={activeId}
+                onSelect={(c) => { setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
+                onChanged={refreshComments}
+              />
+            )}
+            {side === 'review' && <ReviewTablePanel ctx={{ matterId, permissions }} compact />}
+            {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} lastSeq={state?.lastSavedSeq} />}
+            {side === 'references' && (
+              <ReferencesPanel
+                branchId={branch.id}
+                matterId={matterId}
+                lastSeq={state?.lastSavedSeq}
+                onShowComment={(c) => { setSide('comments'); setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
+              />
+            )}
+          </aside>
+        </div>
+      </CitationOpener.Provider>
     </>
   );
 }
@@ -281,27 +312,6 @@ function Presence({ users, me }) {
     </span>
   );
 }
-
-// Any file of the case shown beside the draft (PDF original or extracted text).
-function SourcePane({ matterId, defaultFileId }) {
-  const tree = useQuery({ queryKey: ['tree', matterId], queryFn: () => api.get(`/matters/${matterId}/tree`) });
-  const [fileId, setFileId] = useState(defaultFileId || null);
-  const files = tree.data?.files || [];
-  const current = fileId || files[0]?.id;
-  return (
-    <div className="source-pane">
-      <select value={current || ''} onChange={(e) => setFileId(e.target.value)} aria-label="Source file">
-        {files.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}{f.status !== 'active' ? ` (${f.status === 'superseded' ? 'older version' : f.status})` : ''}
-          </option>
-        ))}
-      </select>
-      {current && <FilePreview key={current} fileId={current} compact />}
-    </div>
-  );
-}
-
 
 // One exact saved version, read-only (citations open this, never "the latest").
 function RevisionView({ revisionId, blockId, sentence, onBack }) {

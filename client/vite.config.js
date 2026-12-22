@@ -23,7 +23,8 @@ function servePage(req) {
 }
 
 function apiProxy() {
-  const target = 'http://localhost:4000';
+  // API_URL lets a second copy of the app run against another API port.
+  const target = process.env.API_URL || 'http://localhost:4000';
   const proxy = { '/socket.io': { target, ws: true } };
   for (const root of API_ROOTS) {
     // Match "/root", "/root/..." or "/root?..." but not "/rootsomething".

@@ -190,3 +190,46 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .review-page .decide input, .review-page .decide textarea { width: 100%; box-sizing: border-box; margin: 4px 0; }
 .review-page .events li { margin-bottom: 6px; }
 .review-page .approval { margin-bottom: 8px; }
+
+/* ---- document page: sources | draft | comments, review table, history ---- */
+.page.full { max-width: none; padding: 10px 16px; }
+.doc-3col { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(440px, 1.35fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
+.doc-3col.no-sources { grid-template-columns: minmax(440px, 1.7fr) minmax(320px, 1fr); }
+.doc-col { position: sticky; top: 56px; height: calc(100vh - 68px); overflow: auto; border: 1px solid #d0d7de; border-radius: 8px; background: #fff; }
+.side-col { padding: 0 10px 10px; }
+.side-col .tabs { position: sticky; top: 0; background: #fff; z-index: 3; margin: 0 -10px 10px; padding: 4px 6px 0; }
+.editor-col .editor-wrap { border: none; border-radius: 0; }
+.editor-col .toolbar { border-radius: 0; }
+.editor-col .export-note { padding: 0 16px 12px; margin: 0; }
+.editor .ProseMirror .flash { animation: flash-block 1.8s ease-out; border-radius: 3px; }
+@keyframes flash-block { 0%, 30% { background: #fff1a8; } 100% { background: transparent; } }
+
+.sources-pane { padding: 10px 12px; }
+.sources-head { display: grid; grid-template-columns: auto 1fr 120px; gap: 8px; align-items: end; }
+.sources-head h3 { margin: 0 0 6px; }
+.sources-head label { margin: 0; font-size: 0.8em; }
+.sources-head select { width: 100%; margin-top: 2px; }
+.sources-file { border-bottom: 1px solid var(--border); padding: 8px 0; margin-bottom: 8px; }
+.cited-banner { background: #fff8db; border-left: 3px solid #e0b400; padding: 8px 10px; margin: 8px 0; border-radius: 4px; }
+.cited-banner .cited-label { display: flex; justify-content: space-between; font-size: 0.75em; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.preview.bare { border: none; padding: 0; margin: 0; }
+.sources-col .preview .pdf-frame { height: calc(100vh - 290px); }
+.sources-col .paras, .sources-col .docx-view { max-height: none; }
+
+.review-table.compact .card { padding: 10px 12px; }
+.review-table.compact .source-picks { display: flex; flex-direction: column; gap: 2px; }
+.review-table.compact .source-picks label { margin: 2px 0; }
+.field-card .field-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+
+@media (max-width: 1250px) {
+  .doc-3col, .doc-3col.no-sources { grid-template-columns: 1fr 1fr; }
+  .side-col { grid-column: 1 / -1; }
+  .doc-col { position: static; height: auto; max-height: 80vh; }
+}
+@media (max-width: 800px) {
+  .doc-3col, .doc-3col.no-sources { grid-template-columns: 1fr; }
+}
+.review-table.compact .source-picks label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.review-table.compact .source-picks input[type="checkbox"] { width: auto; margin: 0; }
+/* Checkboxes and radio buttons sit on the same line as their label text. */
+label input[type="checkbox"], label input[type="radio"] { display: inline-block; width: auto; margin: 0 6px 0 0; vertical-align: middle; }

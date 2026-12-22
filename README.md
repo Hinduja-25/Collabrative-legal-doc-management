@@ -330,7 +330,7 @@ but the edits stay in the history; run `npm run seed` afterwards.
 | No leaks via errors, search, caches | `auth/access.js`, `app.js` | `access.test.js` |
 | Allowed reads before blocked reads (by id, preview, search) | — | `access.test.js` |
 | Toolbar, autosave, Word import/export with Hindi, import report | `editor/`, `files/importDocx.js`, `exportDocx.js` | `documents.test.js`, `syncCore.test.js` |
-| PDF preview, source beside the draft | `FilePreview.jsx`, `DocumentPage.jsx` | manual (DEMO_STEPS) |
+| PDF preview, source beside the draft (sources | draft | comments, review table, history) | `SourcesPane.jsx`, `FilePreview.jsx`, `DocumentPage.jsx` | manual (DEMO_STEPS) |
 | Comments on paragraph or passage, resolve/reopen, location through move/delete | `evidence/comments.js` | `comments.test.js` |
 | Review table: values, corrections, conflicts, unknown; exact sentence; "Older version" / "Source unavailable" | `evidence/` | `findings.test.js` |
 | Live edits, presence, Saved/Saving/Offline, branches separate | `realtime.js`, `editor/syncEngine.js` | `realtime.test.js` |

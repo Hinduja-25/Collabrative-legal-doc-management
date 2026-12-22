@@ -1,6 +1,6 @@
 // Review table: effective date, liability cap and notice period, with every
 // value linked to the exact source version and sentence it came from.
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
@@ -22,12 +22,21 @@ export function citationLink(matterId, c) {
   return `/documents/${s.documentId}${qs({ branch: s.branchId, rev: s.revisionId, block: s.blockId, s: c.sentence })}`;
 }
 
+// On the document page, citations open beside the draft (Sources pane or the
+// editor) instead of leaving the page. The opener returns true when it handled it.
+export const CitationOpener = createContext(null);
+
 export function Citation({ matterId, c }) {
+  const open = useContext(CitationOpener);
   const s = c.source;
   const label = CITATION_STATE[s.state];
   return (
     <div className="citation">
-      <Link to={citationLink(matterId, c)} title="Open the exact version and sentence">
+      <Link
+        to={citationLink(matterId, c)}
+        title="Open the exact version and sentence"
+        onClick={(e) => { if (open && open(c)) e.preventDefault(); }}
+      >
         {s.type === 'file' ? `${s.name}${s.sourceRevision ? ` (v${s.sourceRevision})` : ''}` : s.name}
         {c.location ? ` · ${c.location}` : ''}
       </Link>
@@ -40,7 +49,8 @@ export function Citation({ matterId, c }) {
 
 const STATUS_KIND = { different: 'bad', unknown: 'warn', proposed_only: 'warn', consistent: 'ok' };
 
-export default function ReviewTablePanel({ ctx }) {
+// compact: card layout for the narrow column next to a draft.
+export default function ReviewTablePanel({ ctx, compact = false }) {
   const qc = useQueryClient();
   const [fileIds, setFileIds] = useState(null); // null = all sources
   const [branchIds, setBranchIds] = useState(null);
@@ -61,9 +71,9 @@ export default function ReviewTablePanel({ ctx }) {
     setList(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
   };
   return (
-    <div className="review-table">
+    <div className={`review-table ${compact ? 'compact' : ''}`}>
       <details className="card" open>
-        <summary><strong>Sources reviewed</strong> <span className="muted small">({selFiles.length} files, {selBranches.length} drafts)</span></summary>
+        <summary><strong>{compact ? 'Compare these documents' : 'Sources reviewed'}</strong> <span className="muted small">({selFiles.length} files, {selBranches.length} drafts)</span></summary>
         <div className="source-picks">
           {sources.map((s) => (
             <label key={s.id} className="small">
@@ -94,39 +104,35 @@ export default function ReviewTablePanel({ ctx }) {
         </div>
       </details>
 
-      <table className="table">
-        <thead>
-          <tr><th style={{ width: '14%' }}>Detail</th><th>Values found and their sources</th><th style={{ width: '24%' }}>Review status</th></tr>
-        </thead>
-        <tbody>
-          {fields.map((f) => (
-            <tr key={f.field} data-testid={`row-${f.field}`}>
-              <td><strong>{f.label}</strong></td>
-              <td>
-                {f.values.map((v) => (
-                  <div key={v.valueNorm} className="value-group">
-                    <div className="value">{v.display}{v.proposedOnly && <span className="muted small"> (proposed)</span>}</div>
-                    {v.citations.map((c) => <Citation key={c.id} matterId={ctx.matterId} c={c} />)}
-                  </div>
-                ))}
-                {f.unknownStatements.map((c) => (
-                  <div key={c.id} className="value-group">
-                    <div className="value muted">Not agreed / missing</div>
-                    <Citation matterId={ctx.matterId} c={c} />
-                  </div>
-                ))}
-                {!f.values.length && !f.unknownStatements.length && <div className="muted">No value found in the reviewed sources.</div>}
-                {f.notStatedIn.length > 0 && <div className="muted small">Not stated in: {f.notStatedIn.join(', ')}</div>}
-                <CorrectionBox field={f} matterId={ctx.matterId} canCorrect={canCorrect} onDone={refresh} />
-              </td>
-              <td>
-                <span className={`badge ${STATUS_KIND[f.status]}`}>{f.statusLabel}</span>
-                {f.correction && <div className="small" style={{ marginTop: 6 }}>Lawyer correction entered — <strong>not partner approval</strong>.</div>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {compact ? (
+        fields.map((f) => (
+          <div key={f.field} className="card field-card" data-testid={`row-${f.field}`}>
+            <div className="field-head">
+              <strong>{f.label}</strong>
+              <span className={`badge ${STATUS_KIND[f.status]}`}>{f.statusLabel}</span>
+            </div>
+            <FieldValues f={f} matterId={ctx.matterId} canCorrect={canCorrect} onDone={refresh} />
+          </div>
+        ))
+      ) : (
+        <table className="table">
+          <thead>
+            <tr><th style={{ width: '14%' }}>Detail</th><th>Values found and their sources</th><th style={{ width: '24%' }}>Review status</th></tr>
+          </thead>
+          <tbody>
+            {fields.map((f) => (
+              <tr key={f.field} data-testid={`row-${f.field}`}>
+                <td><strong>{f.label}</strong></td>
+                <td><FieldValues f={f} matterId={ctx.matterId} canCorrect={canCorrect} onDone={refresh} /></td>
+                <td>
+                  <span className={`badge ${STATUS_KIND[f.status]}`}>{f.statusLabel}</span>
+                  {f.correction && <div className="small" style={{ marginTop: 6 }}>Lawyer correction entered — <strong>not partner approval</strong>.</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {needsReview.length > 0 && (
         <div className="card">
@@ -139,6 +145,30 @@ export default function ReviewTablePanel({ ctx }) {
         and sentence; replacing a file never redirects existing links. A missing value is shown as Unknown, never as 0.
       </p>
     </div>
+  );
+}
+
+// The values of one detail (with their sources), unknown statements, and the
+// lawyer correction box.
+function FieldValues({ f, matterId, canCorrect, onDone }) {
+  return (
+    <>
+      {f.values.map((v) => (
+        <div key={v.valueNorm} className="value-group">
+          <div className="value">{v.display}{v.proposedOnly && <span className="muted small"> (proposed)</span>}</div>
+          {v.citations.map((c) => <Citation key={c.id} matterId={matterId} c={c} />)}
+        </div>
+      ))}
+      {f.unknownStatements.map((c) => (
+        <div key={c.id} className="value-group">
+          <div className="value muted">Not agreed / missing</div>
+          <Citation matterId={matterId} c={c} />
+        </div>
+      ))}
+      {!f.values.length && !f.unknownStatements.length && <div className="muted">No value found in the reviewed sources.</div>}
+      {f.notStatedIn.length > 0 && <div className="muted small">Not stated in: {f.notStatedIn.join(', ')}</div>}
+      <CorrectionBox field={f} matterId={matterId} canCorrect={canCorrect} onDone={onDone} />
+    </>
   );
 }
 
