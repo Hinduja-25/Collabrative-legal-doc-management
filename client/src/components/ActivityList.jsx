@@ -131,11 +131,11 @@ function describe(a, n) {
 
 const TIME = { hour: '2-digit', minute: '2-digit' };
 
-export default function ActivityList({ items, matterId, timeOnly = false }) {
+export default function ActivityList({ items, matterId, timeOnly = false, stacked = false }) {
   const names = useActivityNames(matterId);
   if (!items?.length) return <p className="muted">No activity yet.</p>;
   return (
-    <ul className={`plain activity${timeOnly ? ' timeline' : ''}`}>
+    <ul className={`plain activity${timeOnly ? ' timeline' : ''}${stacked ? ' stacked' : ''}`}>
       {items.map((a) => {
         const cat = categoryOf(a.action);
         return (
