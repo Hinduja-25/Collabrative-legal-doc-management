@@ -2,7 +2,8 @@
 
 A local prototype for the Exploration Lab / IIT Kanpur *Workspace Developer Assignment*.
 Law firms keep private cases, edit agreements next to their sources, work on the same draft
-together (also offline), and use Git-style branches with review, partner approval and merge.
+together (also offline), use Git-style branches with review, partner approval and merge, and ask
+an AI (demo mode, prepared replies) to rewrite selected text under the same rules as a human edit.
 
 **Stack:** React 18 (Vite, JavaScript) · Express 4 (Node.js, JavaScript) · MySQL 8 (InnoDB) via Knex · Socket.IO
 
@@ -14,8 +15,8 @@ together (also offline), and use Git-style branches with review, partner approva
 | 2. Editor tied to its sources | Done |
 | 3. Real-time editing and recovery | Done |
 | 4. Git-style revisions, review and merge | Done |
-| 5. AI rewrite with prepared replies | **Not built yet.** The database tables, role permissions and settings for it exist (see [Unfinished work](#unfinished-work)), but there is no AI request flow or AI panel. |
-| Connected check (page 12) | Steps 1, 2, 3 and 5 in full; step 4 without its AI half |
+| 5. AI rewrite with prepared replies | Done (demo mode; no model or API key) |
+| Connected check (page 12) | Steps 1–5 in full |
 
 ---
 
@@ -102,6 +103,9 @@ Files are stored encrypted and text-indexed.
 | Mehta & Rao Legal | Aravali Research | **Restricted review** (A-RESTRICTED-002) | 08 | — |
 | Iyer & Menon Associates | Malabar Trading | **Separate supplier matter** (B-MATTER-001) | 09 | Malabar supplier agreement (from 09) |
 
+Case instructions for the AI are also loaded, each linked to its source paragraph: two for
+Sahyadri (from files 03 and 05) and one for Malabar (from file 09).
+
 `07_acquisition_agreement_v2.docx` is **held back on purpose**. Upload it as the newer version
 of file 01 to check that old references show "Older version".
 
@@ -121,9 +125,9 @@ The login page also has one-click buttons for these accounts.
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automated tests (14 files, 130 checks, plus 1 pending AI check). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm test` | All automated tests (15 files, 151 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
 | `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
-| `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, …). |
+| `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, …). |
 | `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
 | `npm run seed` | Reset to the starting state. |
 | `npm run package` | Builds the submission ZIP from the last commit (see [Packaging](#packaging)). |
@@ -138,7 +142,7 @@ transaction.
 1. **Repository and editing:** Arjun and Nisha join the same draft over the live connection. Each sees the other online; each edit is confirmed only after it is committed and reaches the other user. Leena gets the same "Not found" for the case, the draft, the file, its preview and download, search, and the live room.
 2. **Separate drafts:** Arjun saves a version, and Arjun and Nisha branch from it and set the liability cap to INR 4,000,000 and INR 5,000,000. Main stays at 3,000,000. Kabir comments on Nisha's wording and the comment stays on those words after other edits. Main's citations and the file-01 sentence links stay valid.
 3. **Review and merge:** Arjun's draft merges first. Nisha's merge preview shows the shared starting version and the cap conflict, which can't be approved while open. Arjun resolves it with wording and a reason, and Kabir's open comment is recorded. Maya approves. Nisha then changes her branch, so the old approval is rejected and kept as "superseded". A new preview is resolved, freshly approved and merged.
-4. **Late work and access:** Nisha disconnects with an unsent edit. Maya removes her, and on reconnect her old login can't join, send the edit (live or HTTP) or read. Nothing is saved. *The AI half is listed as a pending test (Task 5).*
+4. **Late work and access:** Arjun asks the AI to rewrite a sentence and the reply is held back. Nisha edits that sentence and it is saved. When the late reply arrives, accepting it is refused ("the paragraph changed after this request") and Nisha's text stays. Then Nisha disconnects with an unsent edit. Maya removes her, and on reconnect her old login can't join, send the edit (live or HTTP) or read. Nothing is saved.
 5. **Recovery:** after a hard restart, the merged version, history, comments and approvals reopen. A merge killed between moving the branch and COMMIT leaves the earlier state intact with no merge record. Merging again completes, and sending it twice applies it once.
 
 Step-by-step UI instructions for the same sequence, and for every "Check this behaviour"
@@ -164,6 +168,9 @@ Defined once in `shared/constants.js` (`ROLE_PERMISSIONS`). The client uses it t
 | **Approve** a merge | ✓ | – | – |
 | **Merge** | ✓ | – | – |
 | Invite, change roles, remove members | ✓ | – | – |
+| See AI requests and proposals | ✓ | ✓ | ✓ |
+| Ask the AI for a rewrite; accept, reject, undo; cancel, retry, feedback | ✓ | ✓ | – |
+| Add, correct, delete case instructions for the AI | ✓ | ✓ | – |
 
 A user also has to belong to the case's **firm** (`firm_members`). An invited reviewer from
 outside the firm (Kabir) is a firm guest limited to the cases he was invited to.
@@ -180,7 +187,7 @@ outside the firm (Kabir) is a firm guest limited to the cases he was invited to.
                                   encrypted files on disk (server/storage, AES-256-GCM)
 ```
 
-Code layout: `server/src/{auth,files,docs,evidence,routes}`, `client/src/{pages,components,editor}`,
+Code layout: `server/src/{auth,files,docs,evidence,ai,routes}`, `client/src/{pages,components,editor}`,
 `shared/constants.js` (roles, actions, states), `server/db/migrations` (schema), `server/tests`.
 
 ### 7.2 Why MySQL 8 (InnoDB)
@@ -195,6 +202,7 @@ and "two people at the same moment". InnoDB provides all three directly:
   - `revisions.idempotency_key`
   - `approvals.idempotency_key`
   - `merges.approval_id` (one merge per approval)
+  - `ai_attempts.attempt_token`, `ai_proposals.attempt_id` (one proposal per attempt) and `ai_proposals.applied_revision_id` (a proposal applies once)
 
 Rows written before a crash and not committed are rolled back by InnoDB on restart, so no
 partial merge can survive. The only database setup needed is the default InnoDB engine
@@ -281,11 +289,80 @@ permissions on each change is also simpler when every change is one server trans
   A repeated merge returns the first result.
 - **Review states:** Draft → In review → Changes requested / Approved → Merged. Only partners with current case access can approve or merge. The exact approved text, or the merged version, can be exported as Word.
 
-### 7.7 Attribution and logs
+### 7.7 AI rewrite of selected text (Task 5)
+
+Code: `server/src/ai/aiService.js` (states and checks), `demoProvider.js` (the demo service),
+`context.js` (case instructions), `routes/ai.js`, `client/src/components/AiPanel.jsx`.
+
+```
+ ai_context_items (per case: title, text, source file + paragraph, version, deleted_at)
+ ai_requests  case, branch, input revision, paragraph id + its text, selection + offsets,
+              instruction, [instruction id + version used], service, state, current attempt
+   └─ ai_attempts   attempt_no, attempt_token (UNIQUE), state, progress, replies received
+        └─ ai_proposals  one per attempt (attempt_id UNIQUE), old/proposed text, status,
+                         applied_revision_id (UNIQUE), undo_revision_id
+ ai_feedback, ai_outbound_log (service, allowed?, counts only)
+```
+
+**States.** `queued → running (progress) → waiting for review → completed` (accepted, rejected
+or not applied). Any time before the reply: `cancelled`. If the service errors: `failed`.
+**Retry** adds a new attempt with a new token to the *same* request (same input version,
+selection and instructions). The card shows every attempt and an event history.
+
+**What happens between asking and deciding:**
+1. **Asking** checks the current permission and that the selected words are in the *saved* version. It records the input version, the paragraph text and the versions of the chosen case instructions.
+2. **Sending** goes through one gate. Only services in `AI_ALLOWED_SERVICES` may receive case data; anything else is refused with 403 and logged. Only the selected words, the instruction and the ticked instructions of *this* case are sent, never the rest of the draft.
+3. **A reply** carries its attempt token and is used only if all of these hold:
+   - it belongs to the request's current attempt (a late reply from attempt 1 after a retry is ignored);
+   - the request is still running (a reply after cancel is ignored);
+   - it is the first reply for that attempt (duplicates are ignored);
+   - the person who asked still has access, checked fresh (otherwise the reply is discarded and not stored).
+   An error reply marks the attempt failed with the message.
+4. **Accepting** happens in one transaction with the branch locked, and re-checks:
+   - the user's current edit permission on that branch;
+   - that the paragraph still has exactly the text the request was made for;
+   - that every case instruction used is unchanged and not deleted;
+   - that the request wasn't cancelled.
+
+   If all pass, it writes **one normal revision** on the request's branch (`kind 'ai'`, idempotency key per proposal). That goes through the same `insertRevision()` as a human edit, so comments follow, and approvals of the old head are superseded and need a fresh review. Accepting twice returns the same version. If a check fails, nothing is written, the proposal is marked *not applied* with the reason, and **Ask again on the current text** starts a fresh request.
+5. **Undo** writes a new revision that puts the old words back, but only if nobody changed the paragraph since. Otherwise it explains and points to History. **Reject** writes nothing.
+
+**Late replies (the delayed case): reject, not rebase.** I considered re-applying the old
+suggestion onto the new text automatically, with a three-way merge as for live edits. I chose
+not to, because the suggestion was written for words that no longer exist: merging it could
+bring back wording the team had just rejected. The paragraph must still have its exact
+original text. Edits elsewhere in the document do not make a proposal stale, because live
+editing creates new versions all the time. A new version of the case instructions does.
+
+**Demo mode** (`AI_MODE=demo`, service `demo-local`). The reply text is the prepared reply from
+`sample_data/ai_cases.json` when the selection is its example sentence. Otherwise it is a few
+generic plain-English rewrites ("shall not exceed" → "is limited to", "shall" → "must", …), and
+numbers are never changed. How the reply is delivered is chosen per request, named after the
+ai_cases ids:
+
+| Demo behaviour | What the demo service does | What the app must (and does) do |
+|---|---|---|
+| NORMAL | progress 10/40/70%, then replies | proposal → accept makes one revision |
+| DELAYED_RESULT | holds the reply until **Deliver** is pressed | sentence edited meanwhile → not applied, ask again |
+| DUPLICATE_RESULT | replies twice | one proposal; accept twice → one revision |
+| CANCELLED | holds the reply | cancel, then deliver → ignored |
+| RETRY_OLD_REPLY | holds every attempt | cancel, retry, deliver attempt 1 → ignored; attempt 2 used |
+| ACCESS_REMOVED | holds the reply | requester removed → reply discarded; accept → 404 |
+| CONTEXT_REMOVED | holds the reply | instruction corrected/deleted → proposal out of date, not applied |
+| FAILED | attempt 1 returns an error | clear failure, draft unchanged; retry works |
+
+The behaviours only control *when and how often* a reply arrives. Every outcome in the right
+column comes from the generic checks above. A demo **Deliver reply** button can send any
+attempt's reply at any time, to reproduce late and out-of-order replies by hand. After a restart,
+automatic attempts that were running are marked failed ("interrupted — press Retry"); held
+replies can still be delivered. Connecting a real model is optional and not done: `external-api`
+is listed only to show the allow-list blocking it.
+
+### 7.8 Attribution and logs
 
 `activity_log` records who did what, in which case, on which document, branch and version, for
 uploads, downloads, previews, edits, versions, comments, corrections, member changes, reviews,
-approvals and merges. It stores ids and counts, **never document or comment text**. The server
+approvals, merges, AI requests, replies, decisions and case-instruction changes. It stores ids and counts, **never document or comment text**. The server
 log (pino) prints only method, path without query string, status and error names; request
 bodies, cookies and secrets are redacted.
 
@@ -340,9 +417,14 @@ but the edits stay in the history; run `npm run seed` afterwards.
 | 3-way clause merge, moves, deletes with comments, decisions with reason and comments, stop when unclear | `docs/merge.js` | `merge.test.js` |
 | Review states, partner-only approval, approval bound to both versions and text, stale rejection, history | `docs/review.js` | `merge.test.js` |
 | Atomic merge, idempotent approve/merge, crash recovery, newer base on later merge, export | `docs/review.js` | `merge.test.js`, `restart.test.js` |
-| Connected check steps 1–5 | — | `connected.test.js` (AI part pending) |
+| Connected check steps 1–5 | — | `connected.test.js` |
 | Attribution, no text in logs | `lib/activity.js`, `lib/logger.js` | `files.test.js`, `comments.test.js` |
-| Task 5 (AI) | **not built** | — |
+| One selected-text rewrite, demo mode with prepared replies; records case, branch, input version, selection, context | `ai/aiService.js`, `ai/demoProvider.js` | `ai.test.js` |
+| Old vs proposed text; accept (normal revision, same rules as a human edit), reject, undo | `ai/aiService.js`, `AiPanel.jsx` | `ai.test.js` |
+| Queued / running / failed / waiting for review / completed / cancelled, progress, sources; cancel, retry, feedback | `ai/aiService.js`, `AiPanel.jsx` | `ai.test.js` |
+| Case instructions with sources, correct / delete, kept per case | `ai/context.js` | `ai.test.js` |
+| Only allowed services receive case data | `ai/aiService.js` (`checkOutbound`) | `ai.test.js` |
+| Re-check permission, input version, selection, context, cancellation; late/duplicate replies; all 8 ai_cases | `ai/aiService.js` | `ai.test.js`, `connected.test.js` |
 
 ## 10. Limitations
 
@@ -352,23 +434,11 @@ but the edits stay in the history; run `npm run seed` afterwards.
 - **Word import/export keeps** headings, lists, numbering, bold, italic and the text, including Hindi. Tables, images, comments, tracked changes, fonts, margins and page breaks are not kept, and the import report lists them.
 - **The review table only reads three fields** (effective date, liability cap, notice period), using fixed sentence patterns written for the supplied documents.
 - **Local prototype only.** No HTTPS, no email sending (invitation links are shown to the partner to pass on), no rate limiting, a single server process, no file virus scanning.
+- **The AI is a demo.** The replies are prepared or come from a few fixed rewrite rules, and no real model is connected. A late proposal is refused if its paragraph changed at all, even outside the selected words. Ask again makes a fresh one.
 - **Tested only on Windows 11** with Chrome and Edge.
 
 ## Unfinished work
 
-- **Task 5, AI rewrite with prepared replies, is not built.** In place so far:
-  - the tables (`ai_context_items`, `ai_requests`, `ai_attempts` with a unique `attempt_token`, `ai_proposals` with a unique `applied_revision_id`, `ai_feedback`, `ai_outbound_log`);
-  - the role permissions for AI actions;
-  - the `AI_MODE=demo` and `AI_ALLOWED_SERVICES` settings.
-
-  Still missing:
-  - the request and attempt flow;
-  - the demo provider that reads `sample_data/ai_cases.json`;
-  - the AI panel (old vs proposed text, accept, reject, undo, cancel, retry, feedback);
-  - the apply-time re-checks;
-  - the tests for the eight AI cases.
-
-  Because of this, the AI half of connected-check step 4 is listed as a pending test.
 - File 07 is imported as a newer **source** version. It isn't merged automatically into an existing draft; a draft can be created from it.
 
 ## Libraries reused

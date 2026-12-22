@@ -94,6 +94,52 @@ button for each test account.
 10. **Later merge:** branch again from the new main, change something, review, preview → the *shared starting version used* is the newer one, so old changes are not offered again.
 11. **Crash in the middle of a merge:** covered by `npm run test:connected` (step 5) and `restart.test.js`. The server is started with `FAIL_MERGE_AT=after_head` and dies inside the merge transaction. After restart the review is still *Approved*, main is unchanged, and merging again works once.
 
+## Task 5 — AI rewrite with prepared replies  (`ai.test.js`)
+
+Demo mode needs no model and no API key. The replies are prepared, but every check before a
+reply may change a draft is real and does not depend on the reply. Each request card has a
+**Demo service controls** section: it delivers a reply for any attempt, at any time, any
+number of times, so you can make replies late, duplicate or out of order.
+
+**How to ask:** as **Arjun**, open the Sahyadri agreement and wait for **✔ Saved**. Select words
+inside one paragraph and press **✨ Rewrite with AI**. The right-hand **AI** tab opens with:
+- the selected words and the instruction;
+- the case instructions to send (each with its source file and paragraph);
+- the service (`external-api` is shown as not allowed);
+- **Demo reply behaviour**, one entry per case in `ai_cases.json`.
+
+Then press **Send request**.
+
+1. **NORMAL:** select *"Each party shall protect confidential transaction information"* → Send.
+   - The card goes **Queued → Running** with a progress bar, then **Waiting for review**.
+   - The card shows the old text against the proposed one (*must protect*), and the sources: the draft paragraph and input version, plus the case instructions with their file and paragraph. Clicking a source opens it in the Sources column.
+   - **✔ Accept** → *Saved as version vN*. The draft changes for everyone, and **History** shows *AI suggestion accepted*.
+   - **↶ Undo** → a new version puts the old words back.
+   - **✖ Reject** on another proposal changes nothing. 👍 / 👎 records feedback.
+   - The ai_cases example sentence (*"The Seller's aggregate liability … shall not exceed INR 3,000,000."*) gets its prepared reply.
+2. **DELAYED_RESULT:** select *"This agreement takes effect on 15 June 2027."*, choose **DELAYED_RESULT** → Send.
+   - The card stops at **90% — waiting for the service to reply**.
+   - Now change *15 June* to *1 July* in the draft yourself and wait for **✔ Saved**.
+   - Press **⇢ Deliver reply for attempt 1**. The proposal is marked **Out of date** (*the paragraph changed after this request, input vX, now vY*). **Try to accept anyway** is refused by the server, and your newer text stays.
+   - **↻ Ask again on the current text** makes a fresh proposal from the new version.
+3. **DUPLICATE_RESULT:** the same reply arrives twice. There is still one proposal, and the card's history says *"arrived again — ignored"*. Deliver it again by hand, or press Accept in two windows: one version is created.
+4. **CANCELLED:** choose **CANCELLED** → Send → **Cancel** → **⇢ Deliver reply for attempt 1** → *"Reply arrived after cancel — ignored. The draft was not changed."*
+5. **RETRY_OLD_REPLY:** choose **RETRY_OLD_REPLY** → Send → **Cancel** → **↻ Retry** (attempt 2 starts).
+   - Deliver **attempt 1** → *"Late reply from an old attempt — ignored"*.
+   - Deliver **attempt 2** → its proposal is used (*Proposed (attempt 2)*).
+6. **ACCESS_REMOVED:** as **Nisha**, choose **ACCESS_REMOVED** → Send.
+   - As **Maya**, remove Nisha (Team tab).
+   - Maya opens the same draft's **AI** tab and delivers the reply → *"Reply discarded: the person who asked no longer has access to this case"*. Nothing is stored and the draft is unchanged.
+   - A proposal Nisha had ready before she was removed can't be accepted by her (her tab is locked out). The server re-checks access on accept.
+7. **CONTEXT_REMOVED:** tick the case instruction *"Requested amendment: liability cap"*, choose **CONTEXT_REMOVED** → Send.
+   - While it waits, **Correct** or **Delete** that instruction under **Case instructions for AI**.
+   - Deliver → the proposal is **Out of date** (*the case instruction … was corrected / deleted after this request*). The source shows *corrected since* or *deleted since*, and accept is refused.
+8. **FAILED:** choose **FAILED** → Send → the card shows **Failed** with a clear message, and the draft is unchanged. **↻ Retry** → attempt 2 works.
+9. **Services:** choose service **external-api** → Send → refused: *"The service … is not allowed to receive case information"*. Only services in `AI_ALLOWED_SERVICES` may receive case data, and only the selected words, the instruction and the ticked case instructions are sent.
+10. **Case instructions** are kept per case. Leena (Malabar) sees only her case's instruction. **Correct** raises the version; **Delete** removes it from new requests.
+11. **Roles:** Kabir (invited reviewer) can read the AI tab but has no **✨ Rewrite with AI**, Accept or Undo. Leena gets "Not found" for everything in the Sahyadri case.
+12. **Restart:** an automatic request that was running when the server stopped is shown as **Failed — interrupted by a server restart**, and **Retry** works. Held replies can still be delivered after a restart.
+
 ## Connected check (page 12) — one sequence
 
 Automated: **`npm run test:connected`** (`server/tests/connected.test.js`). By hand, after `npm run seed`:
@@ -103,5 +149,5 @@ Automated: **`npm run test:connected`** (`server/tests/connected.test.js`). By h
 | 1. Repository and editing | Task 3 steps 1–2 on the Sahyadri agreement (Arjun + Nisha, presence, Saved). Then Task 1 steps 3–4 for Leena. |
 | 2. Separate drafts | Task 4 steps 1 and 3 (save version, two branches, cap 4,000,000 vs 5,000,000). Kabir comments on Nisha's cap (Task 2 step 6). References panel still valid. |
 | 3. Review and merge | Task 4 steps 4–8 (conflict decided, Maya approves, Nisha changes her branch, old approval rejected, fresh preview, fresh approval, merge). |
-| 4. Late work and access | *AI part: Task 5 is not built yet.* Task 3 step 7 (Nisha offline with an unsent edit, removed, reconnects: not saved). |
+| 4. Late work and access | Task 5 step 2 (AI reply arrives after its sentence was edited and saved: not applied). Then Task 3 step 7 (Nisha offline with an unsent edit, removed, reconnects: not saved). |
 | 5. Recovery | Stop and restart the server: History, Comments and the review's approvals reopen. Interrupted merge: `npm run test:connected`. |

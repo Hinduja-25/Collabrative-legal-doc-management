@@ -34,7 +34,7 @@ if (forbidden.length) {
   console.error('Refusing to package: these files must not be shipped:\n' + forbidden.join('\n'));
   process.exit(1);
 }
-for (const must of ['README.md', '.env.example', 'package.json', 'package-lock.json', 'sample_data/seed_data.json', 'server/db/migrations', 'server/tests']) {
+for (const must of ['README.md', '.env.example', 'package.json', 'package-lock.json', 'sample_data/seed_data.json', 'sample_data/ai_cases.json', 'server/db/migrations', 'server/tests']) {
   if (!files.some((f) => f === must || f.startsWith(`${must}/`))) {
     console.error(`Missing from the ZIP: ${must}`);
     process.exit(1);
