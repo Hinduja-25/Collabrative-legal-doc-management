@@ -71,7 +71,7 @@ export default function DocumentsPanel({ ctx }) {
         </section>
         <section className="card">
           <div className="card-head"><h2>Recent activity</h2></div>
-          <ActivityList items={activity.slice(0, 12)} />
+          <ActivityList items={activity.slice(0, 12)} matterId={ctx.matterId} />
         </section>
       </div>
     </div>
