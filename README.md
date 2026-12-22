@@ -437,6 +437,12 @@ but the edits stay in the history; run `npm run seed` afterwards.
 - **The AI is a demo.** The replies are prepared or come from a few fixed rewrite rules, and no real model is connected. A late proposal is refused if its paragraph changed at all, even outside the selected words. Ask again makes a fresh one.
 - **Tested only on Windows 11** with Chrome and Edge.
 
+## Assumptions
+
+- **Invitations use a single-use code instead of a link.** The brief says "invitation links"; a code follows the same rules (it expires, works once, and only for the invited email). The invitee types it on the log-in page under **Use an invitation code**. A code keeps the secret out of URLs, browser history and request logs.
+- **Kabir's invitation is already accepted in the starting data**, matching `seed_data.json`, which lists him as a member of the Sahyadri case. To show the invitation page, invite a new email.
+- **The seed opens three editable drafts from the supplied Word files**: the Sahyadri agreement (file 01) and client instructions (file 03), and the Malabar supplier agreement (file 09) in its own case. The other supplied files are sources that are previewed and cited, not edited.
+
 ## Unfinished work
 
 - File 07 is imported as a newer **source** version. It isn't merged automatically into an existing draft; a draft can be created from it.
