@@ -457,6 +457,13 @@ but the edits stay in the history; run `npm run seed` afterwards.
 
 Node's built-in `crypto` does the encryption and hashing.
 
+## AI help
+
+I used an AI coding assistant (Claude Code) while building this project: to plan the phases, write
+and refactor code and tests, debug failures, and draft this README. I chose the stack and the
+design, decided each feature's behaviour, and reviewed and tested the results myself. The app's
+own AI feature does not call any AI service: it uses the prepared demo replies described in section 7.7.
+
 ## Packaging
 
 ```bash
