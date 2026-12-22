@@ -1,4 +1,5 @@
 import { fmtDate } from '../lib/format.js';
+import { Avatar } from './AppChrome.jsx';
 
 const LABELS = {
   'file.imported': 'imported a source file',
@@ -23,10 +24,15 @@ export default function ActivityList({ items }) {
     <ul className="plain activity">
       {items.map((a) => (
         <li key={a.id}>
-          <small className="muted">{fmtDate(a.created_at)}</small>{' '}
-          <strong>{a.actor_name || 'System'}</strong> {LABELS[a.action] || a.action.replace(/[._]/g, ' ')}
-          {a.meta?.from && <> ({a.meta.from} → {a.meta.to})</>}
-          {a.revision_id && <small className="muted"> · version {a.meta?.seq ? `#${a.meta.seq}` : ''}</small>}
+          <Avatar name={a.actor_name || 'System'} />
+          <div className="activity-body">
+            <div>
+              <strong>{a.actor_name || 'System'}</strong> {LABELS[a.action] || a.action.replace(/[._]/g, ' ')}
+              {a.meta?.from && <> ({a.meta.from} → {a.meta.to})</>}
+              {a.revision_id && a.meta?.seq && <span className="muted"> · version #{a.meta.seq}</span>}
+            </div>
+            <small className="muted">{fmtDate(a.created_at)}</small>
+          </div>
         </li>
       ))}
     </ul>

@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import { can, fmtSize } from '../lib/format.js';
 import FilePreview from './FilePreview.jsx';
 import SearchResults from './SearchResults.jsx';
+import { FileIcon, FolderIcon } from './AppChrome.jsx';
 
 export default function FilesPanel({ ctx }) {
   const qc = useQueryClient();
@@ -49,8 +50,11 @@ export default function FilesPanel({ ctx }) {
     <div className="two-col files-layout">
       <div>
         <section className="card">
-          <form
-            className="row"
+          <div className="card-head files-head">
+            <h2>Files</h2>
+            <form
+            className="inline-search"
+            role="search"
             onSubmit={async (e) => {
               e.preventDefault();
               if (search.trim().length < 2) return;
@@ -61,15 +65,12 @@ export default function FilesPanel({ ctx }) {
               }
             }}
           >
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this case…" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this case…" aria-label="Search this case" />
             <button className="btn">Search</button>
             {results && <button type="button" className="btn small" onClick={() => setResults(null)}>Clear</button>}
-          </form>
-          {results && <SearchResults results={results} onOpenFile={openFile} />}
-        </section>
-
-        <section className="card">
-          <h2>Files</h2>
+            </form>
+          </div>
+          {results && <div className="search-box-results"><SearchResults results={results} onOpenFile={openFile} /></div>}
           {error && <p className="error">{error}</p>}
           {notice && <p className="ok">{notice}</p>}
           <Folder
@@ -88,10 +89,10 @@ export default function FilesPanel({ ctx }) {
         </section>
 
         {(canUpload || manage) && (
-          <section className="card">
-            <h3>Add</h3>
-            {canUpload && <UploadForm ctx={ctx} folders={folders} folderPath={folderPath} act={act} />}
-            {manage && <NewFolderForm ctx={ctx} folders={folders} folderPath={folderPath} act={act} />}
+          <section className="card add-card">
+            <div className="card-head"><h2>Add to this case</h2></div>
+            {canUpload && <div className="add-block"><div className="add-label">Upload a file</div><UploadForm ctx={ctx} folders={folders} folderPath={folderPath} act={act} /></div>}
+            {manage && <div className="add-block"><div className="add-label">New folder</div><NewFolderForm ctx={ctx} folders={folders} folderPath={folderPath} act={act} /></div>}
           </section>
         )}
       </div>
@@ -99,7 +100,11 @@ export default function FilesPanel({ ctx }) {
         {openFileId ? (
           <FilePreview key={openFileId} fileId={openFileId} highlight={openPara !== null ? Number(openPara) : null} sentence={openSentence} onClose={() => setParams({})} />
         ) : (
-          <section className="card muted">Select a file to preview it.</section>
+          <section className="card empty-state">
+            <FileIcon size={34} />
+            <p><strong>Select a file to preview it.</strong></p>
+            <p className="muted small">PDF and Word files open here, together with their extracted text for exact citations.</p>
+          </section>
         )}
       </div>
     </div>
@@ -124,11 +129,13 @@ function Folder({ parentId, folders, files, depth, ...rest }) {
 
 function FolderRow({ folder, folders, manage, act, folderPath }) {
   return (
-    <div className="tree-row">
-      📁 <strong>{folder.name}</strong>
+    <div className="tree-row folder-row">
+      <span className="tree-icon folder"><FolderIcon /></span>
+      <strong className="tree-name">{folder.name}</strong>
       {manage && (
         <span className="actions">
-          <button className="btn small" onClick={() => {
+          <RowMenu label={`More actions for folder ${folder.name}`}>
+          <button className="menu-item" onClick={() => {
             const name = window.prompt('Rename folder', folder.name);
             if (name) act(() => api.patch(`/folders/${folder.id}`, { name }));
           }}>Rename</button>
@@ -140,6 +147,7 @@ function FolderRow({ folder, folders, manage, act, folderPath }) {
             <option value="ROOT">(top level)</option>
             {folders.filter((f) => f.id !== folder.id).map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
           </select>
+          </RowMenu>
         </span>
       )}
     </div>
@@ -149,46 +157,53 @@ function FolderRow({ folder, folders, manage, act, folderPath }) {
 function FileRow({ file, folders, openFile, openFileId, manage, act, folderPath, ctx }) {
   const replaceRef = useRef(null);
   return (
-    <li className={`tree-row ${openFileId === file.id ? 'selected' : ''}`}>
-      <button className="link" onClick={() => openFile(file.id)}>{file.kind === 'pdf' ? '📕' : '📘'} {file.name}</button>{' '}
-      <small className="muted">{fmtSize(file.size)}{file.source_id ? ` · ${file.source_id} v${file.source_revision}` : ''}</small>
-      {file.status === 'superseded' && <span className="badge warn">Older version</span>}
-      {file.status === 'archived' && <span className="badge">Archived</span>}
+    <li className={`tree-row file-row ${openFileId === file.id ? 'selected' : ''}`}>
+      <span className={`tree-icon ${file.kind}`}><FileIcon /></span>
+      <span className="file-main">
+        <button className="link file-name" title={file.name} onClick={() => openFile(file.id)}>{file.name}</button>
+        <small className="muted">
+          <span className="file-type">{file.kind === 'pdf' ? 'PDF' : 'DOCX'}</span> {fmtSize(file.size)}{file.source_id ? ` · ${file.source_id} v${file.source_revision}` : ''}
+          {file.status === 'superseded' && <span className="badge warn">Older version</span>}
+          {file.status === 'archived' && <span className="badge">Archived</span>}
+        </small>
+      </span>
+      {manage && file.status === 'active' && (
+        <input
+          ref={replaceRef}
+          type="file"
+          hidden
+          accept=".pdf,.docx"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            const fd = new FormData();
+            fd.append('file', f);
+            fd.append('replacesFileId', file.id);
+            act(() => api.upload(`/matters/${ctx.matterId}/files`, fd), `Uploaded ${f.name} as a newer version. The older file is kept.`);
+          }}
+        />
+      )}
       <span className="actions">
         <a className="btn small" href={`/files/${file.id}/download`}>Download</a>
         {manage && (
-          <>
-            <button className="btn small" onClick={() => {
+          <RowMenu label={`More actions for ${file.name}`}>
+            <button className="menu-item" onClick={() => {
               const name = window.prompt('Rename file', file.name);
               if (name) act(() => api.patch(`/files/${file.id}`, { name }));
             }}>Rename</button>
-            <select value="" onChange={(e) => e.target.value && act(() => api.patch(`/files/${file.id}`, { folderId: e.target.value === 'ROOT' ? null : e.target.value }))}>
+            <select value="" aria-label="Move to folder" onChange={(e) => e.target.value && act(() => api.patch(`/files/${file.id}`, { folderId: e.target.value === 'ROOT' ? null : e.target.value }))}>
               <option value="">Move to…</option>
               <option value="ROOT">(top level)</option>
               {folders.map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
             </select>
             {file.status === 'active' && (
               <>
-                <button className="btn small" title="Upload a newer version of this source. The current file is kept unchanged and labelled “Older version”." onClick={() => replaceRef.current?.click()}>Replace…</button>
-                <input
-                  ref={replaceRef}
-                  type="file"
-                  hidden
-                  accept=".pdf,.docx"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!f) return;
-                    const fd = new FormData();
-                    fd.append('file', f);
-                    fd.append('replacesFileId', file.id);
-                    act(() => api.upload(`/matters/${ctx.matterId}/files`, fd), `Uploaded ${f.name} as a newer version. The older file is kept.`);
-                  }}
-                />
-                <button className="btn small" onClick={() => window.confirm('Archive this file? It stays readable and labelled “Archived”.') && act(() => api.post(`/files/${file.id}/archive`))}>Archive</button>
+                <button className="menu-item" title="Upload a newer version of this source. The current file is kept unchanged and labelled “Older version”." onClick={() => replaceRef.current?.click()}>Replace with newer version…</button>
+                <button className="menu-item danger" onClick={() => window.confirm('Archive this file? It stays readable and labelled “Archived”.') && act(() => api.post(`/files/${file.id}/archive`))}>Archive</button>
               </>
             )}
-          </>
+          </RowMenu>
         )}
       </span>
     </li>
@@ -246,5 +261,30 @@ function NewFolderForm({ ctx, folders, folderPath, act }) {
       </select>
       <button className="btn">Create folder</button>
     </form>
+  );
+}
+
+// "More ▾" menu for a row's less common actions. Closes after an action, on
+// Escape, or when clicking elsewhere.
+function RowMenu({ label, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => {
+      if (ref.current?.open && !ref.current.contains(e.target)) ref.current.open = false;
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  const shut = () => { if (ref.current) ref.current.open = false; };
+  return (
+    <details
+      className="row-menu"
+      ref={ref}
+      onKeyDown={(e) => e.key === 'Escape' && shut()}
+      onClick={(e) => { if (e.target.closest('.menu-item')) shut(); }}
+    >
+      <summary className="btn small" aria-label={label} title={label}>More ▾</summary>
+      <div className="row-menu-pop" role="menu" onChange={shut}>{children}</div>
+    </details>
   );
 }

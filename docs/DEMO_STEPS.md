@@ -24,7 +24,7 @@ button for each test account.
 5. As **Nisha**, *My cases* has no *Restricted review*. Searching `Aravali` returns nothing.
 
 **Files**
-6. As **Arjun** → *Sahyadri* → **Files**: **Create folder** (also inside another folder), **Upload** a PDF or DOCX, **Rename**, **Move to…**. Try uploading a `.txt` renamed to `.pdf` → refused: *"Only PDF and Word (.docx) files are accepted"*.
+6. As **Arjun** → *Sahyadri* → **Files**: **Create folder** (also inside another folder), **Upload** a PDF or DOCX, then **More ▾** on a file or folder → **Rename** / **Move to…**. Try uploading a `.txt` renamed to `.pdf` → refused: *"Only PDF and Word (.docx) files are accepted"*.
 7. Search inside the case with *Search this case…*.
 
 **Members and live permission changes**
@@ -53,7 +53,7 @@ button for each test account.
    - Right-hand **Review table** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
    - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare** shows the paragraph as *moved*, not deleted and re-added.
    - Delete the commented confidentiality paragraph → the comment is kept and marked **unresolved / needs review**. It is not attached to other text.
-   - Case **Files** → on `01_acquisition_agreement_v1.docx` click **Replace…** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
+   - Case **Files** → on `01_acquisition_agreement_v1.docx` click **More ▾** → **Replace with newer version…** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
 
 ## Task 3 — Real-time editing and recovery  (`realtime.test.js`, `offline.test.js`, `restart.test.js`)
 

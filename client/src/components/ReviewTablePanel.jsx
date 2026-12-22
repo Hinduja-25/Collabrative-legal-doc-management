@@ -115,6 +115,7 @@ export default function ReviewTablePanel({ ctx, compact = false }) {
           </div>
         ))
       ) : (
+        <div className="card table-card">
         <table className="table">
           <thead>
             <tr><th style={{ width: '14%' }}>Detail</th><th>Values found and their sources</th><th style={{ width: '24%' }}>Review status</th></tr>
@@ -132,6 +133,7 @@ export default function ReviewTablePanel({ ctx, compact = false }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       {needsReview.length > 0 && (

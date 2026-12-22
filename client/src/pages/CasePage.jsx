@@ -25,10 +25,14 @@ export default function CasePage() {
   const ctx = { matterId, role, permissions, matter };
   return (
     <div className="page wide">
-      <header className="page-head">
+      <header className="case-head">
         <Link className="crumb" to="/">← My cases</Link>
-        <h1>{matter.client_name} — {matter.name}</h1>
-        <p className="muted">{matter.firm_name} · {matter.ext_ref} · your role: <strong>{ROLE_LABEL[role]}</strong></p>
+        <div className="eyebrow">{matter.ext_ref} · {matter.firm_name}</div>
+        <div className="case-title-row">
+          <h1 className="case-title">{matter.name}</h1>
+          <span className="role-chip">Your role: <strong>{ROLE_LABEL[role]}</strong></span>
+        </div>
+        <p className="case-client muted">Client: {matter.client_name}</p>
       </header>
       <nav className="tabs">
         {/* Full paths: inside a splat route (/cases/:matterId/*) React Router 7

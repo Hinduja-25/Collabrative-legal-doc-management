@@ -8,8 +8,8 @@ export default function ActivityPanel({ ctx }) {
   if (q.error) return <p className="error">{q.error.message}</p>;
   return (
     <section className="card">
-      <h2>Activity</h2>
-      <p className="muted">Who did what, on which document and version. Document text is never stored in this log.</p>
+      <div className="card-head"><h2>Activity</h2><span className="count">{q.data.activity.length}</span></div>
+      <p className="muted small">Who did what, on which document and version. Document text is never stored in this log.</p>
       <ActivityList items={q.data.activity} />
     </section>
   );

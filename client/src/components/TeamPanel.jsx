@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { ROLE_LABEL, can, fmtDate } from '../lib/format.js';
+import { Avatar } from './AppChrome.jsx';
 
 const ROLES = ['partner', 'editor', 'invited_reviewer'];
 
@@ -37,13 +38,18 @@ export default function TeamPanel({ ctx }) {
   return (
     <div className="two-col">
       <section className="card">
-        <h2>Team members</h2>
-        <table className="table">
+        <div className="card-head"><h2>Team members</h2><span className="count">{members.data?.members.length ?? ''}</span></div>
+        <table className="table team-table">
           <thead><tr><th>Name</th><th>Role</th>{manage && <th />}</tr></thead>
           <tbody>
             {members.data?.members.map((m) => (
               <tr key={m.id}>
-                <td>{m.name}<br /><small className="muted">{m.email}{m.firm_kind === 'guest' ? ' · guest of the firm' : ''}</small></td>
+                <td>
+                  <div className="member-cell">
+                    <Avatar name={m.name} small={false} />
+                    <div>{m.name}<br /><small className="muted">{m.email}{m.firm_kind === 'guest' ? ' · guest of the firm' : ''}</small></div>
+                  </div>
+                </td>
                 <td>
                   {manage ? (
                     <select value={m.role} onChange={(e) => act(() => api.patch(`/matters/${ctx.matterId}/members/${m.id}`, { role: e.target.value }))}>
@@ -76,7 +82,8 @@ export default function TeamPanel({ ctx }) {
       </section>
       {manage && (
         <section className="card">
-          <h2>Invite someone</h2>
+          <div className="card-head"><h2>Invite someone</h2></div>
+          <p className="muted small">Creates a single-use invitation code for one email address.</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -121,7 +128,7 @@ export default function TeamPanel({ ctx }) {
               </p>
             </div>
           )}
-          <h3>Invitations</h3>
+          <h3 className="section-label">Invitations</h3>
           <ul className="plain">
             {invites.data?.invitations.map((i) => {
               const state = i.revoked_at ? 'revoked' : i.used_at ? 'used' : new Date(i.expires_at) < new Date() ? 'expired' : 'open';
