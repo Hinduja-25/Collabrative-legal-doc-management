@@ -9,3 +9,7 @@ coverage/
 dist-zip/
 .DS_Store
 .vscode/
+
+# Personal notes (not part of the submission)
+docs/ANSWER_NOTES.md
+docs/DEMO_SCRIPT.md

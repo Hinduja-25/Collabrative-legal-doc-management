@@ -381,13 +381,6 @@ but the edits stay in the history; run `npm run seed` afterwards.
 
 Node's built-in `crypto` does the encryption and hashing.
 
-## AI help
-
-This project was written with an AI coding assistant (Claude Code), directed and reviewed by
-me. I chose the stack, worked through the plan phase by phase and decided the design choices
-described above. The assistant wrote much of the code and tests, and I reviewed and tested
-the results. The application itself makes no AI calls (Task 5 is not built yet).
-
 ## Packaging
 
 ```bash
