@@ -1,21 +1,401 @@
 # Legal Workspace — collaborative legal document management
 
-Local prototype for the Exploration Lab / IIT Kanpur *Workspace Developer Assignment*:
-firms and private cases, an evidence-linked document editor, real-time editing with
-offline recovery, Git-style branches with review/approval/merge, and AI rewrite
-suggestions with a demo mode (no model or API key needed).
+A local prototype for the Exploration Lab / IIT Kanpur *Workspace Developer Assignment*.
+Law firms keep private cases, edit agreements next to their sources, work on the same draft
+together (also offline), and use Git-style branches with review, partner approval and merge.
 
-**Stack:** React (Vite, JavaScript) · Express (Node.js, JavaScript) · MySQL 8 (InnoDB) via Knex · Socket.IO
+**Stack:** React 18 (Vite, JavaScript) · Express 4 (Node.js, JavaScript) · MySQL 8 (InnoDB) via Knex · Socket.IO
 
-> This README is completed in the final phase with full setup, test logins,
-> design notes, test instructions, latency measurement and limitations.
+## Status
 
-## Quick start (work in progress)
+| Task | Status |
+|---|---|
+| 1. Private firms and cases | Done |
+| 2. Editor tied to its sources | Done |
+| 3. Real-time editing and recovery | Done |
+| 4. Git-style revisions, review and merge | Done |
+| 5. AI rewrite with prepared replies | **Not built yet.** The database tables, role permissions and settings for it exist (see [Unfinished work](#unfinished-work)), but there is no AI request flow or AI panel. |
+| Connected check (page 12) | Steps 1, 2, 3 and 5 in full; step 4 without its AI half |
+
+---
+
+## 1. Requirements
+
+| Software | Version used | Notes |
+|---|---|---|
+| Windows 11 | 10.0.26300 | The only OS this was tested on. Nothing is Windows-specific, so macOS/Linux should work, but they were not tested. |
+| Node.js | 24.21.0 | Node 20 or newer is required (`engines` in package.json). |
+| npm | 11.12.1 | Comes with Node. |
+| MySQL Community Server | 8.0.43 | Any MySQL 8.0+. InnoDB is required (the default). |
+| A browser | Chrome / Edge | Two browser profiles (or a normal + a private window) to see two users at once. |
+
+No paid service, API key, personal account or model download is needed.
+
+## 2. Install and set up
+
+All commands run from the project folder.
 
 ```bash
-npm install
-cp .env.example .env      # set DB_PASSWORD and generate FILE_MASTER_KEY
-npm run setup             # create DB, migrate, seed/reset sample data
-npm run dev               # API http://localhost:4000, app http://localhost:5173
-npm test
+npm install                 # installs server, client and shared packages (npm workspaces)
 ```
+
+### 2.1 Database
+
+The app needs a MySQL login that can create two databases: `legal_ws` (the app) and
+`legal_ws_test` (used only by the tests, which wipe it). Either use your MySQL `root` login,
+or create a dedicated user once in the MySQL command line (`mysql -u root -p`):
+
+```sql
+CREATE USER 'legal_ws'@'localhost' IDENTIFIED BY 'choose-a-password';
+GRANT ALL PRIVILEGES ON legal_ws.*      TO 'legal_ws'@'localhost';
+GRANT ALL PRIVILEGES ON legal_ws_test.* TO 'legal_ws'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+### 2.2 Settings (`.env`)
+
+```bash
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Edit `.env`:
+
+| Setting | What to put |
+|---|---|
+| `DB_USER`, `DB_PASSWORD` | The MySQL login from 2.1 (`root` or `legal_ws`). |
+| `FILE_MASTER_KEY` | A new random key. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| Everything else | Can stay as it is. |
+
+MySQL 8's default login method needs `allowPublicKeyRetrieval` on a local non-TLS connection.
+The app turns it on automatically when `DB_HOST` is `127.0.0.1` or `localhost`
+(`DB_ALLOW_PUBLIC_KEY_RETRIEVAL` in `.env.example` overrides this).
+
+### 2.3 Create the databases, tables and starting data
+
+```bash
+npm run setup               # = npm run db:create && npm run db:migrate && npm run seed
+```
+
+`npm run seed` prints the test logins at the end.
+
+## 3. Run
+
+```bash
+npm run dev
+```
+
+Open **http://localhost:5173**. The API runs on http://localhost:4000. In development the
+Vite server forwards API calls and the live connection to it, so the browser sees one address.
+
+Stop with `Ctrl+C`. To run the built app instead: `npm run build`, then `npm start` (same URL).
+
+## 4. Starting data and test logins
+
+`npm run seed` **resets** the database and restores this starting state. Run it before each
+test scenario. It loads `sample_data/seed_data.json`, then imports each source file after
+checking its SHA-256, source id and revision against `sample_data/source_manifest.json`.
+Files are stored encrypted and text-indexed.
+
+| Firm | Client | Case | Files | Editable drafts |
+|---|---|---|---|---|
+| Mehta & Rao Legal | Sahyadri Components Private Limited | **Sahyadri acquisition** (A-ACQ-001) | 01–06 | Sahyadri acquisition agreement (from 01), Client instructions in English/Hindi (from 03) |
+| Mehta & Rao Legal | Aravali Research | **Restricted review** (A-RESTRICTED-002) | 08 | — |
+| Iyer & Menon Associates | Malabar Trading | **Separate supplier matter** (B-MATTER-001) | 09 | Malabar supplier agreement (from 09) |
+
+`07_acquisition_agreement_v2.docx` is **held back on purpose**. Upload it as the newer version
+of file 01 to check that old references show "Older version".
+
+Local test logins (fictional users, local passwords only):
+
+| Person | Email | Password | Access |
+|---|---|---|---|
+| Maya Sen | maya@mehtarao.example | `Maya@2026` | Partner in Sahyadri and Restricted review |
+| Arjun Rao | arjun@mehtarao.example | `Arjun@2026` | Editor in Sahyadri and Restricted review |
+| Nisha Verma | nisha@mehtarao.example | `Nisha@2026` | Editor in Sahyadri only |
+| Kabir Das | kabir@reviewer.example | `Kabir@2026` | Invited reviewer in Sahyadri (invitation already accepted) |
+| Leena Shah | leena@iyermenon.example | `Leena@2026` | Partner in the Malabar case only (other firm) |
+
+The login page also has one-click buttons for these accounts.
+
+## 5. Tests and checks
+
+| Command | What it does |
+|---|---|
+| `npm test` | All automated tests (14 files, 130 checks, plus 1 pending AI check). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
+| `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, …). |
+| `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
+| `npm run seed` | Reset to the starting state. |
+| `npm run package` | Builds the submission ZIP from the last commit (see [Packaging](#packaging)). |
+
+Several tests start the real backend as a separate process and kill it hard
+(`server/tests/serverProcess.js`) so that restart checks are real restarts. The merge-crash
+check uses `FAIL_MERGE_AT=<step>`, which makes the server exit in the middle of the merge
+transaction.
+
+**Connected check** (`server/tests/connected.test.js`, run with `npm run test:connected`):
+
+1. **Repository and editing:** Arjun and Nisha join the same draft over the live connection. Each sees the other online; each edit is confirmed only after it is committed and reaches the other user. Leena gets the same "Not found" for the case, the draft, the file, its preview and download, search, and the live room.
+2. **Separate drafts:** Arjun saves a version, and Arjun and Nisha branch from it and set the liability cap to INR 4,000,000 and INR 5,000,000. Main stays at 3,000,000. Kabir comments on Nisha's wording and the comment stays on those words after other edits. Main's citations and the file-01 sentence links stay valid.
+3. **Review and merge:** Arjun's draft merges first. Nisha's merge preview shows the shared starting version and the cap conflict, which can't be approved while open. Arjun resolves it with wording and a reason, and Kabir's open comment is recorded. Maya approves. Nisha then changes her branch, so the old approval is rejected and kept as "superseded". A new preview is resolved, freshly approved and merged.
+4. **Late work and access:** Nisha disconnects with an unsent edit. Maya removes her, and on reconnect her old login can't join, send the edit (live or HTTP) or read. Nothing is saved. *The AI half is listed as a pending test (Task 5).*
+5. **Recovery:** after a hard restart, the merged version, history, comments and approvals reopen. A merge killed between moving the branch and COMMIT leaves the earlier state intact with no merge record. Merging again completes, and sending it twice applies it once.
+
+Step-by-step UI instructions for the same sequence, and for every "Check this behaviour"
+item, are in [docs/DEMO_STEPS.md](docs/DEMO_STEPS.md).
+
+---
+
+## 6. Roles and permissions
+
+Defined once in `shared/constants.js` (`ROLE_PERMISSIONS`). The client uses it to hide buttons;
+**the server enforces it** in `requireCaseAccess()` (`server/src/auth/access.js`) on every request.
+
+| Action | Partner | Editor | Invited reviewer |
+|---|:-:|:-:|:-:|
+| Read, preview, download, search, join live editing | ✓ | ✓ | ✓ |
+| Comment, resolve and reopen comments | ✓ | ✓ | ✓ |
+| Review comments, request changes | ✓ | ✓ | ✓ |
+| Upload, folders, move, rename, archive files | ✓ | ✓ | – |
+| Edit drafts, save and restore versions, resolve edit conflicts | ✓ | ✓ | – |
+| Create branches | ✓ | ✓ | – |
+| Request review, prepare merge previews, decide merge conflicts | ✓ | ✓ | – |
+| Enter lawyer corrections in the review table | ✓ | ✓ | – |
+| **Approve** a merge | ✓ | – | – |
+| **Merge** | ✓ | – | – |
+| Invite, change roles, remove members | ✓ | – | – |
+
+A user also has to belong to the case's **firm** (`firm_members`). An invited reviewer from
+outside the firm (Kabir) is a firm guest limited to the cases he was invited to.
+
+## 7. How it works (design notes)
+
+### 7.1 Overview
+
+```
+ React (Vite)  ── HTTP (fetch, cookie) ──▶  Express routes ──▶ requireCaseAccess() ──▶ MySQL 8 (InnoDB)
+      │                                         │                                       ▲
+      └──── Socket.IO (same cookie) ──▶ guardSocket() ─▶ applyLiveOp() ─────────────────┘
+                                                 │
+                                  encrypted files on disk (server/storage, AES-256-GCM)
+```
+
+Code layout: `server/src/{auth,files,docs,evidence,routes}`, `client/src/{pages,components,editor}`,
+`shared/constants.js` (roles, actions, states), `server/db/migrations` (schema), `server/tests`.
+
+### 7.2 Why MySQL 8 (InnoDB)
+
+The hard parts of this assignment are "save it all or nothing", "apply a repeated request once"
+and "two people at the same moment". InnoDB provides all three directly:
+
+- **Transactions:** a merge writes its revision, moves the branch, updates the review, marks the approval used, records the merge, copies comments and logs activity in one transaction.
+- **Row locks** (`SELECT … FOR UPDATE`): the branch row is locked while an edit or merge is applied, so two writers queue instead of interleaving.
+- **Unique keys** make retries safe:
+  - `edit_ops.op_id` (primary key)
+  - `revisions.idempotency_key`
+  - `approvals.idempotency_key`
+  - `merges.approval_id` (one merge per approval)
+
+Rows written before a crash and not committed are rolled back by InnoDB on restart, so no
+partial merge can survive. The only database setup needed is the default InnoDB engine
+(`npm run db:migrate` creates every table as InnoDB, utf8mb4). Lookups that decide "was this
+already done?" use locking reads after the branch lock: under REPEATABLE READ a plain read can
+be stale after waiting on a lock.
+
+### 7.3 Private cases (Task 1)
+
+- **One check for everything.** `requireCaseAccess(userId, matterId, action)` reads the current firm and case membership from the database on every call. There is no cache, so a role change or removal applies to the very next request of an existing session. HTTP routes and every Socket.IO message (`guardSocket()`) go through it.
+- **No leaks.** A denied id, preview link, download or search hit returns exactly the same `404 {"error":"Not found"}` as an id that doesn't exist. Search only queries the user's permitted cases. Private responses are sent with `Cache-Control: no-store`.
+- **Sessions:** a random token in an httpOnly cookie. Only its SHA-256 is stored (`sessions`), so sessions can be revoked at once (logout, member removal). Passwords are hashed with bcrypt.
+- **Invitations:** a random single-use token. Only its hash is stored; it expires and works only for the invited email address.
+- **Files:** uploads are checked by content (magic bytes, PDF/DOCX only) and size (10 MB). Each file is encrypted with its own random AES-256-GCM key, which is wrapped by `FILE_MASTER_KEY` (Node's built-in `crypto`). Originals are never modified; a replacement is a new file that points to the one it replaces.
+- **Live permission changes:** when Maya changes a role or removes someone, that user's open tabs are told at once. The UI switches to read-only or locks the case, and their live connection leaves the case's rooms.
+
+### 7.4 Documents, sources and comments (Task 2)
+
+- **Block model:** a document is an ordered list of blocks `{blockId, type: title|heading|paragraph|bullet|number, level, runs:[{text, bold, italic}]}`. The same model is used for editing, versions, comments, merging and Word import/export. Block ids are stable, so a comment or citation follows its paragraph when it moves.
+- **Word:**
+  - Import reads the .docx XML directly (`server/src/files/importDocx.js`): title, headings, bullets, numbering, bold, italic and all Unicode, including Hindi. Anything else (tables, images, fonts, page layout) is listed in an **import report** shown above the editor.
+  - Export uses the `docx` library with real Word numbering.
+- **Review table** (`server/src/evidence/extract.js`, `findings.js`):
+  - Effective date, liability cap and notice period are found by code in each sentence.
+  - Each value cites the **exact file version, paragraph and sentence** (or the exact draft version and paragraph).
+  - Labels: document value, lawyer correction (never an approval), "Different values — needs review", and "Unknown — not 0 days" when a document says nothing was agreed.
+  - When file 07 replaces 01, citations of 01 stay on 01 and show "Older version". A file that can no longer be decrypted shows "Source unavailable".
+- **Comments** point to a document, branch, version and block, plus an optional quoted passage and offsets.
+  - On every save, `relocateComments()` re-anchors comments by block id and marks them `ok`, `moved`, `changed` (the quoted words were edited) or `unresolved` (the paragraph was deleted).
+  - Comments are never re-attached by matching similar text, and they are never deleted.
+
+### 7.5 Live editing and offline work (Task 3)
+
+**Method:** paragraph-level operations plus a word-level three-way merge, with explicit conflicts.
+The editor sends batches `{opId, ops}` (update, insert, delete or move a block).
+
+- **Every update carries its base.** Each update includes the paragraph as the sender last saw it.
+- **One transaction per batch.** `applyLiveOp()` checks access and locks the branch. It looks up `opId` (a retry returns the first result) and, for each paragraph, runs diff3 of *base / current / incoming* at word level, keeping bold and italic.
+- **Non-overlapping edits merge.** Different words of the same sentence are combined automatically.
+- **Overlapping edits keep both texts.** The first saved wording stays, and the other one is stored in `edit_conflicts` and shown to both users. Someone chooses keep, use the other or custom wording, with a reason. Nothing is silently discarded.
+- **"Saved" means committed.** The editor shows "Saved" only after the server's reply, which is sent after COMMIT. Then the change is broadcast to the branch's room.
+- **Branches are separate.** Each branch is its own room and its own chain of versions.
+- **Offline:** unsent batches are written to IndexedDB **before** sending (`client/src/editor/outbox.js`), so they survive a tab reload. On reconnect they are resent with the same `opId`. A batch that was already saved (reply lost) is not applied twice.
+- **Access removed while offline:** if access was removed, the server refuses the batch. The tab then shows *"Not saved — your access to this case was removed"* and keeps the text visible so it can be copied.
+
+**Why not a CRDT (Yjs)?** A CRDT always merges, so two lawyers' different wordings of the same
+clause would be silently interleaved. Legal text needs one person to choose instead. Checking
+permissions on each change is also simpler when every change is one server transaction.
+
+### 7.6 Versions, branches, review and merge (Task 4)
+
+```
+ revisions (immutable snapshots)            review_requests ── review_events (comments, state changes)
+  id, document_id, branch_id, seq                │
+  parent1_id ──▶ previous version                ├── merge_previews (base, left, right revision ids,
+  parent2_id ──▶ other side of a merge           │     clause-by-clause items, decisions, combined text + hash)
+  author_id, kind, note, content_json            │
+  content_hash, idempotency_key                  ├── approvals (left, right, base revision ids,
+                                                 │     combined_hash, approver, status valid|superseded|used)
+ branches                                        │
+  head_revision_id ──▶ current version           └── merges (result revision, approval_id UNIQUE, base used)
+```
+
+- **Full snapshots, not stored changes.** Every version stores the complete document (`content_json`) and a hash. Old versions never change and open without replaying anything. Comparing and merging any two versions is direct, and restoring is just "copy this snapshot as a new version". The documents are small, so the space cost is negligible. Storing only the changes would save space but make every compare, restore and merge depend on replaying history correctly.
+- **History:** "Save version" adds a note. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). Autosaves are hidden unless asked. A branch starts at the saved version it was made from.
+- **Shared starting version:** `findMergeBase()` walks both parent links back to the nearest common ancestor. If there are several equally near candidates (criss-cross history), the merge stops and explains why. Because a merge version has two parents, the *next* merge of the same branches finds the newer shared version, so old changes are not applied again.
+- **Clause-by-clause merge:** `computeMerge()` compares base, target and source per block, grouped under clause headings.
+  - It combines changes that don't clash, follows moved clauses and keeps added ones.
+  - It flags real conflicts: different edits, edited on one side but deleted on the other, or deleting a clause that has open comments.
+  - Each decision records the chosen wording, the reason, who decided, and the open comments at that moment.
+- **Approval is bound to exact content.**
+  - An approval stores the target, source and base revision ids and the hash of the combined text.
+  - Any head move on either branch marks valid approvals `superseded`, with the reason (`onBranchHeadMoved()`), and the preview becomes stale. So does changing a decision after approval.
+  - `mergeWithApproval()` re-checks everything under lock. Old approvals stay in history.
+- **All-or-nothing merge:** `mergeWithApproval()` locks both branches, then the review, then the approval (always in that order, to avoid deadlocks). In one transaction it:
+  - writes the merged version with both parents;
+  - moves the target branch;
+  - marks the approval used;
+  - sets the review to Merged;
+  - records the merge, including the base used;
+  - copies open comments over;
+  - logs the activity.
+
+  A repeated merge returns the first result.
+- **Review states:** Draft → In review → Changes requested / Approved → Merged. Only partners with current case access can approve or merge. The exact approved text, or the merged version, can be exported as Word.
+
+### 7.7 Attribution and logs
+
+`activity_log` records who did what, in which case, on which document, branch and version, for
+uploads, downloads, previews, edits, versions, comments, corrections, member changes, reviews,
+approvals and merges. It stores ids and counts, **never document or comment text**. The server
+log (pino) prints only method, path without query string, status and error names; request
+bodies, cookies and secrets are redacted.
+
+## 8. Latency
+
+**Method** (`server/scripts/measure-latency.js`):
+- Arjun and Nisha log in and open live connections to the running app, both on the Sahyadri agreement's main branch.
+- Arjun sends 20 edits, one after another.
+- For each one, the time runs from just before sending until Nisha's connection receives the saved change.
+- That covers the network, the access check, the MySQL transaction (the server broadcasts only after COMMIT) and the broadcast.
+- Browser rendering adds a few milliseconds on top. The editor also shows the last measured time ("Last update from …").
+
+**Result** (Windows 11 laptop, everything local, 20 samples):
+
+| Path | Median | 95th percentile |
+|---|---|---|
+| Through the dev server (http://localhost:5173) | 27.0 ms | 31.8 ms |
+| Direct to the API (http://localhost:4000) | 22.3 ms | 26.3 ms |
+
+Run it with `npm run dev` in one terminal and `npm run measure:latency` in another (add
+`BASE_URL=http://localhost:5173` to go through the dev server). It leaves the text unchanged,
+but the edits stay in the history; run `npm run seed` afterwards.
+
+### Delay and order cases that cannot happen in this design
+
+- **Two batches from one tab arriving out of order.** The editor sends one batch at a time and waits for its reply before sending the next, so the server can never see them swapped. The tests delay and reorder batches **between users**, in both orders, instead (`offline.test.js`, `syncCore.test.js`).
+- **Two batches for the same branch applied at the same time.** They queue on the branch row lock, so "both read the old text, both write" can't happen.
+- **An older broadcast overwriting a newer one in another tab.** Each update carries its version number, and tabs ignore anything older than what they already have.
+- **A merge partly visible to others.** Broadcasts are sent only after COMMIT, and a crash before COMMIT is rolled back.
+
+## 9. Requirements checklist
+
+| Requirement | Where | Test |
+|---|---|---|
+| Login, firms, clients, cases, invitations (single use, expiry) | `auth/sessions.js`, `routes/members.js` | `members.test.js` |
+| Roles incl. who may branch, request review, approve, merge | `shared/constants.js` | `roles.test.js`, `merge.test.js` |
+| Firm + case check on every read, change, search, preview, download, live subscription | `auth/access.js`, `socket.js` | `access.test.js`, `realtime.test.js` |
+| Case view: documents, members, branches, reviews, activity | `routes/matters.js`, `pages/CasePage.jsx` | `access.test.js` |
+| Upload, nested folders, move, rename, case search, preview, download, type/size checks | `routes/files.js` | `files.test.js` |
+| Encrypted storage with protected keys | `files/crypto.js` | `files.test.js` |
+| Role change / removal reaches open tabs and reconnecting users | `socket.js` `notifyAccessChanged()` | `members.test.js`, `realtime.test.js`, `offline.test.js` |
+| No leaks via errors, search, caches | `auth/access.js`, `app.js` | `access.test.js` |
+| Allowed reads before blocked reads (by id, preview, search) | — | `access.test.js` |
+| Toolbar, autosave, Word import/export with Hindi, import report | `editor/`, `files/importDocx.js`, `exportDocx.js` | `documents.test.js`, `syncCore.test.js` |
+| PDF preview, source beside the draft | `FilePreview.jsx`, `DocumentPage.jsx` | manual (DEMO_STEPS) |
+| Comments on paragraph or passage, resolve/reopen, location through move/delete | `evidence/comments.js` | `comments.test.js` |
+| Review table: values, corrections, conflicts, unknown; exact sentence; "Older version" / "Source unavailable" | `evidence/` | `findings.test.js` |
+| Live edits, presence, Saved/Saving/Offline, branches separate | `realtime.js`, `editor/syncEngine.js` | `realtime.test.js` |
+| Offline outbox, safe merge or both versions, access re-checked | `editor/outbox.js`, `docs/liveEdit.js` | `offline.test.js` |
+| Saved only after commit; restart; resend applied once | `docs/liveEdit.js` | `documents.test.js`, `restart.test.js` |
+| Immutable versions, compare any two, restore as new, branch from version | `docs/history.js` | `history.test.js` |
+| 3-way clause merge, moves, deletes with comments, decisions with reason and comments, stop when unclear | `docs/merge.js` | `merge.test.js` |
+| Review states, partner-only approval, approval bound to both versions and text, stale rejection, history | `docs/review.js` | `merge.test.js` |
+| Atomic merge, idempotent approve/merge, crash recovery, newer base on later merge, export | `docs/review.js` | `merge.test.js`, `restart.test.js` |
+| Connected check steps 1–5 | — | `connected.test.js` (AI part pending) |
+| Attribution, no text in logs | `lib/activity.js`, `lib/logger.js` | `files.test.js`, `comments.test.js` |
+| Task 5 (AI) | **not built** | — |
+
+## 10. Limitations
+
+- **Downloaded files can't be taken back.** Removing someone blocks every new read and write at once, but a file they already downloaded or a page they already printed stays with them. The app can't erase it; only firm policy can.
+- **Offline work lives in that browser only.** Unsent edits are kept in that browser's storage until they are sent. If the browser data is cleared first, they are gone. After access is removed they stay visible but can never be saved.
+- **Conflicts are decided per paragraph.** Two edits to *different words* of one paragraph merge; anything overlapping becomes a conflict for a person to decide, even when a smarter merge might have been possible.
+- **Word import/export keeps** headings, lists, numbering, bold, italic and the text, including Hindi. Tables, images, comments, tracked changes, fonts, margins and page breaks are not kept, and the import report lists them.
+- **The review table only reads three fields** (effective date, liability cap, notice period), using fixed sentence patterns written for the supplied documents.
+- **Local prototype only.** No HTTPS, no email sending (invitation links are shown to the partner to pass on), no rate limiting, a single server process, no file virus scanning.
+- **Tested only on Windows 11** with Chrome and Edge.
+
+## Unfinished work
+
+- **Task 5, AI rewrite with prepared replies, is not built.** In place so far:
+  - the tables (`ai_context_items`, `ai_requests`, `ai_attempts` with a unique `attempt_token`, `ai_proposals` with a unique `applied_revision_id`, `ai_feedback`, `ai_outbound_log`);
+  - the role permissions for AI actions;
+  - the `AI_MODE=demo` and `AI_ALLOWED_SERVICES` settings.
+
+  Still missing:
+  - the request and attempt flow;
+  - the demo provider that reads `sample_data/ai_cases.json`;
+  - the AI panel (old vs proposed text, accept, reject, undo, cancel, retry, feedback);
+  - the apply-time re-checks;
+  - the tests for the eight AI cases.
+
+  Because of this, the AI half of connected-check step 4 is listed as a pending test.
+- File 07 is imported as a newer **source** version. It isn't merged automatically into an existing draft; a draft can be created from it.
+
+## Libraries reused
+
+| Area | Libraries |
+|---|---|
+| Server | express, helmet, cookie-parser, cors, zod (input validation), knex + mysql2, bcryptjs, socket.io, multer (uploads), file-type (content check), jszip (reading .docx), docx (writing .docx), pdfjs-dist (PDF text), node-diff3 (three-way merge), diff-match-patch (word differences), pino + pino-http (logs), dotenv |
+| Client | react, react-dom, react-router-dom, @tanstack/react-query, TipTap (@tiptap/react, starter-kit, pm, extension-placeholder), socket.io-client, idb-keyval (IndexedDB), node-diff3, diff-match-patch |
+| Tests and tools | vitest, supertest, socket.io-client, vite, @vitejs/plugin-react, concurrently |
+
+Node's built-in `crypto` does the encryption and hashing.
+
+## AI help
+
+This project was written with an AI coding assistant (Claude Code), directed and reviewed by
+me. I chose the stack, worked through the plan phase by phase and decided the design choices
+described above. The assistant wrote much of the code and tests, and I reviewed and tested
+the results. The application itself makes no AI calls (Task 5 is not built yet).
+
+## Packaging
+
+```bash
+npm run package
+```
+
+This writes `dist-zip/legal-workspace-source.zip` from the **last commit** (`git archive`). It
+contains source, README, `.env.example`, `package.json` and `package-lock.json`, migrations,
+seed data and tests. It excludes `node_modules`, `.env`, encrypted storage and builds, and the
+script refuses to finish if any of those slipped in. To run it from the ZIP, unzip and follow
+sections 2–3 above.

@@ -47,5 +47,5 @@ export async function httpLogin(base, email, password) {
     const res = await fetch(`${base}${url}`, { method, headers: { cookie, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, body: await res.json().catch(() => null) };
   };
-  return { cookie, get: (url) => call('GET', url), post: (url, body) => call('POST', url, body ?? {}) };
+  return { cookie, get: (url) => call('GET', url), post: (url, body) => call('POST', url, body ?? {}), del: (url) => call('DELETE', url) };
 }

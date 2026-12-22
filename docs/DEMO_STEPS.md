@@ -1,0 +1,107 @@
+# Demo steps — checking every behaviour in the browser
+
+Clear UI steps for each "Check this behaviour" item and for the connected check (page 12).
+The same behaviours are covered by automated tests; the test file is named for each part.
+
+**Before each scenario:** stop the app (`Ctrl+C`), run `npm run seed`, then `npm run dev`, and
+open http://localhost:5173.
+
+**Several users at once:** use one browser window per person (for example Chrome normal
+window = Arjun, Chrome private window = Nisha, Edge = Maya). The login page has a one-click
+button for each test account.
+
+---
+
+## Task 1 — Private firms and cases  (`access.test.js`, `files.test.js`, `members.test.js`)
+
+**Allowed reads first**
+1. Log in as **Maya** → *Restricted review* → **Files** → click `08_aravali_restricted_dispute.pdf` → the PDF preview opens. **Download** works.
+2. Log out, log in as **Leena** → *Separate supplier matter* → **Files** → open `09_malabar_supplier_agreement.docx` → it opens.
+
+**Blocked reads (by list, id, preview link and search)**
+3. As **Leena**: *My cases* shows only her firm's case. Search `Sahyadri` or `liability` in the top bar → no Mehta & Rao results.
+4. While logged in as Maya, copy the address of the 08 preview/download (or a Sahyadri document page). Log in as **Leena** (or **Nisha** for 08) and paste it → **"Not found"**, exactly as for an id that doesn't exist.
+5. As **Nisha**, *My cases* has no *Restricted review*. Searching `Aravali` returns nothing.
+
+**Files**
+6. As **Arjun** → *Sahyadri* → **Files**: **Create folder** (also inside another folder), **Upload** a PDF or DOCX, **Rename**, **Move to…**. Try uploading a `.txt` renamed to `.pdf` → refused: *"Only PDF and Word (.docx) files are accepted"*.
+7. Search inside the case with *Search this case…*.
+
+**Members and live permission changes**
+8. As **Maya** → *Sahyadri* → **Team**: invite someone (**Create single-use link**). The link works once and expires; **Revoke** cancels it.
+9. Keep **Nisha** open on the Sahyadri draft in another window. As Maya, change Nisha's role to *Invited reviewer* → Nisha's tab shows *"Your role in a case was changed…"* and turns read-only at once. Change it back to *Editor*.
+10. As Maya, **Remove** Nisha → Nisha's tab immediately shows *"Your access to a case was removed by a partner…"*, and nothing in the case opens for her any more.
+
+## Task 2 — Editor tied to its sources  (`documents.test.js`, `comments.test.js`, `findings.test.js`)
+
+1. As **Arjun** → *Sahyadri* → **Overview** → *Sahyadri acquisition agreement*. Note the **import report** above the editor (what Word features were not imported).
+2. Use the toolbar: heading, bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
+3. **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
+4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.
+5. Side panel **Source** shows the original file next to the draft (PDF or Word).
+6. **Comments** (as **Kabir**, the invited reviewer):
+   - Click in a paragraph → **💬 Comment** → comment on the whole paragraph.
+   - Select a few words → **💬 Comment** → comment on just that passage.
+   - **✔ Resolve** a comment, then **↺ Reopen** it. Each comment shows its version and location.
+7. **Review table** (case tab **Review table**): tick the source files 01 and 02:
+   - Effective date: *15 June 2027* (01) vs *1 July 2027* (02, proposed) → **Different values — needs review**.
+   - Liability cap: *INR 3,000,000* vs *INR 5,000,000* (proposed) → different values.
+   - Notice period → **Unknown — not 0 days** (02 says *"No notice period has been agreed."*).
+   - Click a citation → the exact sentence is highlighted in that exact file version.
+   - **✎ Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
+8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
+   - Side panel **References** → **Read values from current version**. Kabir comments on the confidentiality paragraph.
+   - Move the effective-date clause: select it, `Ctrl+X`, click lower down, `Ctrl+V`. Its reference shows **moved** (still valid).
+   - Delete the commented confidentiality paragraph → the comment is kept and marked **unresolved / needs review**. It is not attached to other text.
+   - Case **Files** → on `01_acquisition_agreement_v1.docx` click **Replace…** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
+
+## Task 3 — Real-time editing and recovery  (`realtime.test.js`, `offline.test.js`, `restart.test.js`)
+
+1. **Arjun** and **Nisha** (two windows) open the same agreement on branch **main**. Each sees the other in the presence list, with the paragraph they are in.
+2. Arjun types → Nisha sees it within a moment, and the status shows **✔ Saved** only after the server confirmed.
+3. **Same sentence offline, both orders:**
+   - Both tick **Work offline**.
+   - Arjun changes the cap to `INR 4,000,000` and Nisha to `INR 5,000,000`, in the same sentence. Maya (third window, online) edits a different clause.
+   - Untick **Work offline** for Arjun first, then Nisha. The first saved wording stays; Nisha sees a **conflict** with both texts. Nothing is lost.
+   - Choose **Keep saved version**, use the other wording, or **Use this wording** (custom), with a reason.
+   - Repeat after `npm run seed`, reconnecting Nisha first.
+4. **Different words of the same sentence** offline (e.g. Arjun changes the date, Nisha the amount in another part) → combined automatically.
+5. **Unsent work survives a reload:** tick **Work offline**, type, reload the tab → the text is still there and is sent when you untick.
+6. **Restart:** after **✔ Saved**, stop the server (`Ctrl+C`) and run `npm run dev` again → the edit is there. The "lost reply + retry" case is covered by `restart.test.js` and `documents.test.js`: the same batch id is saved once.
+7. **Access removed while offline:** Nisha ticks **Work offline** and types. Maya removes Nisha (Team tab). Nisha unticks **Work offline** → *"Not saved — your access to this case was removed"*, her text stays visible, and nothing is saved.
+8. **Latency:** `npm run measure:latency` (with `npm run dev` running) prints median and p95 edit-to-display time.
+
+## Task 4 — Revisions, review and merge  (`history.test.js`, `merge.test.js`, `restart.test.js`)
+
+1. **Versions:**
+   - As Arjun, **💾 Save version** with a note ("draft 1"). Change the cap and save "draft 2".
+   - Side panel **History** → **Restore as new version** on draft 1 → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
+2. **Compare:** in **History** tick any two versions → **Compare selected** → changed words, moved, added and removed paragraphs.
+3. **Branches:**
+   - In **History** on the saved version → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).
+   - Pick each branch in the branch selector. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **main** is unchanged.
+4. **Review:**
+   - On Nisha's branch → **⇢ Request review of this branch** → merge into `main` → **Request review** → the review page opens.
+   - Kabir adds a review comment, or **Request changes**.
+5. **Merge preview:**
+   - **Prepare merge preview** → it shows **"Shared starting version used"** and each clause.
+   - Non-conflicting changes are combined. The cap shows both texts as a conflict, with Kabir's open comments.
+   - Choose **Use target** / **Use source** / **Write wording…**, and give a reason.
+6. **Approval:** as **Maya** → **✔ Approve this combined text** (only partners see it; editors can't).
+7. **Change after approval:** as Nisha, edit her branch again → the review page shows the approval **superseded** with the reason. **⇢ Merge** is gone, and the old approval stays in the history list.
+8. **Fresh approval:** **Make a fresh merge preview** → decide the conflict again → Maya approves → **⇢ Merge into main**. The merged version records both drafts (History shows two parents).
+9. **Export:** on the review page, **⬇ Export approved merged version (.docx)** exports exactly that version.
+10. **Later merge:** branch again from the new main, change something, review, preview → the *shared starting version used* is the newer one, so old changes are not offered again.
+11. **Crash in the middle of a merge:** covered by `npm run test:connected` (step 5) and `restart.test.js`. The server is started with `FAIL_MERGE_AT=after_head` and dies inside the merge transaction. After restart the review is still *Approved*, main is unchanged, and merging again works once.
+
+## Connected check (page 12) — one sequence
+
+Automated: **`npm run test:connected`** (`server/tests/connected.test.js`). By hand, after `npm run seed`:
+
+| Step | Do this |
+|---|---|
+| 1. Repository and editing | Task 3 steps 1–2 on the Sahyadri agreement (Arjun + Nisha, presence, Saved). Then Task 1 steps 3–4 for Leena. |
+| 2. Separate drafts | Task 4 steps 1 and 3 (save version, two branches, cap 4,000,000 vs 5,000,000). Kabir comments on Nisha's cap (Task 2 step 6). References panel still valid. |
+| 3. Review and merge | Task 4 steps 4–8 (conflict decided, Maya approves, Nisha changes her branch, old approval rejected, fresh preview, fresh approval, merge). |
+| 4. Late work and access | *AI part: Task 5 is not built yet.* Task 3 step 7 (Nisha offline with an unsent edit, removed, reconnects: not saved). |
+| 5. Recovery | Stop and restart the server: History, Comments and the review's approvals reopen. Interrupted merge: `npm run test:connected`. |

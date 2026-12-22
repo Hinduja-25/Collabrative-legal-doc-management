@@ -20,6 +20,7 @@
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "start": "concurrently -n api,web -c blue,green \"npm run start -w server\" \"npm run preview -w client\"",
     "test": "npm run test -w server",
+    "test:connected": "npm run test -w server -- connected",
     "measure:latency": "npm run measure:latency -w server",
     "build": "npm run build -w client",
     "package": "node scripts/package-zip.js"
