@@ -636,9 +636,55 @@ a.doc-title:hover { color: var(--accent); text-decoration: underline; }
 .empty-state p { margin: 8px 0 0; }
 .empty-state strong { color: var(--text); }
 
-/* team and review table */
-.member-cell { display: flex; align-items: center; gap: 10px; }
-.team-table td { vertical-align: middle; }
+/* team */
+.team-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.team-layout:not(:has(.team-side)) { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
+@media (max-width: 1000px) { .team-layout { grid-template-columns: 1fr; } }
+.team-main > .card:last-child, .team-side > .card:last-child { margin-bottom: 0; }
+.card-head .role-summary { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.role-summary .badge { margin-left: 0; font-size: 0.78rem; padding: 2px 9px; }
+.team-sub { margin: -4px 0 10px; }
+.member-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); }
+.member-row:last-child { border-bottom: none; }
+.member-info { flex: 1; min-width: 0; }
+.member-info .small { overflow-wrap: anywhere; }
+.member-name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.you-tag, .guest-tag { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 7px; border-radius: 4px; }
+.you-tag { background: var(--accent); color: #fff; }
+.guest-tag { border: 1px solid var(--warn); color: var(--warn); }
+.member-controls { display: flex; align-items: center; gap: 8px; flex: none; }
+.member-controls .badge { margin-left: 0; font-size: 0.8rem; padding: 3px 10px; }
+.role-select { width: auto; padding: 5px 10px; font-size: 0.85rem; font-weight: 600; border-radius: 999px; }
+.role-select.role-partner { background: var(--accent-soft); color: var(--accent); border-color: #e2c2c7; }
+.role-select.role-editor { background: var(--info-soft); color: #1a56b0; border-color: #c4d4f2; }
+.role-select.role-invited_reviewer { background: var(--warn-soft); color: var(--warn); border-color: #ecd9a6; }
+.member-controls .btn.danger { border-color: transparent; background: transparent; }
+.member-controls .btn.danger:hover { border-color: var(--bad); background: var(--bad-soft); }
+.role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 700px) { .role-grid { grid-template-columns: 1fr; } }
+.role-tile { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 0.88rem; }
+.role-tile .badge { margin-left: 0; font-size: 0.8rem; padding: 2px 10px; font-weight: 600; }
+.role-tile p { margin: 8px 0 0; }
+.role-tile .role-cannot { color: var(--muted); font-size: 0.85em; }
+.invite-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.invite-form label { margin: 0 0 12px; }
+.invite-form .span-2 { grid-column: 1 / -1; }
+.invite-form .btn.primary { padding: 9px 14px; }
+.optional { font-weight: 400; opacity: 0.8; }
+.invite-code-line { display: flex; align-items: center; gap: 10px; margin: 6px 0; flex-wrap: wrap; }
+.invite-code-box p { margin: 6px 0 0; }
+.invite-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.invite-row:last-child { border-bottom: none; }
+.invite-info { flex: 1; min-width: 0; }
+.invite-email { font-weight: 600; overflow-wrap: anywhere; }
+.invite-row .badge { margin-left: 0; text-transform: capitalize; }
+.badge.invite-open { background: var(--ok-soft); color: var(--ok); }
+.badge.invite-used { background: var(--info-soft); color: #1a56b0; }
+.badge.invite-expired { background: var(--warn-soft); color: var(--warn); }
+.badge.invite-revoked { background: var(--bad-soft); color: var(--bad); }
+.invite-row.revoked .invite-email, .invite-row.expired .invite-email { color: var(--muted); }
+
+/* review table */
 .table th { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
 .table-card { padding: 6px 16px; }
 .table-card .table td { padding: 14px 8px; border-bottom: 1px solid var(--border); }
