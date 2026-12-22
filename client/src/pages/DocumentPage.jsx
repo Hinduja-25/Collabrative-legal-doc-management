@@ -20,6 +20,7 @@ import ReferencesPanel from '../components/ReferencesPanel.jsx';
 import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
 import CompareView from '../components/CompareView.jsx';
+import AiPanel from '../components/AiPanel.jsx';
 
 export default function DocumentPage() {
   const { documentId } = useParams();
@@ -108,6 +109,7 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
   const [state, setState] = useState(null);
   const [side, setSide] = useState('comments');
   const [draft, setDraft] = useState(null);
+  const [aiDraft, setAiDraft] = useState(null); // selection to rewrite with AI
   const [activeId, setActiveId] = useState(null);
   const [hint, setHint] = useState(null);
   const [citeTarget, setCiteTarget] = useState(null); // citation shown in the Sources pane
@@ -126,7 +128,11 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
 
   const refreshComments = useCallback(() => qc.invalidateQueries({ queryKey: ['comments', branchId] }), [qc, branchId]);
   const { user } = useAuth();
-  const live = useLiveBranch(branchId, editorRef, { onComments: refreshComments, onConflicts: () => onConflictsRef.current?.() });
+  const refreshAi = useCallback((msg) => {
+    qc.invalidateQueries({ queryKey: ['ai', branchId] });
+    if (msg?.context) qc.invalidateQueries({ queryKey: ['ai-context', matterId] });
+  }, [qc, branchId, matterId]);
+  const live = useLiveBranch(branchId, editorRef, { onComments: refreshComments, onConflicts: () => onConflictsRef.current?.(), onAi: refreshAi });
   const peers = useMemo(() => live.users.filter((p) => p.userId !== user?.id || false), [live.users, user]);
   const onConflicts = useCallback(async () => {
     const r = await api.get(`/branches/${branchId}/conflicts`).catch(() => null);
@@ -187,6 +193,15 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
     setDraft(a);
   };
 
+  const startAi = () => {
+    const a = selectionAnchor(editorRef.current?.root());
+    if (!a || a.multi || !a.passage) { setHint('Select the words to rewrite inside one paragraph of the draft first.'); return; }
+    if (state?.status !== 'saved') { setHint('Wait until your changes are saved (✔ Saved), then select the words again.'); return; }
+    setHint(null);
+    setSide('ai');
+    setAiDraft(a);
+  };
+
   if (q.isLoading) return <p>Loading draft…</p>;
   if (q.error) return <p className="error">This draft is not available.</p>;
   const { branch, head } = q.data;
@@ -206,6 +221,9 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
             <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
           </label>
           {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
+          {permissions.includes('ai_request') && canEdit && (
+            <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startAi} title="Ask the AI to rewrite the selected words. You review the proposal before anything changes.">✨ Rewrite with AI</button>
+          )}
           {canEdit && (
             <button
               className="btn small"
@@ -264,7 +282,7 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
           </div>
           <aside className="doc-col side-col">
             <div className="tabs">
-              {[['comments', `Comments (${openCount})`], ['review', 'Review table'], ['references', 'References'], ['history', 'History']].map(([key, label]) => (
+              {[['comments', `Comments (${openCount})`], ['review', 'Review table'], ['references', 'References'], ['ai', 'AI'], ['history', 'History']].map(([key, label]) => (
                 <a key={key} href={`#${key}`} className={side === key ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide(key); }}>{label}</a>
               ))}
             </div>
@@ -281,6 +299,16 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
               />
             )}
             {side === 'review' && <ReviewTablePanel ctx={{ matterId, permissions }} compact />}
+            {side === 'ai' && (
+              <AiPanel
+                branchId={branch.id}
+                matterId={matterId}
+                permissions={permissions}
+                draft={aiDraft}
+                setDraft={setAiDraft}
+                onShowBlock={(blockId) => editorRef.current?.scrollToBlock(blockId)}
+              />
+            )}
             {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} lastSeq={state?.lastSavedSeq} />}
             {side === 'references' && (
               <ReferencesPanel

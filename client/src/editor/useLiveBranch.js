@@ -6,7 +6,7 @@ import { getSocket } from '../lib/socket.js';
 
 const ACK_TIMEOUT_MS = 10000;
 
-export function useLiveBranch(branchId, editorRef, { onComments, onConflicts } = {}) {
+export function useLiveBranch(branchId, editorRef, { onComments, onConflicts, onAi } = {}) {
   const [users, setUsers] = useState([]);
   const [connected, setConnected] = useState(false);
   const [forcedOffline, setForcedOffline] = useState(false);
@@ -16,6 +16,8 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts } =
   onCommentsRef.current = onComments;
   const onConflictsRef = useRef(onConflicts);
   onConflictsRef.current = onConflicts;
+  const onAiRef = useRef(onAi);
+  onAiRef.current = onAi;
   const engine = () => editorRef.current?.engine();
 
   useEffect(() => {
@@ -46,12 +48,14 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts } =
     const onPresence = (msg) => { if (msg.branchId === branchId) setUsers(msg.users); };
     const onComments = (msg) => { if (msg.branchId === branchId) onCommentsRef.current?.(); };
     const onConflictsMsg = (msg) => { if (msg.branchId === branchId) onConflictsRef.current?.(); };
+    const onAiMsg = (msg) => { if (msg.branchId === branchId) onAiRef.current?.(msg); };
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('doc:changed', onChanged);
     socket.on('presence', onPresence);
     socket.on('comments:changed', onComments);
     socket.on('conflicts:changed', onConflictsMsg);
+    socket.on('ai:changed', onAiMsg);
     if (socket.connected) onConnect();
     return () => {
       alive = false;
@@ -61,6 +65,7 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts } =
       socket.off('presence', onPresence);
       socket.off('comments:changed', onComments);
       socket.off('conflicts:changed', onConflictsMsg);
+      socket.off('ai:changed', onAiMsg);
       if (socket.connected) socket.emit('branch:leave', { branchId });
     };
     // editorRef is stable

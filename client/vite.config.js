@@ -13,6 +13,7 @@ import react from '@vitejs/plugin-react';
 const API_ROOTS = [
   'auth', 'matters', 'search', 'files', 'folders', 'invitations', 'branches', 'comments',
   'conflicts', 'compare', 'documents', 'findings', 'previews', 'reviews', 'revisions', 'health',
+  'ai', 'ai-context', 'ai-requests', 'ai-proposals',
 ];
 const PAGE_URL = /^\/(?:(?:documents|reviews)\/[^/]+|search)\/?$/;
 

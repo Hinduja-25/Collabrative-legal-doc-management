@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 
-const KIND_LABEL = { import: 'Imported', edit: 'Autosave', checkpoint: 'Saved version', restore: 'Restored', merge: 'Merge', ai: 'AI suggestion', revert: 'Undo', source_import: 'Source import' };
+const KIND_LABEL = { import: 'Imported', edit: 'Autosave', checkpoint: 'Saved version', restore: 'Restored', merge: 'Merge', ai: 'AI suggestion accepted', ai_undo: 'AI suggestion undone', revert: 'Undo', source_import: 'Source import' };
 
 export default function HistoryPanel({ documentId, branchId, canEdit, canBranch, lastSeq }) {
   const qc = useQueryClient();
