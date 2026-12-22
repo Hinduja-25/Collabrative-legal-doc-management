@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
 
 const DEMO = [
@@ -42,6 +42,7 @@ export default function LoginPage() {
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         {error && <p className="error">{error}</p>}
         <button className="btn primary" disabled={busy}>Log in</button>
+        <p><Link to="/invite">Use an invitation code</Link></p>
       </form>
       <div className="card">
         <h3>Local test accounts</h3>

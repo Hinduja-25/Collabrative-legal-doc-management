@@ -215,7 +215,7 @@ be stale after waiting on a lock.
 - **One check for everything.** `requireCaseAccess(userId, matterId, action)` reads the current firm and case membership from the database on every call. There is no cache, so a role change or removal applies to the very next request of an existing session. HTTP routes and every Socket.IO message (`guardSocket()`) go through it.
 - **No leaks.** A denied id, preview link, download or search hit returns exactly the same `404 {"error":"Not found"}` as an id that doesn't exist. Search only queries the user's permitted cases. Private responses are sent with `Cache-Control: no-store`.
 - **Sessions:** a random token in an httpOnly cookie. Only its SHA-256 is stored (`sessions`), so sessions can be revoked at once (logout, member removal). Passwords are hashed with bcrypt.
-- **Invitations:** a random single-use token. Only its hash is stored; it expires and works only for the invited email address.
+- **Invitations:** a random single-use code such as `7KQ4-M2XP-9H3D` (12 characters, about 60 bits, with no easily confused letters). The partner gives it to the invitee, who enters it after choosing **Use an invitation code** on the log-in page. Only its hash is stored. It expires, works once and only for the invited email address. The code is sent in the request body, never in a URL, so it stays out of logs and browser history.
 - **Files:** uploads are checked by content (magic bytes, PDF/DOCX only) and size (10 MB). Each file is encrypted with its own random AES-256-GCM key, which is wrapped by `FILE_MASTER_KEY` (Node's built-in `crypto`). Originals are never modified; a replacement is a new file that points to the one it replaces.
 - **Live permission changes:** when Maya changes a role or removes someone, that user's open tabs are told at once. The UI switches to read-only or locks the case, and their live connection leaves the case's rooms.
 
@@ -433,7 +433,7 @@ but the edits stay in the history; run `npm run seed` afterwards.
 - **Conflicts are decided per paragraph.** Two edits to *different words* of one paragraph merge; anything overlapping becomes a conflict for a person to decide, even when a smarter merge might have been possible.
 - **Word import/export keeps** headings, lists, numbering, bold, italic and the text, including Hindi. Tables, images, comments, tracked changes, fonts, margins and page breaks are not kept, and the import report lists them.
 - **The review table only reads three fields** (effective date, liability cap, notice period), using fixed sentence patterns written for the supplied documents.
-- **Local prototype only.** No HTTPS, no email sending (invitation links are shown to the partner to pass on), no rate limiting, a single server process, no file virus scanning.
+- **Local prototype only.** No HTTPS, no email sending (invitation codes are shown to the partner to pass on), no rate limiting (so also no limit on code guesses), a single server process, no file virus scanning.
 - **The AI is a demo.** The replies are prepared or come from a few fixed rewrite rules, and no real model is connected. A late proposal is refused if its paragraph changed at all, even outside the selected words. Ask again makes a fresh one.
 - **Tested only on Windows 11** with Chrome and Edge.
 

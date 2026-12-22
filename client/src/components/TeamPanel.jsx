@@ -16,7 +16,8 @@ export default function TeamPanel({ ctx }) {
   });
   const [error, setError] = useState('');
   const [form, setForm] = useState({ email: '', name: '', role: 'invited_reviewer', expiresInHours: 72 });
-  const [link, setLink] = useState(null);
+  const [created, setCreated] = useState(null); // { code, email, expiresAt }, shown once
+  const [copied, setCopied] = useState(false);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['members', ctx.matterId] });
@@ -81,7 +82,8 @@ export default function TeamPanel({ ctx }) {
               e.preventDefault();
               act(async () => {
                 const res = await api.post(`/matters/${ctx.matterId}/invitations`, { ...form, expiresInHours: Number(form.expiresInHours) });
-                setLink(`${window.location.origin}${res.link}`);
+                setCreated({ code: res.code, email: form.email.trim().toLowerCase(), expiresAt: res.expiresAt });
+                setCopied(false);
               });
             }}
           >
@@ -93,11 +95,30 @@ export default function TeamPanel({ ctx }) {
               </select>
             </label>
             <label>Expires after (hours)<input type="number" min="1" max="720" value={form.expiresInHours} onChange={(e) => setForm({ ...form, expiresInHours: e.target.value })} /></label>
-            <button className="btn primary">Create single-use link</button>
+            <button className="btn primary">Create invitation code</button>
           </form>
-          {link && (
-            <div className="banner ok">
-              Send this link to the invitee (shown once, works once): <br /><code className="break">{link}</code>
+          {created && (
+            <div className="invite-code-box" role="status">
+              <div className="muted small">Invitation code for {created.email}</div>
+              <div className="row">
+                <code className="invite-code">{created.code}</code>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(created.code);
+                      setCopied(true);
+                    } catch {
+                      setCopied(false);
+                    }
+                  }}
+                >{copied ? 'Copied ✓' : 'Copy'}</button>
+              </div>
+              <p className="small">
+                Give this code to the invitee. They open the log-in page and choose <strong>Use an invitation code</strong>.
+                It is shown only once, works once, and expires {fmtDate(created.expiresAt)}.
+              </p>
             </div>
           )}
           <h3>Invitations</h3>

@@ -60,3 +60,20 @@ export function newToken() {
   const token = crypto.randomBytes(32).toString('base64url');
   return { token, hash: sha256(token) };
 }
+
+// Invitation codes: 12 characters from Crockford's base32 alphabet (no I, L, O
+// or U, so nothing is easy to misread), about 60 random bits, shown as
+// XXXX-XXXX-XXXX. Only the hash of the normalized code is stored.
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+export function normalizeInviteCode(s) {
+  return String(s || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
+export function newInviteCode() {
+  let raw = '';
+  for (let i = 0; i < 12; i++) raw += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+  return { code: raw.match(/.{4}/g).join('-'), hash: sha256(raw) };
+}
+
+export const inviteCodeHash = (code) => sha256(normalizeInviteCode(code));

@@ -28,7 +28,7 @@ button for each test account.
 7. Search inside the case with *Search this case…*.
 
 **Members and live permission changes**
-8. As **Maya** → *Sahyadri* → **Team**: invite someone (**Create single-use link**). The link works once and expires; **Revoke** cancels it.
+8. As **Maya** → *Sahyadri* → **Team**: invite someone new (for example `tara@specialist.example`) → **Create invitation code** → a code like `7KQ4-M2XP-9H3D` appears once (**Copy**). Log out → **Use an invitation code** → enter the code → the case, role and expiry are shown → enter a name and password → **Accept invitation** → the case opens. Entering the same code again shows *Invitation not available — already used*. **Revoke** cancels an unused code.
 9. Keep **Nisha** open on the Sahyadri draft in another window. As Maya, change Nisha's role to *Invited reviewer* → Nisha's tab shows *"Your role in a case was changed…"* and turns read-only at once. Change it back to *Editor*.
 10. As Maya, **Remove** Nisha → Nisha's tab immediately shows *"Your access to a case was removed by a partner…"*, and nothing in the case opens for her any more.
 

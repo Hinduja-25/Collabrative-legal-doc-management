@@ -8,7 +8,7 @@ import { db } from '../db.js';
 import { ah, badRequest, notFound, HttpError } from '../lib/errors.js';
 import { requireAuth, userFromToken, SESSION_COOKIE, login, cookieOptions } from '../auth/sessions.js';
 import { requireCaseAccess } from '../auth/access.js';
-import { newToken, sha256 } from '../files/crypto.js';
+import { newInviteCode, inviteCodeHash } from '../files/crypto.js';
 import { logActivity } from '../lib/activity.js';
 import { notifyAccessChanged } from '../socket.js';
 import { membersOf } from './matters.js';
@@ -73,7 +73,7 @@ const InviteBody = z.object({
 
 membersRouter.post('/matters/:matterId/invitations', requireAuth, ah(async (req, res) => {
   const body = InviteBody.parse(req.body);
-  const { token, hash } = newToken();
+  const { code, hash } = newInviteCode();
   const id = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + body.expiresInHours * 3600_000);
   await db.transaction(async (trx) => {
@@ -84,8 +84,8 @@ membersRouter.post('/matters/:matterId/invitations', requireAuth, ah(async (req,
     });
     await logActivity(trx, { matterId: matter.id, actorId: req.user.id, action: 'invitation.created', targetType: 'invitation', targetId: id, meta: { role: body.role, expiresAt } });
   });
-  // The raw token is shown once to the partner; only its hash is stored.
-  res.status(201).json({ invitationId: id, token, link: `/invite/${token}`, expiresAt });
+  // The code is shown once to the partner, who passes it on; only its hash is stored.
+  res.status(201).json({ invitationId: id, code, expiresAt });
 }));
 
 membersRouter.get('/matters/:matterId/invitations', requireAuth, ah(async (req, res) => {
@@ -111,31 +111,36 @@ function invitationState(inv) {
   return 'valid';
 }
 
-// Public: what does this link offer? (Only the token holder can ask.)
-membersRouter.get('/invitations/by-token/:token', ah(async (req, res) => {
+// The code travels in the request body, never in a URL, so it stays out of
+// server and proxy logs and browser history.
+const CodeBody = z.object({ code: z.string().trim().min(1).max(40) });
+
+// Public: what does this code offer? (Only the code holder can ask.)
+membersRouter.post('/invitations/lookup', ah(async (req, res) => {
+  const { code } = CodeBody.parse(req.body || {});
   const inv = await db('invitations as i').join('matters as m', 'm.id', 'i.matter_id').join('firms as f', 'f.id', 'm.firm_id')
-    .where('i.token_hash', sha256(req.params.token))
+    .where('i.token_hash', inviteCodeHash(code))
     .first('i.*', 'm.name as matter_name', 'f.name as firm_name');
   const state = invitationState(inv);
-  if (state !== 'valid') return res.status(410).json({ error: 'This invitation link is no longer valid', state });
+  if (state !== 'valid') return res.status(410).json({ error: 'This invitation code is not valid', state });
   const existing = await db('users').where({ email: inv.email }).first('id');
   res.json({ state, email: inv.email, role: inv.role, matterName: inv.matter_name, firmName: inv.firm_name, expiresAt: inv.expires_at, hasAccount: !!existing });
 }));
 
 // Accept: works exactly once, only before expiry, only for the invited email.
-const AcceptBody = z.object({
+const AcceptBody = CodeBody.extend({
   name: z.string().trim().min(1).max(200).optional(),
   password: z.string().min(8).max(200).optional(),
 });
 
-membersRouter.post('/invitations/by-token/:token/accept', ah(async (req, res) => {
+membersRouter.post('/invitations/accept', ah(async (req, res) => {
   const body = AcceptBody.parse(req.body || {});
   const sessionUser = await userFromToken(req.cookies?.[SESSION_COOKIE]);
   let createdPassword = null;
   const result = await db.transaction(async (trx) => {
-    const inv = await trx('invitations').where({ token_hash: sha256(req.params.token) }).forUpdate().first();
+    const inv = await trx('invitations').where({ token_hash: inviteCodeHash(body.code) }).forUpdate().first();
     const state = invitationState(inv);
-    if (state !== 'valid') throw new HttpError(410, 'This invitation link is no longer valid', { state });
+    if (state !== 'valid') throw new HttpError(410, 'This invitation code is not valid', { state });
     let user = await trx('users').where({ email: inv.email }).first();
     if (user) {
       if (!sessionUser || sessionUser.id !== user.id) {
@@ -150,7 +155,7 @@ membersRouter.post('/invitations/by-token/:token/accept', ah(async (req, res) =>
     // Single use: the conditional UPDATE only succeeds for the first acceptance.
     const used = await trx('invitations').where({ id: inv.id }).whereNull('used_at').whereNull('revoked_at')
       .where('expires_at', '>', new Date()).update({ used_at: new Date(), used_by: user.id });
-    if (used !== 1) throw new HttpError(410, 'This invitation link is no longer valid', { state: 'used' });
+    if (used !== 1) throw new HttpError(410, 'This invitation code is not valid', { state: 'used' });
     const matter = await trx('matters').where({ id: inv.matter_id }).first();
     const fm = await trx('firm_members').where({ firm_id: matter.firm_id, user_id: user.id }).first();
     if (!fm) await trx('firm_members').insert({ firm_id: matter.firm_id, user_id: user.id, kind: 'guest' });
