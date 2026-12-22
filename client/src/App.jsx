@@ -24,13 +24,14 @@ function Shell() {
   const location = useLocation();
   if (loading) return <div className="page">Loading…</div>;
   const isPublic = location.pathname.startsWith('/invite/') || location.pathname === '/login';
-  if (!user && !isPublic) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user && !isPublic) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return (
     <>
       {user && <Header />}
       {user && <AccessWatcher />}
       <Routes>
-        <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+        {/* A logged-in user on /login goes where they were heading (same target as LoginPage uses). */}
+        <Route path="/login" element={user ? <Navigate to={location.state?.from || "/"} replace /> : <LoginPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/" element={<CaseListPage />} />
         <Route path="/search" element={<SearchPage />} />
