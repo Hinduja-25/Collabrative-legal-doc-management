@@ -5,7 +5,7 @@ import { api, qs } from '../lib/api.js';
 import { can, fmtSize } from '../lib/format.js';
 import FilePreview from './FilePreview.jsx';
 import SearchResults from './SearchResults.jsx';
-import { FileIcon, FolderIcon } from './AppChrome.jsx';
+import { FileIcon, FolderIcon, SearchIcon } from './AppChrome.jsx';
 
 export default function FilesPanel({ ctx }) {
   const qc = useQueryClient();
@@ -53,6 +53,7 @@ export default function FilesPanel({ ctx }) {
         <section className="card">
           <div className="card-head files-head">
             <h2>Files</h2>
+            {tree.data && <span className="count" title="Active files">{files.filter((f) => f.status === 'active').length}</span>}
             <form
             className="inline-search"
             role="search"
@@ -67,14 +68,20 @@ export default function FilesPanel({ ctx }) {
               }
             }}
           >
+            <span className="inline-search-icon" aria-hidden="true"><SearchIcon size={16} /></span>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this case…" aria-label="Search this case" />
             <button className="btn">Search</button>
             {results && <button type="button" className="btn small" onClick={() => setResults(null)}>Clear</button>}
             </form>
           </div>
-          {results && <div className="search-box-results"><SearchResults results={results} q={searched} onOpenFile={openFile} /></div>}
-          {error && <p className="error">{error}</p>}
-          {notice && <p className="ok">{notice}</p>}
+          {results && (
+            <div className="search-box-results">
+              <div className="search-box-head">{results.length} result{results.length === 1 ? '' : 's'} for “{searched}”</div>
+              <SearchResults results={results} q={searched} onOpenFile={openFile} />
+            </div>
+          )}
+          {error && <div className="banner bad" role="alert">{error}</div>}
+          {notice && <div className="banner ok" role="status">{notice}</div>}
           <Folder
             parentId={null}
             folders={folders}
@@ -98,7 +105,7 @@ export default function FilesPanel({ ctx }) {
           </section>
         )}
       </div>
-      <div>
+      <div className="preview-col">
         {openFileId ? (
           <FilePreview key={openFileId} fileId={openFileId} highlight={openPara !== null ? Number(openPara) : null} sentence={openSentence} onClose={() => setParams({})} />
         ) : (
@@ -117,10 +124,10 @@ function Folder({ parentId, folders, files, depth, ...rest }) {
   const subfolders = folders.filter((f) => (f.parent_id || null) === parentId);
   const here = files.filter((f) => (f.folder_id || null) === parentId);
   return (
-    <ul className="tree" style={{ paddingLeft: depth ? 16 : 0 }}>
+    <ul className={`tree${depth ? ' nested' : ''}`}>
       {subfolders.map((f) => (
         <li key={f.id}>
-          <FolderRow folder={f} folders={folders} {...rest} />
+          <FolderRow folder={f} folders={folders} count={countIn(f.id, folders, files)} {...rest} />
           <Folder parentId={f.id} folders={folders} files={files} depth={depth + 1} {...rest} />
         </li>
       ))}
@@ -129,11 +136,18 @@ function Folder({ parentId, folders, files, depth, ...rest }) {
   );
 }
 
-function FolderRow({ folder, folders, manage, act, folderPath }) {
+// Files in a folder and all its subfolders.
+function countIn(folderId, folders, files) {
+  const kids = folders.filter((f) => f.parent_id === folderId).map((f) => f.id);
+  return files.filter((f) => f.folder_id === folderId).length + kids.reduce((n, id) => n + countIn(id, folders, files), 0);
+}
+
+function FolderRow({ folder, folders, count, manage, act, folderPath }) {
   return (
     <div className="tree-row folder-row">
       <span className="tree-icon folder"><FolderIcon /></span>
       <strong className="tree-name">{folder.name}</strong>
+      <span className="folder-count">{count} file{count === 1 ? '' : 's'}</span>
       {manage && (
         <span className="actions">
           <RowMenu label={`More actions for folder ${folder.name}`}>
@@ -214,10 +228,11 @@ function FileRow({ file, folders, openFile, openFileId, manage, act, folderPath,
 
 function UploadForm({ ctx, folders, folderPath, act }) {
   const [folderId, setFolderId] = useState('');
+  const [chosen, setChosen] = useState('');
   const ref = useRef(null);
   return (
     <form
-      className="row"
+      className="upload-form"
       onSubmit={(e) => {
         e.preventDefault();
         const f = ref.current?.files?.[0];
@@ -228,17 +243,28 @@ function UploadForm({ ctx, folders, folderPath, act }) {
         act(async () => {
           const res = await api.upload(`/matters/${ctx.matterId}/files`, fd);
           ref.current.value = '';
+          setChosen('');
           return res;
         }, `Uploaded ${f.name}`);
       }}
     >
-      <input ref={ref} type="file" accept=".pdf,.docx" />
-      <select value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-        <option value="">(top level)</option>
-        {folders.map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
-      </select>
-      <button className="btn primary">Upload</button>
-      <small className="muted">PDF or Word (.docx), max 10 MB. Stored encrypted.</small>
+      <label className={`drop-zone${chosen ? ' chosen' : ''}`}>
+        <input ref={ref} type="file" accept=".pdf,.docx" onChange={(e) => setChosen(e.target.files?.[0]?.name || '')} />
+        <span className="drop-icon" aria-hidden="true"><FileIcon size={22} /></span>
+        <span className="drop-text">
+          <strong>{chosen || 'Choose a PDF or Word file'}</strong>
+          <small>{chosen ? 'Click to choose a different file' : 'PDF or Word (.docx), max 10 MB. Stored encrypted.'}</small>
+        </span>
+      </label>
+      <div className="add-row">
+        <label className="inline-label">Folder
+          <select value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+            <option value="">(top level)</option>
+            {folders.map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
+          </select>
+        </label>
+        <button className="btn primary" disabled={!chosen}>Upload</button>
+      </div>
     </form>
   );
 }
@@ -248,7 +274,7 @@ function NewFolderForm({ ctx, folders, folderPath, act }) {
   const [parentId, setParentId] = useState('');
   return (
     <form
-      className="row"
+      className="add-row"
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
@@ -256,12 +282,14 @@ function NewFolderForm({ ctx, folders, folderPath, act }) {
         setName('');
       }}
     >
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New folder name" />
-      <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
-        <option value="">(top level)</option>
-        {folders.map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
-      </select>
-      <button className="btn">Create folder</button>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New folder name" aria-label="New folder name" />
+      <label className="inline-label">Inside
+        <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
+          <option value="">(top level)</option>
+          {folders.map((f) => <option key={f.id} value={f.id}>{folderPath[f.id]}</option>)}
+        </select>
+      </label>
+      <button className="btn" disabled={!name.trim()}>Create folder</button>
     </form>
   );
 }

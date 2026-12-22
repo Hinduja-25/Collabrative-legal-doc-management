@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import BlocksView from './BlocksView.jsx';
+import { FileIcon } from './AppChrome.jsx';
 
 // Shows an original source exactly as uploaded (PDF in the browser viewer, DOCX
 // rendered from its parsed content) plus the extracted paragraphs used for
@@ -62,23 +63,29 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
   return (
     <section className={`card preview ${compact ? 'compact' : ''} ${bare ? 'bare' : ''}`}>
       {!bare && (
-        <div className="row space">
-          <h3>{f ? f.name : 'Loading…'}</h3>
-          {onClose && <button className="btn small" onClick={onClose}>Close</button>}
+        <div className="preview-head">
+          <span className={`preview-icon ${f?.kind || ''}`} aria-hidden="true"><FileIcon size={22} /></span>
+          <div className="preview-title">
+            <h3>{f ? f.name : 'Loading…'}</h3>
+            {f && <div className="muted small">{f.kind === 'pdf' ? 'PDF' : 'Word document'}{f.sourceId && <> · Source {f.sourceId}, version {f.sourceRevision}</>}</div>}
+          </div>
+          <div className="preview-actions">
+            {f && <a className="btn small" href={`/files/${fileId}/download`}>Download</a>}
+            {onClose && <button className="btn small" onClick={onClose} aria-label="Close preview">Close</button>}
+          </div>
         </div>
       )}
       {f && (
-        <p className="muted small">
-          {f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}
-          uploaded {fmtDate(f.createdAt)} · SHA-256 {f.sha256.slice(0, 12)}…{' '}
+        <p className="muted small preview-meta">
+          {bare && f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}
+          uploaded {fmtDate(f.createdAt)} · SHA-256 <code>{f.sha256.slice(0, 12)}…</code>{' '}
           {f.status === 'superseded' && <span className="badge warn">Older version{f.replacedBy ? ` — replaced by v${f.replacedBy.source_revision}` : ''}</span>}
           {f.status === 'archived' && <span className="badge">Archived</span>}
         </p>
       )}
-      <div className="row">
-        <button className={`btn small ${view === 'original' ? 'active' : ''}`} onClick={() => setView('original')}>Original</button>
-        <button className={`btn small ${view === 'text' ? 'active' : ''}`} onClick={() => setView('text')}>Extracted text (citations)</button>
-        {f && !bare && <a className="btn small" href={`/files/${fileId}/download`}>Download</a>}
+      <div className="seg" role="group" aria-label="View">
+        <button type="button" className={`seg-btn${view === 'original' ? ' active' : ''}`} aria-pressed={view === 'original'} onClick={() => setView('original')}>Original</button>
+        <button type="button" className={`seg-btn${view === 'text' ? ' active' : ''}`} aria-pressed={view === 'text'} onClick={() => setView('text')}>Extracted text (citations)</button>
       </div>
       {view === 'original' && (
         <div className="preview-body">
@@ -99,7 +106,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
         </ol>
       )}
       {f?.importReport && (
-        <details className="small">
+        <details className="small preview-report">
           <summary>Import report</summary>
           <p><strong>Kept:</strong> {f.importReport.preserved?.join(', ')}</p>
           {!!f.importReport.notImported?.length && <p><strong>Not imported / may differ:</strong> {f.importReport.notImported.join('; ')}</p>}
