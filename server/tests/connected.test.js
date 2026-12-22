@@ -13,8 +13,9 @@
 // 3. Review and merge         Conflict resolved, preview, Maya approves, a branch
 //                             changes, the old approval is rejected, new preview,
 //                             fresh approval, merge.
-// 4. Late work and access     Nisha goes offline with an unsent edit, loses access,
-//                             reconnects: nothing is saved. (AI half: Task 5, not built yet.)
+// 4. Late work and access     An AI proposal's input version changes before its late
+//                             reply: it is not applied. Nisha goes offline with an unsent
+//                             edit, loses access, reconnects: nothing is saved.
 // 5. Recovery                 Restart after a confirmed save and after an interrupted
 //                             merge: history, comments and approvals reopen; no partial merge.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -249,7 +250,36 @@ describe('3. Review and merge', () => {
 });
 
 describe('4. Late work and access', () => {
-  it.todo('AI proposal whose input version changed before the late reply — Task 5 (AI) is not built yet');
+  it('an AI proposal whose input version changed before its late reply is not applied', async () => {
+    // On its own branch from the merged version, so main stays as merged for step 5.
+    const br = (await u.arjun.post(`/revisions/${mergedRevisionId}/branches`, { name: 'ai-late' })).body.branchId;
+    const h = await head(br);
+    const b = find(h.content.blocks, /^Each party shall protect/);
+    const phrase = 'Each party shall protect confidential transaction information';
+    const r = await u.arjun.post(`/branches/${br}/ai-requests`, {
+      blockId: b.blockId, start: 0, end: phrase.length, selectionText: phrase,
+      instruction: 'Make this clearer without changing its meaning.', scenario: 'DELAYED_RESULT',
+    });
+    expect(r.status).toBe(201);
+    let req;
+    for (let i = 0; i < 100 && !req?.waitingForDelivery; i++) {
+      req = (await u.arjun.get(`/branches/${br}/ai-requests`)).body.requests.find((x) => x.id === r.body.id);
+      if (!req?.waitingForDelivery) await new Promise((ok) => setTimeout(ok, 30));
+    }
+    expect(req).toMatchObject({ state: 'running', inputSeq: h.seq });
+    // The input version changes: Nisha edits the same sentence and it is saved.
+    await setText('nisha', br, /^Each party shall protect/, (t) => t.replace('three years', 'five years'));
+    const newer = await head(br);
+    // The late reply arrives, and Arjun tries to apply it.
+    expect((await u.arjun.post(`/ai/attempts/${req.attempts[0].id}/deliver`)).body.outcome).toBe('proposal');
+    const p = (await u.arjun.get(`/branches/${br}/ai-requests`)).body.requests.find((x) => x.id === r.body.id).proposal;
+    expect(p.safeToApply).toBe(false);
+    const a = await u.arjun.post(`/ai-proposals/${p.id}/accept`);
+    expect(a.status).toBe(409);
+    expect(a.body.error).toMatch(/paragraph changed after this request/);
+    expect((await head(br)).id).toBe(newer.id);
+    expect(text(find((await head(br)).content.blocks, /^Each party shall protect/))).toContain('five years');
+  });
 
   it('Nisha goes offline with an unsent edit; Maya removes her; on reconnect nothing is saved and nothing is readable', async () => {
     const s = await connect('nisha');

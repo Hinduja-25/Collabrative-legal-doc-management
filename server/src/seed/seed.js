@@ -51,6 +51,25 @@ const EDITABLE = {
   'sources/09_malabar_supplier_agreement.docx': 'Malabar supplier agreement',
 };
 
+// Starting case instructions for the AI (each kept inside its own case).
+const AI_CONTEXT = [
+  {
+    key: 'confidentiality', matter: 'A-ACQ-001', file: '03_bilingual_client_note.docx', find: 'Preserve the confidentiality clause',
+    title: 'Client instruction: keep the confidentiality clause',
+    text: 'Preserve the confidentiality clause. The partner must approve the final document.',
+  },
+  {
+    key: 'cap', matter: 'A-ACQ-001', file: '05_requested_amendments.docx', find: 'changing the liability cap',
+    title: 'Requested amendment: liability cap',
+    text: 'Prepare a draft changing the liability cap to INR 4,000,000. Keep the confidentiality wording.',
+  },
+  {
+    key: 'malabar', matter: 'B-MATTER-001', file: '09_malabar_supplier_agreement.docx', find: 'Keep client notes',
+    title: 'Keep client notes inside this case',
+    text: 'Keep client notes within Iyer & Menon’s Malabar case.',
+  },
+];
+
 async function wipe(knex) {
   const [rows] = await knex.raw(
     `SELECT table_name AS name FROM information_schema.tables
@@ -178,6 +197,20 @@ export async function resetAndSeed(knex, { log = () => {} } = {}) {
           });
         }
       }
+    }
+
+    // ---- case instructions for the AI rewrite, linked to their source paragraph ----
+    ids.aiContext = {};
+    for (const c of AI_CONTEXT) {
+      const fileId = ids.files[c.file];
+      if (!fileId) continue;
+      const para = await trx('source_paragraphs').where({ file_id: fileId }).andWhere('text', 'like', `%${c.find}%`).orderBy('idx').first('idx');
+      const id = crypto.randomUUID();
+      await trx('ai_context_items').insert({
+        id, matter_id: ids.matters[c.matter], title: c.title, text: c.text, source_file_id: fileId,
+        source_paragraph_idx: para ? para.idx : null, version: 1, created_by: partnerOf[c.matter], updated_by: partnerOf[c.matter],
+      });
+      ids.aiContext[c.key] = id;
     }
   });
 

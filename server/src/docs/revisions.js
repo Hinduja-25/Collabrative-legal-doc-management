@@ -46,7 +46,12 @@ export async function insertRevision(trx, {
 }
 
 export async function getRevision(id, trx = db) {
-  const r = await trx('revisions').where({ id }).first();
+  // Inside a transaction use a locking read: under REPEATABLE READ a plain read
+  // returns the transaction's first snapshot, which may predate a head that was
+  // committed while we waited for the branch lock. Revisions are never updated,
+  // so the shared lock blocks nothing.
+  const q = trx('revisions').where({ id });
+  const r = await (trx === db ? q.first() : q.forShare().first());
   if (!r) return null;
   return { ...r, content: parseJson(r.content, { blocks: [] }) };
 }

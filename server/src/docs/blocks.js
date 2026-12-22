@@ -55,6 +55,22 @@ export function blocksEqual(a, b) {
   return stable(normalizeBlock(a)) === stable(normalizeBlock(b));
 }
 
+/**
+ * Replaces the characters [start, end) of a block's text with `text`.
+ * Formatting outside the range is kept; the new text takes the formatting of
+ * the first replaced character (or the one before it).
+ */
+export function replaceRange(runs, start, end, text) {
+  const chars = [];
+  for (const r of normalizeRuns(runs)) {
+    for (let i = 0; i < r.text.length; i++) chars.push({ ch: r.text[i], bold: !!r.bold, italic: !!r.italic });
+  }
+  const fmt = chars[start] || chars[start - 1] || { bold: false, italic: false };
+  const middle = Array.from(text, (ch) => ({ ch, bold: fmt.bold, italic: fmt.italic }));
+  const all = [...chars.slice(0, start), ...middle, ...chars.slice(end)];
+  return normalizeRuns(all.map((c) => ({ text: c.ch, bold: c.bold, italic: c.italic })));
+}
+
 export function contentToPlainText(content) {
   return (content?.blocks || []).map(blockText).join('\n');
 }

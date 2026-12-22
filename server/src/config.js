@@ -54,6 +54,8 @@ export const config = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  // Demo AI service: time per progress step (ms). Tests use a few ms.
+  aiDemoStepMs: Number(process.env.AI_DEMO_STEP_MS || (isTest ? 5 : 700)),
   logLevel: isTest ? process.env.LOG_LEVEL_TEST || 'silent' : process.env.LOG_LEVEL || 'info',
   sampleDataDir: path.join(REPO_ROOT, 'sample_data'),
 };
