@@ -1,4 +1,4 @@
-// Pieces shared by the top bar and the dashboard sidebar.
+// Pieces of the top bar, and small icons used by the dashboard.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
@@ -47,7 +47,5 @@ const icon = (paths) => function Icon({ size = 18 }) {
     </svg>
   );
 };
-export const GridIcon = icon(<><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></>);
 export const BriefcaseIcon = icon(<><rect x="3.5" y="7.5" width="17" height="12" rx="2" /><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5" /><path d="M3.5 12.5h17" /><path d="M12 11.5v2" /></>);
-export const ArchiveIcon = icon(<><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10" /><path d="M10 12.5h4" /></>);
 export const ArrowIcon = icon(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>);

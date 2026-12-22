@@ -319,31 +319,9 @@ label input[type="checkbox"], label input[type="radio"] { display: inline-block;
   .auth-title { font-size: 2.2rem; }
 }
 
-/* ---- dashboard (My cases): sidebar + case directory ---- */
-.dash { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
-.dash-side { position: sticky; top: 0; height: 100vh; overflow: auto; display: flex; flex-direction: column; background: var(--accent); color: var(--bg); padding: 30px 20px 22px; }
-.dash-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--bg); text-decoration: none; font-family: var(--serif); font-size: 1.4rem; font-weight: 600; white-space: nowrap; padding: 0 10px; margin-bottom: 34px; }
-.dash-nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 6px; color: var(--bg); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
-.dash-nav-item:hover { background: rgba(255, 255, 255, 0.08); }
-.dash-nav-item.active { background: rgba(255, 255, 255, 0.16); }
-.dash-section { margin: 34px 14px 10px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
-.dash-case-links { list-style: none; margin: 0; padding: 0; }
-.dash-case-links li { margin: 2px 0; }
-.dash-user { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, 0.22); padding: 18px 12px 0; }
-.dash-user-row { display: flex; align-items: center; gap: 10px; }
-.dash-user .avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; background: rgba(255, 255, 255, 0.18); font-size: 0.8rem; font-weight: 700; }
-.dash-user-text { display: flex; flex-direction: column; min-width: 0; }
-.dash-user-text small { opacity: 0.8; overflow: hidden; text-overflow: ellipsis; }
-.dash-logout { margin-top: 14px; background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: var(--bg); font: inherit; font-weight: 600; font-size: 0.9rem; padding: 7px 14px; border-radius: 6px; cursor: pointer; }
-.dash-logout:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--bg); }
+/* ---- dashboard (My cases): case directory ---- */
 
-.dash-main { min-width: 0; }
-.dash-top { display: flex; align-items: center; gap: 24px; padding: 0 56px; height: 64px; border-bottom: 1px solid var(--border); }
-.dash-top-label { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
-.dash-search { flex: 1; max-width: 380px; margin-left: auto; }
-.dash-search input { width: 100%; border-radius: 999px; padding: 7px 16px; }
-.dash-crumbs { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
-.dash-content { max-width: 1240px; padding: 64px 56px 48px 96px; }
+.dash-content { max-width: 1240px; margin: 0 auto; padding: 48px 32px; }
 .eyebrow { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .dash-title { font-size: clamp(2.8rem, 5vw, 4.2rem); line-height: 1.05; letter-spacing: -0.025em; margin: 10px 0 10px; }
 .dash-directory-head { display: flex; justify-content: space-between; align-items: baseline; margin: 36px 0 16px; padding-top: 16px; border-top: 1px solid var(--muted); }
@@ -360,13 +338,6 @@ label input[type="checkbox"], label input[type="radio"] { display: inline-block;
 .dash-card-foot svg { transition: transform 0.15s; color: var(--accent); }
 .dash-empty { max-width: 560px; }
 @media (max-width: 900px) {
-  .dash { grid-template-columns: 1fr; }
-  .dash-side { position: static; height: auto; padding: 18px 16px; }
-  .dash-brand { margin-bottom: 12px; }
-  .dash-section { margin-top: 14px; }
-  .dash-user { margin-top: 14px; }
-  .dash-top { padding: 0 20px; flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; }
-  .dash-crumbs { display: none; }
   .dash-content { padding: 32px 20px; }
   .dash-grid { grid-template-columns: 1fr; }
 }
