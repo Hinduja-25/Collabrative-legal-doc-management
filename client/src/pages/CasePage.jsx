@@ -29,11 +29,14 @@ export default function CasePage() {
       <h1>{matter.client_name} — {matter.name}</h1>
       <p className="muted">{matter.firm_name} · {matter.ext_ref} · your role: <strong>{ROLE_LABEL[role]}</strong></p>
       <nav className="tabs">
-        <NavLink end to="">Overview</NavLink>
-        <NavLink to="files">Files</NavLink>
-        <NavLink to="review-table">Review table</NavLink>
-        <NavLink to="team">Team</NavLink>
-        <NavLink to="activity">Activity</NavLink>
+        {/* Full paths: inside a splat route (/cases/:matterId/*) React Router 7
+            resolves relative links from the current URL, which would append
+            "files/files/..." and keep the wrong tab active. */}
+        <NavLink end to={`/cases/${matterId}`}>Overview</NavLink>
+        <NavLink to={`/cases/${matterId}/files`}>Files</NavLink>
+        <NavLink to={`/cases/${matterId}/review-table`}>Review table</NavLink>
+        <NavLink to={`/cases/${matterId}/team`}>Team</NavLink>
+        <NavLink to={`/cases/${matterId}/activity`}>Activity</NavLink>
       </nav>
       <Routes>
         <Route index element={<DocumentsPanel ctx={ctx} />} />

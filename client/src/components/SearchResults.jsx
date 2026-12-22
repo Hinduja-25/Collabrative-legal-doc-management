@@ -11,7 +11,7 @@ export default function SearchResults({ results, onOpenFile }) {
           ) : onOpenFile ? (
             <button className="link" onClick={() => onOpenFile(r.fileId, r.paragraphIdx)}>📄 {r.name}</button>
           ) : (
-            <Link to={`/cases/${r.matterId}?file=${r.fileId}${r.paragraphIdx !== undefined ? `&p=${r.paragraphIdx}` : ''}`}>📄 {r.name}</Link>
+            <Link to={`/cases/${r.matterId}/files?file=${r.fileId}${r.paragraphIdx !== undefined ? `&p=${r.paragraphIdx}` : ''}`}>📄 {r.name}</Link>
           )}
           {r.status && r.status !== 'active' && <span className="badge warn">{r.status === 'superseded' ? 'Older version' : r.status}</span>}
           {r.snippet && <div className="snippet">{r.snippet}</div>}
