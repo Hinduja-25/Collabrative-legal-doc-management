@@ -75,7 +75,10 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts, on
   /** Transport for SyncEngine. Throws without .status when offline (=> retry later). */
   const send = useCallback(async (batch) => {
     const socket = getSocket();
-    if (offlineRef.current || !socket.connected) throw new Error('offline');
+    // Not connected: the batch never left this tab (code 'not_sent'), so the engine
+    // can rebuild it from the latest text. A timeout below is different: the server
+    // may have saved it, so the same batch (same opId) is sent again.
+    if (offlineRef.current || !socket.connected) throw Object.assign(new Error('offline'), { code: 'not_sent' });
     const r = await socket.timeout(ACK_TIMEOUT_MS).emitWithAck('doc:ops', { branchId, ...batch });
     if (!r.ok) throw Object.assign(new Error(r.error), { status: r.status });
     return r.result;

@@ -125,7 +125,7 @@ The login page also has one-click buttons for these accounts.
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automated tests (15 files, 152 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm test` | All automated tests (16 files, 158 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
 | `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
 | `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, …). |
 | `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
@@ -245,7 +245,8 @@ The editor sends batches `{opId, ops}` (update, insert, delete or move a block).
 - **Overlapping edits keep both texts.** The first saved wording stays, and the other one is stored in `edit_conflicts` and shown to both users. Someone chooses keep, use the other or custom wording, with a reason. Nothing is silently discarded.
 - **"Saved" means committed.** The editor shows "Saved" only after the server's reply, which is sent after COMMIT. Then the change is broadcast to the branch's room.
 - **Branches are separate.** Each branch is its own room and its own chain of versions.
-- **Offline:** unsent batches are written to IndexedDB **before** sending (`client/src/editor/outbox.js`), so they survive a tab reload. On reconnect they are resent with the same `opId`. A batch that was already saved (reply lost) is not applied twice.
+- **Offline:** unsent work is written to IndexedDB **before** sending (`client/src/editor/outbox.js`), so it survives a tab reload. While the tab is offline nothing leaves it, so on reconnect the batch is built from the latest text: everything typed offline goes as one change per paragraph, and if it overlaps someone else's change the conflict keeps the final wording. A batch whose reply was lost (it may already be saved) is resent with the same `opId` and is not applied twice.
+- **Own saves are never conflicts:** when a batch is confirmed, text typed since then builds on what that batch sent, not on the older version. Versions from others that arrive while a batch is on its way wait for its reply and are then merged (`syncEngine.test.js`).
 - **Access removed while offline:** if access was removed, the server refuses the batch. The tab then shows *"Not saved — your access to this case was removed"* and keeps the text visible so it can be copied.
 
 **Why not a CRDT (Yjs)?** A CRDT always merges, so two lawyers' different wordings of the same
@@ -411,7 +412,7 @@ but the edits stay in the history; run `npm run seed` afterwards.
 | Comments on paragraph or passage, resolve/reopen, location through move/delete | `evidence/comments.js` | `comments.test.js` |
 | Review table: values, corrections, conflicts, unknown; exact sentence; "Older version" / "Source unavailable" | `evidence/` | `findings.test.js` |
 | Live edits, presence, Saved/Saving/Offline, branches separate | `realtime.js`, `editor/syncEngine.js` | `realtime.test.js` |
-| Offline outbox, safe merge or both versions, access re-checked | `editor/outbox.js`, `docs/liveEdit.js` | `offline.test.js` |
+| Offline outbox, safe merge or both versions, access re-checked | `editor/outbox.js`, `editor/syncEngine.js`, `docs/liveEdit.js` | `offline.test.js`, `syncEngine.test.js` |
 | Saved only after commit; restart; resend applied once | `docs/liveEdit.js` | `documents.test.js`, `restart.test.js` |
 | Immutable versions, compare any two, restore as new, branch from version | `docs/history.js` | `history.test.js` |
 | 3-way clause merge, moves, deletes with comments, decisions with reason and comments, stop when unclear | `docs/merge.js` | `merge.test.js` |

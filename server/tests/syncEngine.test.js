@@ -1,0 +1,181 @@
+// The browser sync engine (client/src/editor/syncEngine.js) against an in-memory
+// server that uses the real server merge (applyOpsToBlocks). Checks that a
+// person's own earlier save is never reported as a conflict with their next edit.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { SyncEngine } from '../../client/src/editor/syncEngine.js';
+import { applyOpsToBlocks } from '../src/docs/liveEdit.js';
+
+const p = (id, text) => ({ blockId: id, type: 'paragraph', runs: [{ text }] });
+const text = (blocks, id) => blocks.find((b) => b.blockId === id)?.runs.map((r) => r.text).join('');
+
+// A tiny branch: a list of versions; every batch is applied to the latest one.
+function fakeServer(blocks) {
+  const s = { seq: 1, blocks, conflicts: [], applied: new Map() };
+  s.head = () => ({ id: `r${s.seq}`, seq: s.seq, content: { blocks: s.blocks } });
+  s.apply = (batch) => {
+    if (s.applied.has(batch.opId)) return { ...s.applied.get(batch.opId), head: s.head() };
+    const r = applyOpsToBlocks(s.blocks, batch.ops);
+    s.conflicts.push(...r.conflicts);
+    s.blocks = r.blocks;
+    s.seq += 1;
+    const result = { seq: s.seq, conflicts: r.conflicts.map((c) => ({ blockId: c.blockId, kind: c.kind })) };
+    s.applied.set(batch.opId, result);
+    return { ...result, head: s.head() };
+  };
+  return s;
+}
+
+function client(server, branchId) {
+  const c = { editor: null, online: true, hold: null, loseReply: false };
+  c.engine = new SyncEngine({
+    branchId,
+    getEditorBlocks: () => c.editor,
+    setEditorBlocks: (b) => { c.editor = b; },
+    send: async (batch) => {
+      // Like the real transport: offline means the batch never left the tab.
+      if (!c.online) throw Object.assign(new Error('offline'), { code: 'not_sent' });
+      if (c.hold) await c.hold; // a slow network: the reply arrives later
+      const result = server.apply(batch);
+      if (c.loseReply) { c.loseReply = false; throw new Error('timeout'); } // saved, but no reply
+      return result;
+    },
+  });
+  c.type = (id, t) => {
+    c.editor = c.editor.map((b) => (b.blockId === id ? p(id, t) : b));
+    c.engine.localChange();
+  };
+  return c;
+}
+
+const CAP = 'The cap is INR 3,000,000.';
+let n = 0;
+beforeEach(() => { vi.useFakeTimers(); n += 1; });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('sync engine: own saves are not conflicts', () => {
+  it('offline: delete a digit, save waits, type a new one, go online -> no conflict', async () => {
+    const server = fakeServer([p('a', 'Intro.'), p('cap', CAP)]);
+    const nisha = client(server, `b-off-${n}`);
+    await nisha.engine.start(server.head());
+    nisha.online = false;
+    nisha.engine.setOnline(false);
+    nisha.type('cap', 'The cap is INR ,000,000.'); // deletes the 3
+    await nisha.engine.flush(); // the batch is made now and waits (offline)
+    nisha.type('cap', 'The cap is INR 4,000,000.'); // then types the 4
+    await nisha.engine.flush();
+    nisha.online = true;
+    await nisha.engine.flush(); // sends the first batch
+    await nisha.engine.flush(); // sends the rest
+    expect(server.conflicts).toEqual([]);
+    expect(text(server.blocks, 'cap')).toBe('The cap is INR 4,000,000.');
+    expect(text(nisha.editor, 'cap')).toBe('The cap is INR 4,000,000.');
+    nisha.engine.destroy();
+  });
+
+  it('online: keep typing in the same word while the save is on its way -> no conflict', async () => {
+    const server = fakeServer([p('cap', CAP)]);
+    const arjun = client(server, `b-fast-${n}`);
+    await arjun.engine.start(server.head());
+    let release;
+    arjun.hold = new Promise((r) => { release = r; });
+    arjun.type('cap', 'The cap is INR 34,000,000.');
+    const sending = arjun.engine.flush();
+    arjun.type('cap', 'The cap is INR 345,000,000.'); // same word, before the reply
+    arjun.hold = null;
+    release();
+    await sending;
+    await arjun.engine.flush();
+    expect(server.conflicts).toEqual([]);
+    expect(text(server.blocks, 'cap')).toBe('The cap is INR 345,000,000.');
+    arjun.engine.destroy();
+  });
+
+  it('someone else\'s version arrives while my save is on its way -> both changes kept', async () => {
+    const server = fakeServer([p('a', 'Intro.'), p('cap', CAP)]);
+    const nisha = client(server, `b-mix-${n}`);
+    await nisha.engine.start(server.head());
+    let release;
+    nisha.hold = new Promise((r) => { release = r; });
+    nisha.type('cap', 'The cap is INR 4,000,000.');
+    const sending = nisha.engine.flush();
+    await Promise.resolve();
+    // Nisha's batch reaches the server first, then Arjun edits another paragraph;
+    // Arjun's version (which already contains Nisha's change) reaches Nisha before her reply.
+    const nishaBatch = nisha.engine.inflight;
+    server.apply(nishaBatch);
+    server.blocks = server.blocks.map((b) => (b.blockId === 'a' ? p('a', 'Intro, revised.') : b));
+    server.seq += 1;
+    nisha.engine.applyServer(server.head());
+    nisha.type('cap', 'The cap is INR 4,500,000.'); // keeps typing in the same word
+    nisha.hold = null;
+    release();
+    await sending;
+    await nisha.engine.flush();
+    expect(server.conflicts).toEqual([]);
+    expect(text(server.blocks, 'a')).toBe('Intro, revised.');
+    expect(text(server.blocks, 'cap')).toBe('The cap is INR 4,500,000.');
+    expect(text(nisha.editor, 'a')).toBe('Intro, revised.');
+    nisha.engine.destroy();
+  });
+
+  it('a real conflict is still reported: two people change the same amount', async () => {
+    const server = fakeServer([p('cap', CAP)]);
+    const arjun = client(server, `b-ra-${n}`);
+    const nisha = client(server, `b-rn-${n}`);
+    await arjun.engine.start(server.head());
+    await nisha.engine.start(server.head());
+    nisha.online = false;
+    nisha.engine.setOnline(false);
+    nisha.type('cap', 'The cap is INR 4,000,000.');
+    await nisha.engine.flush();
+    arjun.type('cap', 'The cap is INR 5,000,000.');
+    await arjun.engine.flush();
+    nisha.online = true;
+    await nisha.engine.flush();
+    expect(server.conflicts).toHaveLength(1);
+    expect(text(server.blocks, 'cap')).toBe('The cap is INR 5,000,000.'); // saved text stays
+    expect(text([server.conflicts[0].incoming], 'cap')).toBe('The cap is INR 4,000,000.');
+    arjun.engine.destroy();
+    nisha.engine.destroy();
+  });
+
+  it('a real conflict keeps the FINAL offline wording (not a half-typed batch)', async () => {
+    const server = fakeServer([p('cap', CAP)]);
+    const arjun = client(server, `b-fa-${n}`);
+    const nisha = client(server, `b-fn-${n}`);
+    await arjun.engine.start(server.head());
+    await nisha.engine.start(server.head());
+    nisha.online = false;
+    nisha.engine.setOnline(false);
+    nisha.type('cap', 'The cap is INR ,000,000.');
+    await nisha.engine.flush(); // not sent: offline
+    nisha.type('cap', 'The cap is INR 6,000,000.');
+    await nisha.engine.flush();
+    arjun.type('cap', 'The cap is INR 5,000,000.');
+    await arjun.engine.flush();
+    nisha.online = true;
+    await nisha.engine.flush();
+    expect(server.conflicts).toHaveLength(1);
+    expect(text([server.conflicts[0].incoming], 'cap')).toBe('The cap is INR 6,000,000.');
+    expect(text(nisha.editor, 'cap')).toBe('The cap is INR 5,000,000.'); // saved text shown; hers is in the conflict
+    arjun.engine.destroy();
+    nisha.engine.destroy();
+  });
+
+  it('reply lost after the server saved: resend is applied once, later typing is not a conflict', async () => {
+    const server = fakeServer([p('cap', CAP)]);
+    const nisha = client(server, `b-lost-${n}`);
+    await nisha.engine.start(server.head());
+    nisha.type('cap', 'The cap is INR ,000,000.');
+    nisha.loseReply = true;
+    await nisha.engine.flush(); // saved on the server, reply lost: same opId kept
+    expect(nisha.engine.inflight).not.toBeNull();
+    nisha.type('cap', 'The cap is INR 4,000,000.');
+    await nisha.engine.flush(); // resend: server answers with the stored result
+    await nisha.engine.flush(); // the rest
+    expect(server.conflicts).toEqual([]);
+    expect(server.seq).toBe(3); // two versions, not three
+    expect(text(server.blocks, 'cap')).toBe('The cap is INR 4,000,000.');
+    nisha.engine.destroy();
+  });
+});

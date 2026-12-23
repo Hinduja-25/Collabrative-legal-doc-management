@@ -31,6 +31,11 @@ export class SyncEngine {
     this.serverRev = null;
     this.base = {};
     this.inflight = null;
+    // The editor text the in-flight batch produces. When the server confirms the
+    // batch, this (not the older server text) is what later typing builds on.
+    this.inflightSnapshot = null;
+    // Versions that arrive while a batch is in flight wait until its reply.
+    this.heldHead = null;
     this.timer = null;
     this.online = true;
     this.denied = false;
@@ -51,6 +56,7 @@ export class SyncEngine {
       const { blocks, base } = reconcile({ editor: saved.editor, oldServer: saved.server, newServer: this.server, base: saved.base || {} });
       this.base = base;
       this.inflight = saved.inflight || null;
+      this.inflightSnapshot = saved.inflight ? saved.inflightSnapshot || null : null;
       this.setEditorBlocks(blocks);
       this.restored = true;
     } else {
@@ -113,7 +119,8 @@ export class SyncEngine {
       return;
     }
     await writeOutbox(this.branchId, {
-      editor, server: this.server, base: this.base, inflight: this.inflight, savedAt: Date.now(), meta: this.meta || null,
+      editor, server: this.server, base: this.base, inflight: this.inflight, inflightSnapshot: this.inflightSnapshot,
+      savedAt: Date.now(), meta: this.meta || null,
     });
   }
 
@@ -127,6 +134,7 @@ export class SyncEngine {
         return;
       }
       this.inflight = { opId: uuid(), ops };
+      this.inflightSnapshot = this.getEditorBlocks();
     }
     await this.persist(); // write the outbox BEFORE sending
     this.sending = true;
@@ -135,9 +143,16 @@ export class SyncEngine {
       const result = await this.send(this.inflight);
       this.online = true;
       this.lastError = null;
+      const sent = this.inflightSnapshot;
       this.inflight = null;
+      this.inflightSnapshot = null;
       this.lastSavedSeq = result.seq;
-      this.applyServer(result.head, new Set((result.conflicts || []).map((c) => c.blockId)));
+      // Use the newest version: one that arrived meanwhile and is newer than our
+      // reply already contains our batch (versions of a branch are in order).
+      let head = result.head;
+      if (this.heldHead && (!head || this.heldHead.seq > head.seq)) head = this.heldHead;
+      this.heldHead = null;
+      this.applyServer(head, new Set((result.conflicts || []).map((c) => c.blockId)), sent);
       if (result.conflicts?.length) this.onConflicts?.(result.conflicts);
     } catch (e) {
       if (e.status === 404 || e.status === 401 || e.code === 'denied') {
@@ -146,9 +161,21 @@ export class SyncEngine {
       } else if (e.status === 400 || e.status === 409) {
         // The server rejected this batch as invalid: drop it, keep the text, recompute.
         this.inflight = null;
+        this.inflightSnapshot = null;
         this.lastError = e.message;
+        this.releaseHeld();
+      } else if (e.code === 'not_sent') {
+        // Offline: the batch never reached the server. Drop it; the next send is
+        // built from the latest text, so everything typed offline goes as ONE
+        // change per paragraph (and a conflict keeps the final wording).
+        this.online = false;
+        this.inflight = null;
+        this.inflightSnapshot = null;
+        this.releaseHeld();
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.flush(), RETRY_MS);
       } else {
-        this.online = false; // network / server down: retry the same opId later
+        this.online = false; // no reply (timeout / server down): it may be saved, so retry the same opId later
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.flush(), RETRY_MS);
       }
@@ -160,11 +187,44 @@ export class SyncEngine {
     if (!this.denied && this.online && this.hasChanges()) this.flushSoon(DEBOUNCE_MS);
   }
 
-  /** A newer server version arrived (our own ack, or someone else's edit). */
-  applyServer(head, conflictIds = new Set()) {
+  /** The batch was dropped: versions held back during it can be shown now. */
+  releaseHeld() {
+    const h = this.heldHead;
+    this.heldHead = null;
+    if (h) this.applyServer(h);
+  }
+
+  /**
+   * A newer server version arrived (our own ack, or someone else's edit).
+   * @param sent  for our own ack: the editor text the confirmed batch produced.
+   */
+  applyServer(head, conflictIds = new Set(), sent = null) {
     if (!head || this.destroyed) return;
     if (!this.started) {
       if (!this.pendingHead || head.seq > this.pendingHead.seq) this.pendingHead = head;
+      return;
+    }
+    // While a batch is in flight we can't tell whether a version already contains
+    // it, so it waits for the reply (keeping only the newest).
+    if (this.inflight && !sent) {
+      if (!this.heldHead || head.seq > this.heldHead.seq) this.heldHead = head;
+      return;
+    }
+    if (sent) {
+      // Our batch is now in the server text: what was typed since builds on the
+      // text we sent, not on the older version (else our own save looks like
+      // someone else's change and becomes a conflict).
+      const sentBase = Object.fromEntries(sent.map((b) => [b.blockId, b]));
+      const { blocks, base } = reconcile({
+        editor: this.getEditorBlocks(), oldServer: sent, newServer: head.content.blocks, base: { ...this.base, ...sentBase }, conflictIds,
+      });
+      this.server = head.content.blocks;
+      this.serverRev = head.id;
+      this.serverSeq = head.seq;
+      this.base = base;
+      this.setEditorBlocks(blocks);
+      this.persist();
+      this.emit();
       return;
     }
     if (head.id === this.serverRev && !conflictIds.size) return;
@@ -203,6 +263,8 @@ export class SyncEngine {
   /** Throw away unsent local work (after the user has seen it). */
   async discardLocal() {
     this.inflight = null;
+    this.inflightSnapshot = null;
+    this.releaseHeld();
     this.base = {};
     await clearOutbox(this.branchId);
     this.setEditorBlocks(this.server);
