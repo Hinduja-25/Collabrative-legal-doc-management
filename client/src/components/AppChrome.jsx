@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
-import { closeSocket } from '../lib/socket.js';
 
 export const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
@@ -34,9 +33,8 @@ export function LogoutButton({ className = 'btn small topbar-btn', children = 'L
       type="button"
       className={className}
       onClick={async () => {
-        closeSocket();
         await logout();
-        navigate('/login');
+        navigate('/login', { replace: true });
       }}
     >{children}</button>
   );

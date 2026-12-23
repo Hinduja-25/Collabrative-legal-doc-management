@@ -50,6 +50,12 @@ export default function CasePage() {
         <Route path="review-table" element={<ReviewTablePanel ctx={ctx} />} />
         <Route path="team" element={<TeamPanel ctx={ctx} />} />
         <Route path="activity" element={<ActivityPanel ctx={ctx} />} />
+        <Route path="*" element={(
+          <div className="card empty-state">
+            <strong>This page does not exist in the case.</strong>
+            <p><Link to={`/cases/${matterId}`}>Go to the case overview</Link></p>
+          </div>
+        )} />
       </Routes>
     </div>
   );

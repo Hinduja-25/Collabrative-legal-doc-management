@@ -17,7 +17,7 @@ const UNAVAILABLE = {
 };
 
 export default function InvitePage() {
-  const { user } = useAuth();
+  const { user, logout, sessionStarted } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [code, setCode] = useState(() => sessionStorage.getItem(CODE_KEY) || '');
@@ -62,6 +62,7 @@ export default function InvitePage() {
     try {
       const res = await api.post('/invitations/accept', inv.hasAccount ? { code } : { code, name, password });
       sessionStorage.removeItem(CODE_KEY);
+      sessionStarted();
       await qc.invalidateQueries();
       navigate(`/cases/${res.matterId}`);
     } catch (err) {
@@ -124,7 +125,17 @@ export default function InvitePage() {
         {inv.hasAccount ? (
           signedInAsInvitee
             ? <div className="banner info">You are logged in as {user.email}.</div>
-            : <div className="banner warn">Log in as {inv.email} first, then come back to accept. <Link to="/login" state={{ from: '/invite' }}>Log in</Link></div>
+            : user
+              // Logged in as someone else: /login would just send them back here, so log out first.
+              ? (
+                <div className="banner warn">
+                  You are logged in as {user.email}. This invitation is for {inv.email}.{' '}
+                  <button type="button" className="link" onClick={async () => { await logout(); navigate('/login', { state: { from: '/invite' } }); }}>
+                    Log out and log in as {inv.email}
+                  </button>
+                </div>
+              )
+              : <div className="banner warn">Log in as {inv.email} first, then come back to accept. <Link to="/login" state={{ from: '/invite' }}>Log in</Link></div>
         ) : (
           <>
             <label className="auth-field">Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>

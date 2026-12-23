@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { AuthProvider, useAuth } from './lib/auth.jsx';
+import { AuthProvider, useAuth, safeFrom } from './lib/auth.jsx';
 import { getSocket } from './lib/socket.js';
 import { SearchBox, LogoutButton, initials } from './components/AppChrome.jsx';
 import { BrandIcon } from './components/AuthLayout.jsx';
@@ -22,18 +22,24 @@ export default function App() {
 }
 
 function Shell() {
-  const { user, loading } = useAuth();
+  const { user, loading, ended } = useAuth();
   const location = useLocation();
   if (loading) return <div className="page">Loading…</div>;
   const isPublic = location.pathname === '/invite' || location.pathname === '/login';
-  if (!user && !isPublic) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!user && !isPublic) {
+    // After "Log out" the next person starts on My cases, not on the page the
+    // previous user had open. After an expired session (or a deep link) the
+    // person comes back to the page after logging in.
+    const state = ended === 'logout' ? null : { from: location.pathname + location.search, expiredUserId: ended?.userId };
+    return <Navigate to="/login" replace state={state} />;
+  }
   return (
     <>
       {user && <Header />}
       {user && <AccessWatcher />}
       <Routes>
         {/* A logged-in user on /login goes where they were heading (same target as LoginPage uses). */}
-        <Route path="/login" element={user ? <Navigate to={location.state?.from || "/"} replace /> : <LoginPage />} />
+        <Route path="/login" element={user ? <Navigate to={safeFrom(location.state?.from)} replace /> : <LoginPage />} />
         <Route path="/invite" element={<InvitePage />} />
         <Route path="/" element={<CaseListPage />} />
         <Route path="/search" element={<SearchPage />} />

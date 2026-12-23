@@ -1,6 +1,7 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './api.js';
+import { api, SESSION_ENDED } from './api.js';
+import { closeSocket } from './socket.js';
 
 const AuthContext = createContext(null);
 
@@ -15,8 +16,32 @@ function switchUser(qc, user) {
   qc.setQueryData(['me'], user);
 }
 
+const LOGGED_OUT = 'lw.loggedOut';
+
+// Where to go after logging in. Only paths inside this app ("/..."), never "//host".
+export function safeFrom(from) {
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') ? from : '/';
+}
+
 export function AuthProvider({ children }) {
   const qc = useQueryClient();
+  // Why there is no user: null (never logged in this tab), 'logout' (chose to log
+  // out: don't bring the next person back to this page), or { userId } (the
+  // session expired: bring the same person back to where they were).
+  // 'logout' is kept in sessionStorage too, so pressing Back after logging out
+  // (which can reload an earlier page) doesn't remember that page either.
+  const [ended, setEnded] = useState(() => (sessionStorage.getItem(LOGGED_OUT) ? 'logout' : null));
+  useEffect(() => {
+    const onEnded = () => {
+      const prev = qc.getQueryData(['me']);
+      if (!prev) return;
+      closeSocket();
+      setEnded({ userId: prev.id });
+      switchUser(qc, null);
+    };
+    window.addEventListener(SESSION_ENDED, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED, onEnded);
+  }, [qc]);
   const me = useQuery({
     queryKey: ['me'],
     queryFn: async () => {
@@ -31,13 +56,26 @@ export function AuthProvider({ children }) {
   const value = {
     user: me.data ?? null,
     loading: me.isLoading,
+    // Read the flag on every render: a page restored by Back from the browser's
+    // cache still has its old state from before the logout.
+    ended: sessionStorage.getItem(LOGGED_OUT) ? 'logout' : ended,
     async login(email, password) {
       const { user } = await api.post('/auth/login', { email, password });
+      sessionStorage.removeItem(LOGGED_OUT);
+      setEnded(null);
       switchUser(qc, user);
       return user;
     },
+    // A session started outside the log-in form (accepting an invitation as a new person).
+    sessionStarted() {
+      sessionStorage.removeItem(LOGGED_OUT);
+      setEnded(null);
+    },
     async logout() {
-      await api.post('/auth/logout');
+      closeSocket();
+      await api.post('/auth/logout').catch(() => {}); // logged out either way
+      sessionStorage.setItem(LOGGED_OUT, '1');
+      setEnded('logout');
       switchUser(qc, null);
     },
   };

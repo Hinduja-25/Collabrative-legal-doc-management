@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuth } from '../lib/auth.jsx';
+import { useAuth, safeFrom } from '../lib/auth.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
 
 const DEMO = [
@@ -25,8 +25,11 @@ export default function LoginPage() {
     setBusy(true);
     setError('');
     try {
-      await login(em, pw);
-      navigate(location.state?.from || '/', { replace: true });
+      const u = await login(em, pw);
+      const st = location.state || {};
+      // A different person logging in after an expired session starts on My cases.
+      const sameUser = !st.expiredUserId || st.expiredUserId === u.id;
+      navigate(sameUser ? safeFrom(st.from) : '/', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -52,6 +55,9 @@ export default function LoginPage() {
   return (
     <AuthLayout title="Log in" subtitle="Open your cases, files and team workspace." below={testAccounts}>
       <form onSubmit={submit}>
+        {location.state?.expiredUserId && !error && (
+          <div className="banner warn" role="status">Your session ended. Log in again to continue where you were.</div>
+        )}
         <label className="auth-field">Email address
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" placeholder="you@firm.com" />
         </label>

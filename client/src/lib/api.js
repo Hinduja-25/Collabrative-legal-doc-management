@@ -1,5 +1,7 @@
 // Small fetch wrapper. The session lives in an httpOnly cookie, so requests
 // just include credentials. Errors carry the HTTP status and server message.
+export const SESSION_ENDED = 'lw:session-ended';
+
 export class ApiError extends Error {
   constructor(status, body) {
     super(body?.error || `Request failed (${status})`);
@@ -16,6 +18,9 @@ async function request(method, url, body, opts = {}) {
     init.body = JSON.stringify(body);
   }
   const res = await fetch(url, init);
+  // The session ended on the server (expired, or logged out in another tab).
+  // Auth calls handle 401 themselves; everything else tells the app to log in again.
+  if (res.status === 401 && !url.startsWith('/auth/')) window.dispatchEvent(new Event(SESSION_ENDED));
   if (opts.raw) {
     if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
     return res;
