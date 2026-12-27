@@ -355,7 +355,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         <div className="doc-work">
           {showSources && (
             <aside className="doc-col sources-col" aria-label="Sources">
-              <SourcesPane matterId={matterId} defaultFileId={originFileId} target={citeTarget} onClearTarget={() => setCiteTarget(null)} />
+              <SourcesPane matterId={matterId} defaultFileId={originFileId} target={citeTarget} onClearTarget={() => setCiteTarget(null)} canImport={canEdit} />
             </aside>
           )}
           <div className="doc-col editor-col">

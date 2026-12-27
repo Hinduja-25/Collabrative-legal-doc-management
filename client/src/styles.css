@@ -430,6 +430,11 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 
 .sources-pane { padding: 12px 14px; }
 .pane-title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.pane-actions { display: flex; align-items: center; gap: 12px; }
+.import-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.import-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.import-form input { width: 100%; box-sizing: border-box; }
+.import-form p { margin: 0; }
 .pane-title { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; margin: 0; }
 .sources-head { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; align-items: end; padding-bottom: 12px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
 .sources-head label { margin: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }

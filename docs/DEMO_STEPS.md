@@ -38,7 +38,7 @@ button for each test account.
 2. Use the toolbar: style list (Title, Heading, Sub-heading, Normal text), bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
 3. **⋯** → **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
 4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.
-5. The draft fills the page. **Sources** in the toolbar opens the case files on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file). The panel on the right has **Comments / Review table / References / AI / History**; the last toolbar button hides or shows it.
+5. The draft fills the page. **Sources** in the toolbar opens the case files on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file; **Import into draft** makes a new, separate draft from a Word file). The panel on the right has **Comments / Review table / References / AI / History**; the last toolbar button hides or shows it.
 6. **Comments** (as **Kabir**, the invited reviewer):
    - Click in a paragraph → **Comment** → comment on the whole paragraph.
    - Select a few words → **Comment** → comment on just that passage.

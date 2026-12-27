@@ -3,7 +3,8 @@
 // versions. Clicking a citation anywhere on the page opens that exact version
 // here and highlights the cited sentence. A citation never jumps to "the latest".
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import FilePreview from './FilePreview.jsx';
 
@@ -19,7 +20,7 @@ function versionLabel(f, latestId) {
 /**
  * target: { fileId, paragraphIdx, sentence, nonce } — the citation to show.
  */
-export default function SourcesPane({ matterId, defaultFileId, target, onClearTarget }) {
+export default function SourcesPane({ matterId, defaultFileId, target, onClearTarget, canImport = false }) {
   const tree = useQuery({ queryKey: ['tree', matterId], queryFn: () => api.get(`/matters/${matterId}/tree`) });
   const files = useMemo(() => tree.data?.files || [], [tree.data]);
 
@@ -38,6 +39,7 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
   }, [files]);
 
   const [fileId, setFileId] = useState(defaultFileId || null);
+  const [importing, setImporting] = useState(null); // file id whose import form is open
   // A clicked citation opens its exact file version.
   useEffect(() => { if (target?.fileId) setFileId(target.fileId); }, [target]);
 
@@ -52,8 +54,23 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
     <div className="sources-pane">
       <div className="pane-title-row">
         <h3 className="pane-title">Sources</h3>
-        <a className="small" href={`/files/${current.id}/download`} title="Download the original file, unchanged">⬇ Original</a>
+        <div className="pane-actions">
+          {canImport && (
+            <button
+              type="button"
+              className="btn small"
+              disabled={current.kind !== 'docx'}
+              aria-expanded={importing === current.id}
+              title={current.kind === 'docx' ? 'Create a new draft in this case from this file' : 'Only Word (.docx) files can become a draft'}
+              onClick={() => setImporting(importing === current.id ? null : current.id)}
+            >
+              Import into draft
+            </button>
+          )}
+          <a className="small" href={`/files/${current.id}/download`} title="Download the original file, unchanged">⬇ Original</a>
+        </div>
       </div>
+      {canImport && importing === current.id && <ImportForm key={current.id} matterId={matterId} file={current} onClose={() => setImporting(null)} />}
       <div className="sources-head">
         <label>Document
           <select
@@ -95,5 +112,52 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
         bare
       />
     </div>
+  );
+}
+
+// Makes a new, separate draft from the shown Word file and opens it. The file
+// itself and the draft that is open now are not changed.
+function ImportForm({ matterId, file, onClose }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [title, setTitle] = useState(file.name.replace(/\.docx$/i, ''));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const overview = useQuery({ queryKey: ['overview', matterId], queryFn: () => api.get(`/matters/${matterId}/overview`) });
+  const existing = (overview.data?.documents || []).filter((d) => d.origin_file_id === file.id);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const d = await api.post(`/matters/${matterId}/documents`, { fileId: file.id, title: title.trim() });
+      qc.invalidateQueries({ queryKey: ['overview', matterId] });
+      qc.invalidateQueries({ queryKey: ['review-table', matterId] });
+      navigate(`/documents/${d.documentId}`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="import-form" onSubmit={submit}>
+      <label>Name of the new draft
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} autoFocus onFocus={(e) => e.target.select()} />
+      </label>
+      <p className="muted small">Creates a separate draft from {file.name} and opens it. The draft you have open does not change.</p>
+      {existing.length > 0 && (
+        <p className="small">
+          Already made from this file:{' '}
+          {existing.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link to={`/documents/${d.id}`}>{d.title}</Link></span>)}
+        </p>
+      )}
+      {error && <p className="error small" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn small primary" disabled={busy || !title.trim()}>{busy ? 'Creating…' : 'Create draft'}</button>
+        <button type="button" className="btn small" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
   );
 }
