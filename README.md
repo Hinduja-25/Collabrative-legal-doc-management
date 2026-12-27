@@ -268,7 +268,7 @@ permissions on each change is also simpler when every change is one server trans
 ```
 
 - **Full snapshots, not stored changes.** Every version stores the complete document (`content_json`) and a hash. Old versions never change and open without replaying anything. Comparing and merging any two versions is direct, and restoring is just "copy this snapshot as a new version". The documents are small, so the space cost is negligible. Storing only the changes would save space but make every compare, restore and merge depend on replaying history correctly.
-- **History:** "Save version" adds a note. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). Autosaves are hidden unless asked. A branch starts at the saved version it was made from.
+- **History:** "Save version" adds a note. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). Autosaves are hidden unless asked. An autosave is made after a 1.5 s pause (at least every 5 s while typing), so small edits close together share one version. A branch starts at the saved version it was made from.
 - **Shared starting version:** `findMergeBase()` walks both parent links back to the nearest common ancestor. If there are several equally near candidates (criss-cross history), the merge stops and explains why. Because a merge version has two parents, the *next* merge of the same branches finds the newer shared version, so old changes are not applied again.
 - **Clause-by-clause merge:** `computeMerge()` compares base, target and source per block, grouped under clause headings.
   - It combines changes that don't clash, follows moved clauses and keeps added ones.

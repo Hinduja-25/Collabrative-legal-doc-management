@@ -11,7 +11,10 @@
 import { computeOps, reconcile } from './syncCore.js';
 import { readOutbox, writeOutbox, clearOutbox } from './outbox.js';
 
-const DEBOUNCE_MS = 400;
+// Every save creates a version, so wait for a real pause, not a gap between words.
+const DEBOUNCE_MS = 1500;
+// Typing without a pause is still sent at least this often.
+const MAX_WAIT_MS = 5000;
 const RETRY_MS = 2000;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
@@ -37,6 +40,7 @@ export class SyncEngine {
     // Versions that arrive while a batch is in flight wait until its reply.
     this.heldHead = null;
     this.timer = null;
+    this.waitingSince = null; // when the oldest change not yet in a batch was typed
     this.online = true;
     this.denied = false;
     this.lastSavedSeq = null;
@@ -103,7 +107,9 @@ export class SyncEngine {
     }
     this.persist();
     this.emit();
-    this.flushSoon(DEBOUNCE_MS);
+    const now = Date.now();
+    this.waitingSince ??= now;
+    this.flushSoon(Math.max(0, Math.min(DEBOUNCE_MS, this.waitingSince + MAX_WAIT_MS - now)));
   }
 
   flushSoon(ms) {
@@ -126,6 +132,7 @@ export class SyncEngine {
 
   async flush() {
     if (this.destroyed || this.denied || this.sending) return;
+    this.waitingSince = null;
     if (!this.inflight) {
       const ops = computeOps(this.getEditorBlocks(), this.server, this.base);
       if (!ops.length) {

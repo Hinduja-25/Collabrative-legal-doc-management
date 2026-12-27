@@ -52,6 +52,48 @@ let n = 0;
 beforeEach(() => { vi.useFakeTimers(); n += 1; });
 afterEach(() => { vi.useRealTimers(); });
 
+describe('sync engine: when typing is saved', () => {
+  const setup = async (name) => {
+    const server = fakeServer([p('a', 'Intro.')]);
+    const arjun = client(server, `b-${name}-${n}`);
+    await arjun.engine.start(server.head());
+    let i = 0;
+    const type = async (times, gapMs) => {
+      for (let k = 0; k < times; k += 1) {
+        i += 1;
+        arjun.type('a', `text ${i}`);
+        await vi.advanceTimersByTimeAsync(gapMs);
+      }
+    };
+    return { server, arjun, type };
+  };
+
+  it('small changes less than 1.5 s apart share one version', async () => {
+    const { server, arjun, type } = await setup('small');
+    await type(4, 1000);
+    expect(server.seq).toBe(1); // nothing saved yet
+    await vi.advanceTimersByTimeAsync(600);
+    expect(server.seq).toBe(2);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(server.seq).toBe(2); // one version for all four
+    expect(text(server.blocks, 'a')).toBe('text 4');
+    arjun.engine.destroy();
+  });
+
+  it('typing without a pause is still saved about every 5 s', async () => {
+    const { server, arjun, type } = await setup('long');
+    await type(24, 200); // 4.8 s
+    expect(server.seq).toBe(1);
+    await type(36, 200); // 12 s in total
+    expect(server.seq).toBe(3);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(server.seq).toBe(4); // the rest
+    expect(text(server.blocks, 'a')).toBe('text 60');
+    expect(server.conflicts).toEqual([]);
+    arjun.engine.destroy();
+  });
+});
+
 describe('sync engine: own saves are not conflicts', () => {
   it('offline: delete a digit, save waits, type a new one, go online -> no conflict', async () => {
     const server = fakeServer([p('a', 'Intro.'), p('cap', CAP)]);

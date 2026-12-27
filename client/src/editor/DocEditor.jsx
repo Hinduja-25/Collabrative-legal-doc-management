@@ -10,6 +10,7 @@ import { BlockIds } from './blockIds.js';
 import { CommentMarks, setCommentMarks, PeerMarks, setPeerMarks } from './commentMarks.js';
 import { blocksToDoc, docToBlocks } from './convert.js';
 import { SyncEngine } from './syncEngine.js';
+import { computeOps } from './syncCore.js';
 
 const extensions = [
   StarterKit.configure({ code: false, codeBlock: false, blockquote: false, strike: false, horizontalRule: false, heading: { levels: [1, 2, 3] } }),
@@ -63,6 +64,12 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
   useEffect(() => {
     if (!editor) return undefined;
     const setBlocks = (blocks) => {
+      // Usual reply to our own save: the text is already here. Replacing it anyway
+      // would interrupt a word being composed (e.g. a Hindi keyboard) while typing.
+      if (!computeOps(docToBlocks(editor.getJSON()), blocks).length) {
+        onBlocks?.(blocks);
+        return;
+      }
       applyingRef.current = true;
       try {
         const hadFocus = editor.isFocused;
@@ -89,7 +96,11 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
     const goOffline = () => engine.setOnline(false);
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
+    // Leaving the text (clicking a button or link, switching tab): save now, don't wait for the pause.
+    const saveNow = () => { if (engine.started && engine.hasChanges()) engine.flush(); };
+    editor.on('blur', saveNow);
     return () => {
+      editor.off('blur', saveNow);
       window.removeEventListener('online', goOnline);
       window.removeEventListener('offline', goOffline);
       engine.destroy();
