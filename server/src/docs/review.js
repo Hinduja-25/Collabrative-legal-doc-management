@@ -16,7 +16,7 @@ import { requireCaseAccess } from '../auth/access.js';
 import { logActivity } from '../lib/activity.js';
 import { contentHash } from './blocks.js';
 import { getRevision, insertRevision } from './revisions.js';
-import { findMergeBase, computeMerge, resolutionBlock, combinedFrom } from './merge.js';
+import { findMergeBase, nothingToMergeCheck, computeMerge, resolutionBlock, combinedFrom } from './merge.js';
 import { relocateComments } from '../evidence/comments.js';
 
 export async function addReviewEvent(trx, reviewId, actorId, action, body = null, meta = null) {
@@ -74,6 +74,9 @@ export async function createReview(trx, { userId, document, source, target, titl
   if (source.document_id !== document.id || target.document_id !== document.id) throw notFound();
   const open = await trx('review_requests').where({ source_branch_id: source.id, target_branch_id: target.id }).whereNot('state', S.MERGED).first();
   if (open) throw conflict('There is already an open review request for these branches');
+  const nothing = (await nothingToMergeCheck(document.id, trx))(source.head_revision_id, target.head_revision_id);
+  if (nothing === 'merged') throw conflict(`“${source.name}” is already merged into “${target.name}”. There is nothing new to merge.`, { reason: 'already_merged' });
+  if (nothing) throw conflict(`“${source.name}” has no new changes to merge into “${target.name}”.`, { reason: 'no_changes' });
   const id = crypto.randomUUID();
   await trx('review_requests').insert({
     id, matter_id: document.matter_id, document_id: document.id, source_branch_id: source.id, target_branch_id: target.id,

@@ -217,6 +217,30 @@ describe('second merge: Nisha’s draft into main', () => {
     expect(back.map(text)).toEqual(pv.combined.blocks.map(text));
   });
 
+  it('the merged branch cannot be requested again until it has a new change', async () => {
+    const request = () => u.nisha.post(`/documents/${docId()}/reviews`).send({ sourceBranchId: nishaBranch, targetBranchId: main(), title: 'again' });
+    const status = async () => (await u.nisha.get(`/documents/${docId()}/reviews?source=${nishaBranch}`)).body.nothingToMerge;
+    const before = (await db('review_requests').count({ n: '*' }).first()).n;
+    const r = await request();
+    expect(r.status).toBe(409);
+    expect(r.body).toMatchObject({ reason: 'already_merged', error: expect.stringMatching(/already merged into “main”/) });
+    // "Save version" repeats the same text: still nothing new
+    await u.nisha.post(`/branches/${nishaBranch}/checkpoints`).send({ note: 'Same text' });
+    expect((await request()).body.reason).toBe('already_merged');
+    expect((await db('review_requests').count({ n: '*' }).first()).n).toBe(before);
+    expect(await status()).toEqual({ [main()]: 'merged' }); // Arjun's branch does not have Nisha's changes
+  });
+
+  it('a new branch without edits has nothing to merge', async () => {
+    const h = await head(main());
+    const br = (await u.arjun.post(`/revisions/${h.id}/branches`).send({ name: 'unedited' })).body.branchId;
+    const r = await u.arjun.post(`/documents/${docId()}/reviews`).send({ sourceBranchId: br, targetBranchId: main(), title: 'empty' });
+    expect(r.status).toBe(409);
+    expect(r.body.reason).toBe('no_changes');
+    const other = (await u.leena.get(`/documents/${docId()}/reviews?source=${br}`));
+    expect(other.status).toBe(404);
+  });
+
   it('a later merge finds a NEWER shared starting version, so old changes are not applied twice', async () => {
     await setText('nisha', nishaBranch, /30 days written notice|thirty \(30\) days/, (t) => `${t} Notice must be in writing.`);
     const rid2 = await openReview('nisha', nishaBranch, 'Notice wording follow-up');
@@ -224,6 +248,7 @@ describe('second merge: Nisha’s draft into main', () => {
     expect(p.base.id).not.toBe(start.revisionId);
     expect(p.base.seq).toBeGreaterThan(start.seq);
     expect(p.base.id).toBe(pv.right.id); // Nisha's version that was merged last time
+    expect((await u.nisha.get(`/documents/${docId()}/reviews?source=${nishaBranch}`)).body.nothingToMerge).toEqual({});
     expect(p.items.filter((i) => i.conflict)).toHaveLength(0); // the cap conflict does not come back
     expect(p.items.find((i) => i.blockId === 'b_notice_para').kind).toBe('right');
   });

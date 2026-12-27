@@ -51,6 +51,45 @@ export async function findMergeBase(documentId, leftId, rightId, trx = db) {
   return { ok: true, baseId: best[0], rightIsAncestor: A.has(rightId), leftIsAncestor: B.has(leftId) };
 }
 
+/**
+ * Tells which merges would bring nothing new. Returns check(sourceHead, targetHead):
+ *   'merged'     — the source's latest text was already merged into the target
+ *   'no_changes' — the target already contains it for another reason (e.g. a new, unedited branch)
+ *   null         — there may be something to merge
+ * "Save version" repeats the text of the version before it, so it is not a change.
+ */
+export async function nothingToMergeCheck(documentId, trx = db) {
+  const rows = await trx('revisions').where({ document_id: documentId }).select('id', 'parent1_id', 'parent2_id', 'content_hash');
+  const revs = new Map(rows.map((r) => [r.id, r]));
+  const contained = new Map(); // head id -> { all: every version in its history, mergedIn: versions merged into it }
+  const historyOf = (headId) => {
+    if (contained.has(headId)) return contained.get(headId);
+    const h = { all: new Set([headId]), mergedIn: new Set() };
+    const stack = [headId];
+    while (stack.length) {
+      const r = revs.get(stack.pop());
+      if (r?.parent2_id) h.mergedIn.add(r.parent2_id);
+      for (const p of [r?.parent1_id, r?.parent2_id]) {
+        if (p && !h.all.has(p)) { h.all.add(p); stack.push(p); }
+      }
+    }
+    contained.set(headId, h);
+    return h;
+  };
+  return (sourceHead, targetHead) => {
+    const target = historyOf(targetHead);
+    let r = revs.get(sourceHead);
+    while (r) {
+      if (target.all.has(r.id)) return target.mergedIn.has(r.id) ? 'merged' : 'no_changes';
+      // Step back only over versions with the same text. A merge version is a
+      // decision between two drafts, so it always counts as a change.
+      const parent = r.parent2_id ? null : revs.get(r.parent1_id);
+      r = parent && parent.content_hash === r.content_hash ? parent : null;
+    }
+    return null;
+  };
+}
+
 // ---------------- helpers ----------------
 function lcsSet(a, b) {
   const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));

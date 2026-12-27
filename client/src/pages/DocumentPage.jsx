@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api.js';
+import { api, qs } from '../lib/api.js';
 import { fmtDate, ROLE_LABEL } from '../lib/format.js';
 import { DocIcon } from '../components/AppChrome.jsx';
 import DocEditor from '../editor/DocEditor.jsx';
@@ -57,7 +57,7 @@ export default function DocumentPage() {
           <span className="role-chip">Your role: <strong>{ROLE_LABEL[role] || role}</strong></span>
         </div>
       </header>
-      <ReviewsStrip documentId={doc.id} branches={branches} branchId={branchId} canRequest={can('request_review')} />
+      <ReviewsStrip documentId={doc.id} branches={branches} mainBranchId={doc.mainBranchId} branchId={branchId} canRequest={can('request_review')} />
       {params.get('compare') ? (
         <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={() => setParams({ branch: branchId })} />
       ) : params.get('rev') ? (
@@ -153,6 +153,8 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
   // Anchors are re-checked on the server whenever a new version is saved.
   const lastSeq = state?.lastSavedSeq;
   useEffect(() => { if (lastSeq != null) refreshComments(); }, [lastSeq, refreshComments]);
+  // A new version can make a merged branch mergeable again.
+  useEffect(() => { if (lastSeq != null) qc.invalidateQueries({ queryKey: ['doc-reviews', documentId] }); }, [lastSeq, qc, documentId]);
 
   // Warn before closing the tab while something is not yet confirmed saved.
   useEffect(() => {
@@ -412,14 +414,18 @@ function UnsentWork({ documentId }) {
 }
 
 // Review requests of this document + "Request review" for the current branch.
-function ReviewsStrip({ documentId, branches, branchId, canRequest }) {
+function ReviewsStrip({ documentId, branches, mainBranchId, branchId, canRequest }) {
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['doc-reviews', documentId], queryFn: () => api.get(`/documents/${documentId}/reviews`) });
+  const q = useQuery({ queryKey: ['doc-reviews', documentId, branchId], queryFn: () => api.get(`/documents/${documentId}/reviews${qs({ source: branchId })}`) });
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState('');
   const [title, setTitle] = useState('');
   const [error, setError] = useState(null);
-  const others = branches.filter((b) => b.id !== branchId);
+  // Only branches this one has something new for ("main" first); the server checks again.
+  const nothing = q.data?.nothingToMerge || {};
+  const others = branches.filter((b) => b.id !== branchId).sort((a, b) => (b.id === mainBranchId) - (a.id === mainBranchId));
+  const targets = others.filter((b) => !nothing[b.id]);
+  const upToDate = others[0] && nothing[others[0].id] ? others[0] : null;
   const reviews = (q.data?.reviews || []).filter((r) => r.state !== 'merged').slice(0, 5);
   return (
     <div className="row small reviews-strip">
@@ -428,7 +434,10 @@ function ReviewsStrip({ documentId, branches, branchId, canRequest }) {
           {r.title} <span className={`badge state-${r.state}`}>{r.state.replace('_', ' ')}</span> <span className="muted">{r.source_name} → {r.target_name}</span>
         </Link>
       ))}
-      {canRequest && others.length > 0 && !open && <button className="btn small" onClick={() => { setOpen(true); setTarget(others[0].id); }}>⇢ Request review of this branch</button>}
+      {upToDate && (nothing[upToDate.id] === 'merged'
+        ? <span className="badge ok">✔ Already merged into {upToDate.name}</span>
+        : <span className="muted">No new changes to merge into {upToDate.name}</span>)}
+      {canRequest && !q.isLoading && targets.length > 0 && !open && <button className="btn small" onClick={() => { setOpen(true); setTarget(targets[0].id); }}>⇢ Request review of this branch</button>}
       {open && (
         <form
           className="row"
@@ -442,7 +451,7 @@ function ReviewsStrip({ documentId, branches, branchId, canRequest }) {
           }}
         >
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Review title" aria-label="Review title" required />
-          <label>merge into <select value={target} onChange={(e) => setTarget(e.target.value)}>{others.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}</select></label>
+          <label>merge into <select value={target} onChange={(e) => setTarget(e.target.value)}>{targets.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}</select></label>
           <button className="btn small primary" disabled={!title.trim()}>Request review</button>
           <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
           {error && <span className="error">{error}</span>}

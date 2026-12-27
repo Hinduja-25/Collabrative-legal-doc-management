@@ -14,6 +14,7 @@ import {
   createReview, setReviewState, addReviewEvent, lockReview, lockReviewAndBranches,
   createPreview, loadPreview, resolvePreviewItem, approve, mergeWithApproval,
 } from '../docs/review.js';
+import { nothingToMergeCheck } from '../docs/merge.js';
 import { exportDocx } from '../files/exportDocx.js';
 import { logActivity } from '../lib/activity.js';
 import { emitBranchChange, io } from '../socket.js';
@@ -66,7 +67,20 @@ reviewsRouter.get('/documents/:documentId/reviews', requireAuth, ah(async (req, 
   const rows = await db('review_requests as r').join('branches as s', 's.id', 'r.source_branch_id').join('branches as t', 't.id', 'r.target_branch_id')
     .where('r.document_id', doc.id).orderBy('r.created_at', 'desc')
     .select('r.id', 'r.title', 'r.state', 'r.created_at', 'r.updated_at', 's.name as source_name', 't.name as target_name');
-  res.json({ reviews: rows });
+  // ?source=<branch>: targets that already have everything from it, as { targetBranchId: 'merged' | 'no_changes' }.
+  const nothingToMerge = {};
+  if (req.query.source) {
+    const branches = await db('branches').where({ document_id: doc.id }).select('id', 'head_revision_id');
+    const source = branches.find((b) => b.id === req.query.source);
+    if (source) {
+      const check = await nothingToMergeCheck(doc.id);
+      for (const b of branches) {
+        const reason = b.id === source.id ? null : check(source.head_revision_id, b.head_revision_id);
+        if (reason) nothingToMerge[b.id] = reason;
+      }
+    }
+  }
+  res.json({ reviews: rows, nothingToMerge });
 }));
 
 const NewReview = z.object({
