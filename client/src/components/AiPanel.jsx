@@ -43,7 +43,7 @@ export default function AiPanel({ branchId, matterId, permissions, draft, setDra
       {draft ? (
         <NewRequest branchId={branchId} draft={draft} items={items} cfg={cfg.data} onDone={() => setDraft(null)} />
       ) : can('ai_request') ? (
-        <p className="muted small">Select words inside one paragraph of the draft and press <b>✨ Rewrite with AI</b>.</p>
+        <p className="muted small">Select words inside one paragraph of the draft and press <b>Rewrite with AI</b>.</p>
       ) : (
         <p className="muted small">Your role can see AI suggestions but cannot ask for or apply them.</p>
       )}
@@ -89,7 +89,7 @@ function NewRequest({ branchId, draft, items, cfg, onDone }) {
   };
   return (
     <form className="card ai-new" onSubmit={submit}>
-      <h4>✨ Rewrite selected text</h4>
+      <h4>Rewrite selected text</h4>
       <blockquote className="quote">{draft.passage.quote}</blockquote>
       <label>Instruction
         <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={500} required />

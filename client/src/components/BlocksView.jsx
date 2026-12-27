@@ -30,7 +30,7 @@ export default function BlocksView({ content, renderExtra }) {
       return;
     }
     flush();
-    if (b.type === 'title') out.push(<h1 key={b.blockId} data-block-id={b.blockId}><Runs runs={b.runs} />{extra}</h1>);
+    if (b.type === 'title') out.push(<h1 key={b.blockId} className="doc-title" data-block-id={b.blockId}><Runs runs={b.runs} />{extra}</h1>);
     else if (b.type === 'heading') {
       const H = `h${Math.min((b.level || 2) + 0, 6)}`;
       out.push(<H key={b.blockId} data-block-id={b.blockId}><Runs runs={b.runs} />{extra}</H>);

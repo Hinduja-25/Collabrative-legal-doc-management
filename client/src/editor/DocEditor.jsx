@@ -11,6 +11,7 @@ import { CommentMarks, setCommentMarks, PeerMarks, setPeerMarks } from './commen
 import { blocksToDoc, docToBlocks } from './convert.js';
 import { SyncEngine } from './syncEngine.js';
 import { computeOps } from './syncCore.js';
+import { BulletsIcon, NumbersIcon, UndoIcon, RedoIcon, UpIcon, DownIcon } from '../components/AppChrome.jsx';
 
 const extensions = [
   StarterKit.configure({ code: false, codeBlock: false, blockquote: false, strike: false, horizontalRule: false, heading: { levels: [1, 2, 3] } }),
@@ -45,7 +46,7 @@ function restoreCursor(editor, cur) {
   editor.view.dispatch(tr);
 }
 
-const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick, peers, onFocusBlock, meta }, ref) {
+const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send, onState, onConflicts, onBlocks, marks, onBlockClick, peers, onFocusBlock, meta, tools = null, notices = null }, ref) {
   const engineRef = useRef(null);
   const applyingRef = useRef(false);
   const [ready, setReady] = useState(false);
@@ -166,7 +167,14 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
   if (!editor) return null;
   return (
     <div className="editor-wrap">
-      {canEdit && <Toolbar editor={editor} />}
+      {/* Stays in view while the draft scrolls: conflicts and "not saved" must be seen. */}
+      <div className="editor-top">
+        <div className="toolbar" role="toolbar" aria-label="Document tools">
+          {canEdit && <Formatting editor={editor} />}
+          {tools}
+        </div>
+        {notices}
+      </div>
       <EditorContent
         editor={editor}
         className="editor"
@@ -214,7 +222,9 @@ export function moveBlock(editor, dir) {
   return true;
 }
 
-function Toolbar({ editor }) {
+const STYLES = { p: 'Normal text', title: 'Title', h2: 'Heading', h3: 'Sub-heading' };
+
+function Formatting({ editor }) {
   const [, force] = useState(0);
   useEffect(() => {
     const f = () => force((n) => n + 1);
@@ -225,12 +235,14 @@ function Toolbar({ editor }) {
       editor.off('transaction', f);
     };
   }, [editor]);
-  const isTitle = editor.isActive('heading', { level: 1 }) && editor.getAttributes('heading').title;
+  const level = editor.isActive('heading') ? editor.getAttributes('heading').level : null;
+  const style = !level ? 'p' : level === 1 && editor.getAttributes('heading').title ? 'title' : `h${level}`;
   const btn = (label, title, active, run, disabled) => (
     <button
       type="button"
-      className={`btn small${active ? ' active' : ''}`}
+      className={`tool${active ? ' active' : ''}`}
       title={title}
+      aria-label={title}
       aria-pressed={!!active}
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
@@ -238,28 +250,29 @@ function Toolbar({ editor }) {
     >{label}</button>
   );
   const chain = () => editor.chain().focus();
-  const setHeading = (level, title = false) => {
-    if (editor.isActive('heading', { level }) && !!editor.getAttributes('heading').title === title) chain().setParagraph().run();
-    else chain().setHeading({ level }).updateAttributes('heading', { title }).run();
+  const setStyle = (v) => {
+    if (v === 'p') chain().setParagraph().run();
+    else if (v === 'title') chain().setHeading({ level: 1 }).updateAttributes('heading', { title: true }).run();
+    else chain().setHeading({ level: Number(v[1]) }).updateAttributes('heading', { title: false }).run();
   };
   return (
-    <div className="toolbar" role="toolbar" aria-label="Formatting">
-      {btn('Title', 'Document title', isTitle, () => setHeading(1, true))}
-      {btn('H2', 'Heading', editor.isActive('heading', { level: 2 }), () => setHeading(2))}
-      {btn('H3', 'Sub-heading', editor.isActive('heading', { level: 3 }), () => setHeading(3))}
-      {btn('¶', 'Normal paragraph', editor.isActive('paragraph') && !editor.isActive('listItem'), () => chain().setParagraph().run())}
-      <span className="sep" />
-      {btn('• List', 'Bulleted list', editor.isActive('bulletList'), () => chain().toggleBulletList().run())}
-      {btn('1. List', 'Numbered list', editor.isActive('orderedList'), () => chain().toggleOrderedList().run())}
+    <div className="tool-group formatting" role="group" aria-label="Formatting">
+      <select className="tool-style" value={style} onChange={(e) => setStyle(e.target.value)} aria-label="Paragraph style" title="Paragraph style">
+        {Object.entries(STYLES).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        {!STYLES[style] && <option value={style}>Heading {level}</option>}
+      </select>
       <span className="sep" />
       {btn(<b>B</b>, 'Bold (Ctrl+B)', editor.isActive('bold'), () => chain().toggleBold().run())}
       {btn(<i>I</i>, 'Italic (Ctrl+I)', editor.isActive('italic'), () => chain().toggleItalic().run())}
       <span className="sep" />
-      {btn('↶', 'Undo (Ctrl+Z)', false, () => chain().undo().run(), !editor.can().undo())}
-      {btn('↷', 'Redo (Ctrl+Y)', false, () => chain().redo().run(), !editor.can().redo())}
+      {btn(<BulletsIcon />, 'Bulleted list', editor.isActive('bulletList'), () => chain().toggleBulletList().run())}
+      {btn(<NumbersIcon />, 'Numbered list', editor.isActive('orderedList'), () => chain().toggleOrderedList().run())}
       <span className="sep" />
-      {btn('↑', 'Move this paragraph up (comments and citations move with it)', false, () => moveBlock(editor, -1), !canMoveBlock(editor.state, -1))}
-      {btn('↓', 'Move this paragraph down (comments and citations move with it)', false, () => moveBlock(editor, 1), !canMoveBlock(editor.state, 1))}
+      {btn(<UndoIcon />, 'Undo (Ctrl+Z)', false, () => chain().undo().run(), !editor.can().undo())}
+      {btn(<RedoIcon />, 'Redo (Ctrl+Y)', false, () => chain().redo().run(), !editor.can().redo())}
+      <span className="sep" />
+      {btn(<UpIcon />, 'Move this paragraph up (comments and citations move with it)', false, () => moveBlock(editor, -1), !canMoveBlock(editor.state, -1))}
+      {btn(<DownIcon />, 'Move this paragraph down (comments and citations move with it)', false, () => moveBlock(editor, 1), !canMoveBlock(editor.state, 1))}
     </div>
   );
 }

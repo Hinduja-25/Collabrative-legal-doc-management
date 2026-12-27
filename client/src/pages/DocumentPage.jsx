@@ -1,13 +1,13 @@
-// One editable document in three columns: the case's sources (left, always
-// beside the draft), the draft editor with autosave (middle), and comments,
-// review table, references and history (right). Citations clicked anywhere open
-// the exact source version and sentence in the left column.
+// One editable document. The draft is the page: a sheet with autosave. Beside it,
+// a side panel (comments, review table, references, AI, history) that can be
+// closed, and the case's sources, opened on request or by clicking a citation
+// (which shows the exact source version and sentence).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import { fmtDate, ROLE_LABEL } from '../lib/format.js';
-import { DocIcon } from '../components/AppChrome.jsx';
+import { BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
 import DocEditor from '../editor/DocEditor.jsx';
 import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -33,38 +33,82 @@ export default function DocumentPage() {
   const branchId = params.get('branch') || doc.mainBranchId;
   const branch = branches.find((b) => b.id === branchId);
   const can = (a) => permissions.includes(a);
+  const pickBranch = (id) => setParams({ branch: id });
+  const back = () => pickBranch(branchId);
+  const head = { doc, matter, role, branches, branchId, originFile, onPickBranch: pickBranch };
+  if (branch && !params.get('compare') && !params.get('rev')) {
+    return (
+      <div className="doc-page">
+        <BranchEditor key={branchId} head={head} documentId={doc.id} branchId={branchId} matterId={matter.id} permissions={permissions} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} canBranch={can('create_branch')} />
+      </div>
+    );
+  }
   return (
-    <div className="page full">
-      <header className="doc-head">
-        <div className="doc-head-main">
-          <Link className="crumb" to={`/cases/${matter.id}`}>← {matter.name}</Link>
-          <div className="row doc-head-title">
-            <span className="doc-head-icon" aria-hidden="true"><DocIcon /></span>
-            <h1 className="doc-page-title">{doc.title}</h1>
-          </div>
-          <div className="doc-head-meta">
-            <span>{matter.client_name}</span>
-            {originFile && <ImportReport file={originFile} />}
-          </div>
-        </div>
-        <div className="doc-head-side">
-          <label className="draft-pick">
-            <span>Draft</span>
-            <select value={branchId} onChange={(e) => setParams({ branch: e.target.value })} aria-label="Branch">
-              {branches.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}
-            </select>
-          </label>
-          <span className="role-chip">Your role: <strong>{ROLE_LABEL[role] || role}</strong></span>
-        </div>
-      </header>
-      <ReviewsStrip documentId={doc.id} branches={branches} mainBranchId={doc.mainBranchId} branchId={branchId} canRequest={can('request_review')} />
-      {params.get('compare') ? (
-        <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={() => setParams({ branch: branchId })} />
-      ) : params.get('rev') ? (
-        <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} onBack={() => setParams({ branch: branchId })} />
-      ) : branch ? (
-        <BranchEditor key={branchId} documentId={doc.id} branchId={branchId} matterId={matter.id} permissions={permissions} originFileId={originFile?.id} canEdit={can('edit')} canComment={can('comment')} canBranch={can('create_branch')} />
-      ) : <p className="error">This draft is not available.</p>}
+    <div className="doc-page">
+      <DocHeader {...head} />
+      <div className="doc-scroll">
+        {params.get('compare') ? (
+          <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={back} />
+        ) : params.get('rev') ? (
+          <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} onBack={back} />
+        ) : <p className="error">This draft is not available.</p>}
+      </div>
+    </div>
+  );
+}
+
+// Closes a menu or popover on Escape or a click outside it.
+function useDismiss(ref, active, onClose) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!active) return undefined;
+    const down = (e) => { if (!ref.current?.contains(e.target)) closeRef.current(); };
+    const key = (e) => { if (e.key === 'Escape') closeRef.current(); };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', down);
+      document.removeEventListener('keydown', key);
+    };
+  }, [ref, active]);
+}
+
+// One compact bar: where you are, which draft, whether it is saved, and the actions.
+function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBranch, status = null, actions = null, menu = null }) {
+  return (
+    <header className="doc-head">
+      <div className="doc-head-main">
+        <Link className="crumb" to={`/cases/${matter.id}`} title={`${matter.name} · ${matter.client_name}`}>← {matter.name}</Link>
+        <h1 className="doc-page-title" title={doc.title}>{doc.title}</h1>
+      </div>
+      <label className="draft-pick">
+        <span>Draft</span>
+        <select value={branchId} onChange={(e) => onPickBranch(e.target.value)} aria-label="Branch">
+          {branches.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}
+        </select>
+      </label>
+      {status && <div className="doc-head-status">{status}</div>}
+      <div className="doc-head-actions">
+        {actions}
+        <MoreMenu>
+          {menu}
+          {originFile && <ImportReport file={originFile} />}
+          <div className="more-note">Your role: <strong>{ROLE_LABEL[role] || role}</strong></div>
+        </MoreMenu>
+      </div>
+    </header>
+  );
+}
+
+function MoreMenu({ children }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  useDismiss(ref, open, () => setOpen(false));
+  return (
+    <div className="popover-anchor" ref={ref}>
+      <button type="button" className="btn small more-btn" aria-label="More" title="More" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      {open && <div className="popover more-menu">{children}</div>}
     </div>
   );
 }
@@ -98,22 +142,22 @@ function ImportReport({ file }) {
 const STATUS_TEXT = {
   saved: ['ok', '✔ Saved'],
   saving: ['info', '… Saving'],
-  offline: ['warn', '⚠ Offline — changes are kept in this tab and will be sent when you reconnect'],
+  offline: ['warn', '⚠ Offline', 'Changes are kept in this tab and will be sent when you reconnect'],
   denied: ['bad', '✖ Not saved'],
 };
 
 function SaveStatus({ state }) {
   if (!state) return null;
-  const [kind, text] = STATUS_TEXT[state.status] || ['info', state.status];
+  const [kind, text, title] = STATUS_TEXT[state.status] || ['info', state.status];
   return (
-    <span className={`badge ${kind}`} role="status" aria-live="polite" data-testid="save-status">
+    <span className={`badge ${kind}`} title={title} role="status" aria-live="polite" data-testid="save-status">
       {text}
       {state.status !== 'saved' && state.pendingCount ? ` (${state.pendingCount} unsent change${state.pendingCount === 1 ? '' : 's'})` : ''}
     </span>
   );
 }
 
-function BranchEditor({ documentId, branchId, matterId, permissions, originFileId, canEdit, canComment, canBranch }) {
+function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissions, originFileId, canEdit, canComment, canBranch }) {
   const qc = useQueryClient();
   const editorRef = useRef(null);
   const [state, setState] = useState(null);
@@ -123,8 +167,11 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
   const [activeId, setActiveId] = useState(null);
   const [hint, setHint] = useState(null);
   const [citeTarget, setCiteTarget] = useState(null); // citation shown in the Sources pane
-  const [showSources, setShowSources] = useState(() => localStorage.getItem('lw.showSources') !== '0');
-  useEffect(() => { localStorage.setItem('lw.showSources', showSources ? '1' : '0'); }, [showSources]);
+  const [showSources, setShowSources] = useState(() => localStorage.getItem('lw.doc.sources') === '1');
+  useEffect(() => { localStorage.setItem('lw.doc.sources', showSources ? '1' : '0'); }, [showSources]);
+  const [showPanel, setShowPanel] = useState(() => localStorage.getItem('lw.doc.panel') !== '0');
+  useEffect(() => { localStorage.setItem('lw.doc.panel', showPanel ? '1' : '0'); }, [showPanel]);
+  const openPanel = (tab) => { setSide(tab); setShowPanel(true); };
   const q = useQuery({
     queryKey: ['branch', branchId],
     queryFn: () => api.get(`/branches/${branchId}`),
@@ -201,7 +248,7 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
     if (a.multi) { setHint('Select words inside one paragraph (or just click the paragraph).'); return; }
     setHint(null);
     editorRef.current?.flush();
-    setSide('comments');
+    openPanel('comments');
     setDraft(a);
   };
 
@@ -210,61 +257,49 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
     if (!a || a.multi || !a.passage) { setHint('Select the words to rewrite inside one paragraph of the draft first.'); return; }
     if (state?.status !== 'saved') { setHint('Wait until your changes are saved (✔ Saved), then select the words again.'); return; }
     setHint(null);
-    setSide('ai');
+    openPanel('ai');
     setAiDraft(a);
   };
 
-  if (q.isLoading) return <p>Loading draft…</p>;
-  if (q.error) return <p className="error">This draft is not available.</p>;
+  if (q.isLoading || q.error) {
+    return (
+      <>
+        <DocHeader {...headInfo} />
+        <div className="doc-scroll">{q.error ? <p className="error">This draft is not available.</p> : <p>Loading draft…</p>}</div>
+      </>
+    );
+  }
   const { branch, head } = q.data;
   const openCount = comments.filter((c) => c.status === 'open').length;
-  return (
+  const canAi = permissions.includes('ai_request') && canEdit;
+  const saveVersion = async () => {
+    const note = window.prompt('Change note for this saved version:');
+    if (!note) return;
+    try {
+      await api.post(`/branches/${branch.id}/checkpoints`, { note });
+      qc.invalidateQueries({ queryKey: ['history', documentId] });
+      openPanel('history');
+    } catch (e) { setHint(e.message); }
+  };
+  // Keep the words selected in the draft while a tool button is pressed.
+  const keepSelection = (e) => e.preventDefault();
+  const tools = (
     <>
-      <div className="doc-bar">
-        <div className="doc-bar-status">
-          <SaveStatus state={state} />
-          {state?.lastSavedSeq != null && <span className="doc-bar-version">Version {state.lastSavedSeq}</span>}
-          {!canEdit && <span className="badge">Read only</span>}
-          <Presence users={live.users} me={user?.id} />
-          {live.lastRemote && <span className="muted small">Last update from {live.lastRemote.by}{live.lastRemote.latencyMs != null ? ` (${live.lastRemote.latencyMs} ms)` : ''}</span>}
+      {(canComment || canAi) && (
+        <div className="tool-group">
+          {canComment && <button type="button" className="tool" title="Comment on the selected words or paragraph" aria-label="Comment" onMouseDown={keepSelection} onClick={startComment}><CommentIcon /><span className="tool-label">Comment</span></button>}
+          {canAi && <button type="button" className="tool" title="Ask the AI to rewrite the selected words. You review the proposal before anything changes." aria-label="Rewrite with AI" onMouseDown={keepSelection} onClick={startAi}><SparkIcon /><span className="tool-label">Rewrite with AI</span></button>}
         </div>
-        <div className="doc-bar-actions">
-          {(canComment || (permissions.includes('ai_request') && canEdit)) && (
-            <div className="btn-group">
-              {canComment && <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>💬 Comment</button>}
-              {permissions.includes('ai_request') && canEdit && (
-                <button className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={startAi} title="Ask the AI to rewrite the selected words. You review the proposal before anything changes.">✨ Rewrite with AI</button>
-              )}
-            </div>
-          )}
-          <div className="btn-group">
-            {canEdit && (
-              <button
-                className="btn small"
-                disabled={state?.status !== 'saved'}
-                title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note'}
-                onClick={async () => {
-                  const note = window.prompt('Change note for this saved version:');
-                  if (!note) return;
-                  try {
-                    await api.post(`/branches/${branch.id}/checkpoints`, { note });
-                    qc.invalidateQueries({ queryKey: ['history', documentId] });
-                    setSide('history');
-                  } catch (e) { setHint(e.message); }
-                }}
-              >💾 Save version</button>
-            )}
-            <a className="btn small" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
-          </div>
-          <div className="btn-group">
-            <label className={`toggle-chip${live.forcedOffline ? ' on' : ''}`} title="Demo: disconnect this tab to type offline, then reconnect">
-              <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
-            </label>
-            <button className="btn small" onClick={() => setShowSources((v) => !v)} aria-pressed={showSources}>{showSources ? 'Hide sources' : 'Show sources'}</button>
-          </div>
-        </div>
+      )}
+      <div className="tool-group tool-views">
+        <button type="button" className={`tool${showSources ? ' active' : ''}`} title={showSources ? 'Hide sources' : 'Show the case sources beside the draft'} aria-label="Sources" aria-pressed={showSources} onClick={() => setShowSources((v) => !v)}><BookIcon /><span className="tool-label">Sources</span></button>
+        <button type="button" className={`tool${showPanel ? ' active' : ''}`} title={showPanel ? 'Hide the side panel' : 'Show comments, AI and history'} aria-label="Side panel" aria-pressed={showPanel} onClick={() => setShowPanel((v) => !v)}><PanelIcon />{!showPanel && openCount > 0 && <span className="count">{openCount}</span>}</button>
       </div>
-      {hint && <div className="banner info">{hint}</div>}
+    </>
+  );
+  const notices = (
+    <div className="doc-notices">
+      {hint && <div className="banner info">{hint} <button type="button" className="link small" onClick={() => setHint(null)}>Dismiss</button></div>}
       {state?.status === 'denied' && (
         <div className="banner bad" role="alert">
           <strong>Not saved.</strong> {state.error} The text below is only in this tab. Copy anything you need now.{' '}
@@ -273,8 +308,51 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
       )}
       {state?.error && state.status !== 'denied' && <div className="banner warn">{state.error}</div>}
       <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} />
+    </div>
+  );
+  const offlineToggle = (label) => (
+    <label className={`toggle-chip${live.forcedOffline ? ' on' : ''}`} title="Demo: disconnect this tab to type offline, then reconnect">
+      <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> {label}
+    </label>
+  );
+  return (
+    <>
+      <DocHeader
+        {...headInfo}
+        status={(
+          <>
+            <SaveStatus state={state} />
+            {state?.lastSavedSeq != null && <span className="doc-version">Version {state.lastSavedSeq}</span>}
+            {!canEdit && <span className="badge">Read only</span>}
+            {live.forcedOffline && offlineToggle('Work offline')}
+            <Presence users={live.users} me={user?.id} />
+          </>
+        )}
+        actions={(
+          <>
+            <ReviewRequest documentId={documentId} branches={headInfo.branches} mainBranchId={headInfo.doc.mainBranchId} branchId={branchId} canRequest={permissions.includes('request_review')} />
+            {canEdit && (
+              <button
+                className="btn small primary"
+                disabled={state?.status !== 'saved'}
+                title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note'}
+                onClick={saveVersion}
+              >Save version</button>
+            )}
+          </>
+        )}
+        menu={(
+          <>
+            <a className="more-item" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
+            <p className="more-hint">Keeps text, headings, lists, bold, italic and Hindi. Fonts, margins and page breaks may differ.</p>
+            {canEdit && offlineToggle('Work offline')}
+            {live.lastRemote && <div className="more-note">Last update from {live.lastRemote.by}{live.lastRemote.latencyMs != null ? ` (${live.lastRemote.latencyMs} ms)` : ''}</div>}
+          </>
+        )}
+      />
+      <OpenReviews documentId={documentId} branchId={branchId} />
       <CitationOpener.Provider value={openCitation}>
-        <div className={`doc-3col ${showSources ? '' : 'no-sources'}`}>
+        <div className="doc-work">
           {showSources && (
             <aside className="doc-col sources-col" aria-label="Sources">
               <SourcesPane matterId={matterId} defaultFileId={originFileId} target={citeTarget} onClearTarget={() => setCiteTarget(null)} />
@@ -293,16 +371,19 @@ function BranchEditor({ documentId, branchId, matterId, permissions, originFileI
               marks={marks}
               peers={peers}
               onFocusBlock={live.focus}
+              tools={tools}
+              notices={notices}
               onBlockClick={(blockId) => {
                 const c = comments.find((x) => x.blockId === blockId && x.status === 'open');
-                if (c) setActiveId(c.id);
+                if (!c) return;
+                setActiveId(c.id);
+                if (!showPanel) openPanel('comments');
               }}
             />
-            <p className="muted small export-note">Word export keeps text, headings, bulleted and numbered lists, bold, italic and Hindi. Fonts, margins and page breaks may differ.</p>
           </div>
-          <aside className="doc-col side-col">
+          <aside className="doc-col side-col" aria-label="Side panel" hidden={!showPanel}>
             <div className="tabs">
-              {[['comments', `Comments (${openCount})`], ['review', 'Review table'], ['references', 'References'], ['ai', 'AI'], ['history', 'History']].map(([key, label]) => (
+              {[['comments', openCount ? `Comments (${openCount})` : 'Comments'], ['review', 'Review table'], ['references', 'References'], ['ai', 'AI'], ['history', 'History']].map(([key, label]) => (
                 <a key={key} href={`#${key}`} className={side === key ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide(key); }}>{label}</a>
               ))}
             </div>
@@ -353,12 +434,10 @@ function Presence({ users, me }) {
   if (!list.length) return null;
   return (
     <span className="presence small" aria-label="Online on this draft">
-      <span className="presence-label">Online</span>
-      {list.map((u) => (
-        <span key={u.userId} className="peer" style={{ '--peer-color': u.color }} title={u.name}>
-          <span className="peer-dot" aria-hidden="true" />{u.name.split(' ')[0]}{u.userId === me ? ' (you)' : ''}
-        </span>
-      ))}
+      {list.map((u) => {
+        const name = `${u.name}${u.userId === me ? ' (you)' : ''}`;
+        return <span key={u.userId} className="peer" style={{ '--peer-color': u.color }} title={`${name} is on this draft`} role="img" aria-label={name}>{initials(u.name)}</span>;
+      })}
     </span>
   );
 }
@@ -413,50 +492,74 @@ function UnsentWork({ documentId }) {
   );
 }
 
-// Review requests of this document + "Request review" for the current branch.
-function ReviewsStrip({ documentId, branches, mainBranchId, branchId, canRequest }) {
-  const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['doc-reviews', documentId, branchId], queryFn: () => api.get(`/documents/${documentId}/reviews${qs({ source: branchId })}`) });
-  const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState('');
-  const [title, setTitle] = useState('');
-  const [error, setError] = useState(null);
-  // Only branches this one has something new for ("main" first); the server checks again.
-  const nothing = q.data?.nothingToMerge || {};
-  const others = branches.filter((b) => b.id !== branchId).sort((a, b) => (b.id === mainBranchId) - (a.id === mainBranchId));
-  const targets = others.filter((b) => !nothing[b.id]);
-  const upToDate = others[0] && nothing[others[0].id] ? others[0] : null;
+// Review requests of this document, and the branches this one has nothing new for.
+function useDocReviews(documentId, branchId) {
+  return useQuery({ queryKey: ['doc-reviews', documentId, branchId], queryFn: () => api.get(`/documents/${documentId}/reviews${qs({ source: branchId })}`) });
+}
+
+function OpenReviews({ documentId, branchId }) {
+  const q = useDocReviews(documentId, branchId);
   const reviews = (q.data?.reviews || []).filter((r) => r.state !== 'merged').slice(0, 5);
+  if (!reviews.length) return null;
   return (
-    <div className="row small reviews-strip">
+    <div className="reviews-strip small">
+      <span className="muted">Open reviews</span>
       {reviews.map((r) => (
         <Link key={r.id} to={`/reviews/${r.id}`} className="review-chip">
           {r.title} <span className={`badge state-${r.state}`}>{r.state.replace('_', ' ')}</span> <span className="muted">{r.source_name} → {r.target_name}</span>
         </Link>
       ))}
-      {upToDate && (nothing[upToDate.id] === 'merged'
-        ? <span className="badge ok">✔ Already merged into {upToDate.name}</span>
-        : <span className="muted">No new changes to merge into {upToDate.name}</span>)}
-      {canRequest && !q.isLoading && targets.length > 0 && !open && <button className="btn small" onClick={() => { setOpen(true); setTarget(targets[0].id); }}>⇢ Request review of this branch</button>}
-      {open && (
-        <form
-          className="row"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError(null);
-            try {
-              const r = await api.post(`/documents/${documentId}/reviews`, { sourceBranchId: branchId, targetBranchId: target, title });
-              navigate(`/reviews/${r.id}`);
-            } catch (err) { setError(err.message); }
-          }}
-        >
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Review title" aria-label="Review title" required />
-          <label>merge into <select value={target} onChange={(e) => setTarget(e.target.value)}>{targets.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}</select></label>
-          <button className="btn small primary" disabled={!title.trim()}>Request review</button>
-          <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
-          {error && <span className="error">{error}</span>}
-        </form>
-      )}
     </div>
+  );
+}
+
+// "Request review" for the current branch, or why there is nothing to merge.
+function ReviewRequest({ documentId, branches, mainBranchId, branchId, canRequest }) {
+  const navigate = useNavigate();
+  const q = useDocReviews(documentId, branchId);
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState('');
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState(null);
+  useDismiss(ref, open, () => setOpen(false));
+  // Only branches this one has something new for ("main" first); the server checks again.
+  const nothing = q.data?.nothingToMerge || {};
+  const others = branches.filter((b) => b.id !== branchId).sort((a, b) => (b.id === mainBranchId) - (a.id === mainBranchId));
+  const targets = others.filter((b) => !nothing[b.id]);
+  const upToDate = others[0] && nothing[others[0].id] ? others[0] : null;
+  return (
+    <>
+      {upToDate && (nothing[upToDate.id] === 'merged'
+        ? <span className="badge ok merge-state">✔ Already merged into {upToDate.name}</span>
+        : <span className="muted small merge-state">No new changes to merge into {upToDate.name}</span>)}
+      {canRequest && !q.isLoading && targets.length > 0 && (
+        <div className="popover-anchor" ref={ref}>
+          <button type="button" className="btn small" aria-expanded={open} title="Request review of this branch" onClick={() => { setOpen(!open); setTarget(targets[0].id); setError(null); }}>⇢ Request review</button>
+          {open && (
+            <form
+              className="popover review-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                try {
+                  const r = await api.post(`/documents/${documentId}/reviews`, { sourceBranchId: branchId, targetBranchId: target, title });
+                  navigate(`/reviews/${r.id}`);
+                } catch (err) { setError(err.message); }
+              }}
+            >
+              <strong>Request review of this branch</strong>
+              <label>Title<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Raise the liability cap" aria-label="Review title" required /></label>
+              <label>Merge into<select value={target} onChange={(e) => setTarget(e.target.value)}>{targets.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}</select></label>
+              {error && <div className="error small">{error}</div>}
+              <div className="row">
+                <button className="btn small primary" disabled={!title.trim()}>Request review</button>
+                <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+    </>
   );
 }

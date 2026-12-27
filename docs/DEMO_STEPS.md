@@ -34,14 +34,14 @@ button for each test account.
 
 ## Task 2 — Editor tied to its sources  (`documents.test.js`, `comments.test.js`, `findings.test.js`)
 
-1. As **Arjun** → *Sahyadri* → **Overview** → *Sahyadri acquisition agreement*. Note the **import report** above the editor (what Word features were not imported).
-2. Use the toolbar: heading, bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
-3. **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
+1. As **Arjun** → *Sahyadri* → **Overview** → *Sahyadri acquisition agreement*. Open the **⋯** menu for the **import report** (what Word features were not imported).
+2. Use the toolbar: style list (Title, Heading, Sub-heading, Normal text), bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
+3. **⋯** → **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
 4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.
-5. The document page has three columns: **Sources** on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file), the **draft** in the middle, and **Comments / Review table / References / History** on the right. **Hide sources** gives the draft more room.
+5. The draft fills the page. **Sources** in the toolbar opens the case files on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file). The panel on the right has **Comments / Review table / References / AI / History**; the last toolbar button hides or shows it.
 6. **Comments** (as **Kabir**, the invited reviewer):
-   - Click in a paragraph → **💬 Comment** → comment on the whole paragraph.
-   - Select a few words → **💬 Comment** → comment on just that passage.
+   - Click in a paragraph → **Comment** → comment on the whole paragraph.
+   - Select a few words → **Comment** → comment on just that passage.
    - **✔ Resolve** a comment, then **↺ Reopen** it. Each comment shows its version and location.
 7. **Review table** (case tab **Review table**): tick the source files 01 and 02:
    - Effective date: *15 June 2027* (01) vs *1 July 2027* (02, proposed) → **Different values — needs review**.
@@ -60,28 +60,28 @@ button for each test account.
 1. **Arjun** and **Nisha** (two windows) open the same agreement on branch **main**. Each sees the other in the presence list, with the paragraph they are in.
 2. Arjun types → Nisha sees it within a moment, and the status shows **✔ Saved** only after the server confirmed.
 3. **Same sentence offline, both orders:**
-   - Both tick **Work offline**.
+   - Both open **⋯** and tick **Work offline**. It then also shows in the header, where it can be unticked.
    - Arjun changes the cap to `INR 4,000,000` and Nisha to `INR 5,000,000`, in the same sentence. Maya (third window, online) edits a different clause.
    - Untick **Work offline** for Arjun first, then Nisha. The first saved wording stays; Nisha sees a **conflict** with both texts. Nothing is lost.
    - Choose **Keep saved version**, use the other wording, or **Use this wording** (custom), with a reason.
    - Repeat after `npm run seed`, reconnecting Nisha first.
 4. **Different words of the same sentence** offline (e.g. Arjun changes the date, Nisha the amount in another part) → combined automatically.
-5. **Unsent work survives a reload:** tick **Work offline**, type, reload the tab → the text is still there and is sent when you untick.
+5. **Unsent work survives a reload:** **⋯** → tick **Work offline**, type, reload the tab → the text is still there and is sent when you untick.
 6. **Restart:** after **✔ Saved**, stop the server (`Ctrl+C`) and run `npm run dev` again → the edit is there. The "lost reply + retry" case is covered by `restart.test.js` and `documents.test.js`: the same batch id is saved once.
-7. **Access removed while offline:** Nisha ticks **Work offline** and types. Maya removes Nisha (Team tab). Nisha unticks **Work offline** → *"Not saved — your access to this case was removed"*, her text stays visible, and nothing is saved.
+7. **Access removed while offline:** Nisha ticks **⋯** → **Work offline** and types. Maya removes Nisha (Team tab). Nisha unticks **Work offline** → *"Not saved — your access to this case was removed"*, her text stays visible, and nothing is saved.
 8. **Latency:** `npm run measure:latency` (with `npm run dev` running) prints median and p95 edit-to-display time.
 
 ## Task 4 — Revisions, review and merge  (`history.test.js`, `merge.test.js`, `restart.test.js`)
 
 1. **Versions:**
-   - As Arjun, **💾 Save version** with a note ("draft 1"). Change the cap and save "draft 2".
+   - As Arjun, **Save version** with a note ("draft 1"). Change the cap and save "draft 2".
    - Right-hand **History** → **Restore as new version** on draft 1 → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
 2. **Compare:** in **History** tick any two versions → **Compare selected** → changed words, moved, added and removed paragraphs.
 3. **Branches:**
    - In **History** on the saved version → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).
    - Pick each branch in the branch selector. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **main** is unchanged.
 4. **Review:**
-   - On Nisha's branch → **⇢ Request review of this branch** → merge into `main` → **Request review** → the review page opens.
+   - On Nisha's branch → **⇢ Request review** → merge into `main` → **Request review** → the review page opens.
    - Kabir adds a review comment, or **Request changes**.
 5. **Merge preview:**
    - **Prepare merge preview** → it shows **"Shared starting version used"** and each clause.
@@ -102,7 +102,7 @@ reply may change a draft is real and does not depend on the reply. Each request 
 number of times, so you can make replies late, duplicate or out of order.
 
 **How to ask:** as **Arjun**, open the Sahyadri agreement and wait for **✔ Saved**. Select words
-inside one paragraph and press **✨ Rewrite with AI**. The right-hand **AI** tab opens with:
+inside one paragraph and press **Rewrite with AI**. The right-hand **AI** tab opens with:
 - the selected words and the instruction;
 - the case instructions to send (each with its source file and paragraph);
 - the service (`external-api` is shown as not allowed);
@@ -137,7 +137,7 @@ Then press **Send request**.
 8. **FAILED:** choose **FAILED** → Send → the card shows **Failed** with a clear message, and the draft is unchanged. **↻ Retry** → attempt 2 works.
 9. **Services:** choose service **external-api** → Send → refused: *"The service … is not allowed to receive case information"*. Only services in `AI_ALLOWED_SERVICES` may receive case data, and only the selected words, the instruction and the ticked case instructions are sent.
 10. **Case instructions** are kept per case. Leena (Malabar) sees only her case's instruction. **Correct** raises the version; **Delete** removes it from new requests.
-11. **Roles:** Kabir (invited reviewer) can read the AI tab but has no **✨ Rewrite with AI**, Accept or Undo. Leena gets "Not found" for everything in the Sahyadri case.
+11. **Roles:** Kabir (invited reviewer) can read the AI tab but has no **Rewrite with AI**, Accept or Undo. Leena gets "Not found" for everything in the Sahyadri case.
 12. **Restart:** an automatic request that was running when the server stopped is shown as **Failed — interrupted by a server restart**, and **Retry** works. Held replies can still be delivered after a restart.
 
 ## Connected check (page 12) — one sequence

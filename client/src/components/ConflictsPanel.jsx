@@ -10,10 +10,10 @@ const kindOf = (c) => (!c.current ? 'Edited a paragraph that someone else delete
 export default function ConflictsPanel({ conflicts, canResolve, onResolved }) {
   if (!conflicts.length) return null;
   return (
-    <div className="banner warn conflicts-panel" role="region" aria-label="Edit conflicts">
-      <strong>{conflicts.length} edit conflict{conflicts.length === 1 ? '' : 's'} on this draft</strong> — both versions are kept until someone decides.
+    <details open className="banner warn conflicts-panel" role="region" aria-label="Edit conflicts">
+      <summary><strong>{conflicts.length} edit conflict{conflicts.length === 1 ? '' : 's'} on this draft</strong> — both versions are kept until someone decides.</summary>
       {conflicts.map((c) => <Conflict key={c.id} c={c} canResolve={canResolve} onResolved={onResolved} />)}
-    </div>
+    </details>
   );
 }
 

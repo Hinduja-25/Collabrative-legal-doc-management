@@ -23,6 +23,9 @@ function ago(d) {
 }
 const When = ({ at }) => <time dateTime={at} title={fmtDate(at)}>{ago(at)}</time>;
 
+const mainFirst = (d) => [...d.branches].sort((a, b) => (b.id === d.main_branch_id) - (a.id === d.main_branch_id));
+const lastChange = (d) => d.branches.map((b) => b.head_at).sort((a, b) => new Date(b) - new Date(a))[0];
+
 function Stat({ label, value, sub, to, kind }) {
   const cls = `stat-tile${kind ? ` status-${kind}` : ''}`;
   const body = (
@@ -92,28 +95,30 @@ export default function DocumentsPanel({ ctx }) {
             <ul className="plain doc-list">
               {documents.map((d) => (
                 <li key={d.id} className="doc-item">
-                  <span className="doc-icon"><DocIcon size={22} /></span>
-                  <div className="doc-body">
-                    <div className="doc-title-row">
+                  <div className="doc-title-row">
+                    <span className="doc-icon"><DocIcon size={20} /></span>
+                    <div className="doc-name">
                       <Link className="doc-title" to={`/documents/${d.id}`}>{d.title}</Link>
-                      <Link className="btn small doc-open" to={`/documents/${d.id}`}>Open <ArrowIcon size={13} /></Link>
+                      <small className="muted">{d.branches.length} {d.branches.length === 1 ? 'draft' : 'drafts'} · last change <When at={lastChange(d)} /></small>
                     </div>
-                    <ul className="plain branch-list">
-                      {d.branches.map((b) => {
-                        const r = reviewOf.get(`${d.id}:${b.name}`);
-                        return (
-                          <li key={b.id} className="branch-row">
-                            <Link className={`branch-chip${b.id === d.main_branch_id ? ' main' : ''}`} to={`/documents/${d.id}?branch=${b.id}`}>⎇ {b.name}</Link>
-                            <span className="branch-ver" title="Latest saved version">v{b.head_seq}</span>
-                            <small className="muted branch-meta">
-                              <When at={b.head_at} />{b.created_by_name ? ` · by ${b.created_by_name}` : ''}
-                            </small>
-                            {r && <Link className={`badge state-${r.state}`} to={`/reviews/${r.id}`} title={r.title}>{STATE_LABEL[r.state]}</Link>}
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <Link className="btn small doc-open" to={`/documents/${d.id}`} aria-label={`Open ${d.title}`}>Open <ArrowIcon size={13} /></Link>
                   </div>
+                  <ul className="plain branch-list" aria-label={`Drafts of ${d.title}`}>
+                    {mainFirst(d).map((b) => {
+                      const r = reviewOf.get(`${d.id}:${b.name}`);
+                      return (
+                        <li key={b.id} className="branch-row">
+                          <span className="branch-name">
+                            <Link className={`branch-chip${b.id === d.main_branch_id ? ' main' : ''}`} to={`/documents/${d.id}?branch=${b.id}`} title={b.name}>⎇ {b.name}</Link>
+                            {r && <Link className={`badge state-${r.state}`} to={`/reviews/${r.id}`} title={r.title}>{STATE_LABEL[r.state]}</Link>}
+                          </span>
+                          <span className="branch-ver" title="Latest saved version">v{b.head_seq}</span>
+                          <small className="muted branch-by" title={b.created_by_name}>{b.created_by_name ? `Created by ${b.created_by_name}` : ''}</small>
+                          <small className="muted branch-when">Updated <When at={b.head_at} /></small>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </li>
               ))}
             </ul>

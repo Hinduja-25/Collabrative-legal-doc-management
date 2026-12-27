@@ -20,7 +20,7 @@ export default function CommentsPanel({ branchId, comments, canComment, draft, s
   return (
     <div className="comments-panel">
       {draft && <NewComment branchId={branchId} draft={draft} onCancel={() => setDraft(null)} onSaved={(c) => { setDraft(null); onChanged(c); }} />}
-      {!draft && canComment && <p className="muted small">Select words in the draft (or click a paragraph) and press <b>💬 Comment</b>.</p>}
+      {!draft && canComment && <p className="muted small">Select words in the draft (or click a paragraph) and press <b>Comment</b>.</p>}
       {orphaned.length > 0 && (
         <section>
           <h4 className="bad-text">Needs review — paragraph deleted ({orphaned.length})</h4>

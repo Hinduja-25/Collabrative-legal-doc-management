@@ -54,6 +54,16 @@ export const FileIcon = icon(<><path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1
 export const DocIcon = icon(<><path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8L14 3.5Z" /><path d="M14 3.5V8h4.5" /><path d="M8.5 12.5h7M8.5 16h5" /></>);
 export const SearchIcon = icon(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>);
 export const FolderIcon = icon(<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2.2H19A1.5 1.5 0 0 1 20.5 9.2V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17V7Z" />);
+export const CommentIcon = icon(<path d="M20 11.5a7 7 0 0 1-7 7H9l-4.5 2.5 1-4A7 7 0 0 1 11 4.5h2a7 7 0 0 1 7 7Z" />);
+export const SparkIcon = icon(<><path d="m11 4 1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8L11 4Z" /><path d="M18.5 16v4M16.5 18h4" /></>);
+export const BookIcon = icon(<><path d="M12 6.5C10 5 7 4.8 4 5.5v13c3-.7 6-.5 8 1 2-1.5 5-1.7 8-1v-13c-3-.7-6-.5-8 1Z" /><path d="M12 6.5v13" /></>);
+export const PanelIcon = icon(<><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M14.5 5v14" /></>);
+export const BulletsIcon = icon(<><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" /><path d="M5 6.5h.01M5 12h.01M5 17.5h.01" strokeWidth="3" /></>);
+export const NumbersIcon = icon(<><path d="M10 6.5h10M10 12h10M10 17.5h10" /><path d="M4.5 5 6 4v5M4.3 15.4c.4-1.200 2.700-1 2.500.5-.1.900-1.500 1.700-2.500 3.100h2.700" strokeWidth="1.500" /></>);
+export const UndoIcon = icon(<><path d="M8.5 5 4 9.500l4.500 4.500" /><path d="M4 9.500h10a5 5 0 0 1 0 10h-3" /></>);
+export const RedoIcon = icon(<><path d="M15.500 5 20 9.500 15.500 14" /><path d="M20 9.500H10a5 5 0 0 0 0 10h3" /></>);
+export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
+export const DownIcon = icon(<path d="M12 5v14M6 13l6 6 6-6" />);
 
 // A small person badge with initials.
 export function Avatar({ name, small = true }) {
