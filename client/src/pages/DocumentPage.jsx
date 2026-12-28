@@ -20,6 +20,7 @@ import ReviewTablePanel, { CitationOpener } from '../components/ReviewTablePanel
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
 import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
+import PanelResizer from '../components/PanelResizer.jsx';
 import CompareView from '../components/CompareView.jsx';
 import AiPanel from '../components/AiPanel.jsx';
 
@@ -79,7 +80,7 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
   return (
     <header className="doc-head">
       <div className="doc-head-main">
-        <Link className="crumb" to={`/cases/${matter.id}`} title={`${matter.name} · ${matter.client_name}`}>← {matter.name}</Link>
+        <Link className="crumb" to={`/cases/${matter.id}`} title={`${matter.name} · ${matter.client_name}`}>← Back to workspace</Link>
         <h1 className="doc-page-title" title={doc.title}>{doc.title}</h1>
       </div>
       <label className="draft-pick">
@@ -358,6 +359,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
               <SourcesPane matterId={matterId} defaultFileId={originFileId} target={citeTarget} onClearTarget={() => setCiteTarget(null)} canImport={canEdit} />
             </aside>
           )}
+          {showSources && <PanelResizer panel="sources" />}
           <div className="doc-col editor-col">
             <DocEditor
               ref={editorRef}
@@ -381,6 +383,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
               }}
             />
           </div>
+          {showPanel && <PanelResizer panel="side" />}
           <aside className="doc-col side-col" aria-label="Side panel" hidden={!showPanel}>
             <div className="tabs">
               {[['comments', openCount ? `Comments (${openCount})` : 'Comments'], ['review', 'Review table'], ['references', 'References'], ['ai', 'AI'], ['history', 'History']].map(([key, label]) => (
@@ -399,7 +402,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
                 onChanged={refreshComments}
               />
             )}
-            {side === 'review' && <ReviewTablePanel ctx={{ matterId, permissions }} compact />}
+            {side === 'review' && <ReviewTablePanel ctx={{ matterId, permissions }} compact firstFileId={originFileId} />}
             {side === 'ai' && (
               <AiPanel
                 branchId={branch.id}

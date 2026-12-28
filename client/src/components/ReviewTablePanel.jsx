@@ -53,35 +53,49 @@ export function Citation({ matterId, c }) {
   );
 }
 
+// Two to compare at the start: the file the document came from (if any) and the
+// first files in use, then drafts when the case has fewer than two files.
+function firstPick(choices, firstFileId) {
+  const { sources = [], drafts = [] } = choices || {};
+  const rank = (s) => (s.id === firstFileId ? 0 : s.status === 'active' ? 1 : 2);
+  const files = [...sources].sort((a, b) => rank(a) - rank(b)).slice(0, 2).map((s) => s.id);
+  return { files, branches: drafts.slice(0, 2 - files.length).map((d) => d.id) };
+}
+
 const STATUS_KIND = { different: 'bad', unknown: 'warn', proposed_only: 'warn', consistent: 'ok' };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // compact: one column for the narrow side panel next to a draft.
-export default function ReviewTablePanel({ ctx, compact = false }) {
+// firstFileId: the file the open document came from, ticked at the start.
+export default function ReviewTablePanel({ ctx, compact = false, firstFileId }) {
   const qc = useQueryClient();
-  const [fileIds, setFileIds] = useState(null); // null = all sources
-  const [branchIds, setBranchIds] = useState(null);
+  const [picked, setPicked] = useState(null); // { files, branches }, null = not chosen yet
   const [reading, setReading] = useState(null);
-  const key = ['review-table', ctx.matterId, fileIds, branchIds];
+  const load = (files, branches) => api.get(`/matters/${ctx.matterId}/review-table${qs({ files: files.join(',') || '-', branches: branches.join(',') || '-' })}`);
+  // What can be compared, without any values. Two are ticked at the start.
+  const choices = useQuery({ queryKey: ['review-table', ctx.matterId, 'choices'], queryFn: () => load([], []) });
+  const { files: selFiles, branches: selBranches } = picked || firstPick(choices.data, firstFileId);
   const q = useQuery({
-    queryKey: key,
-    queryFn: () => api.get(`/matters/${ctx.matterId}/review-table${qs({ files: fileIds ? fileIds.join(',') || '-' : undefined, branches: branchIds ? branchIds.join(',') || '-' : undefined })}`),
+    queryKey: ['review-table', ctx.matterId, selFiles, selBranches],
+    queryFn: () => load(selFiles, selBranches),
+    enabled: !!choices.data,
     placeholderData: (prev) => prev, // keep the table on screen while a new selection loads
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['review-table', ctx.matterId] });
   const canCorrect = can(ctx.permissions, 'correct_finding');
-  if (q.isLoading) return <p className="muted">Loading…</p>;
+  if (choices.error) return <div className="banner bad" role="alert">{choices.error.message}</div>;
+  if (!choices.data || q.isLoading) return <p className="muted">Loading…</p>;
   if (q.error) return <div className="banner bad" role="alert">{q.error.message}</div>;
   const { fields, sources, drafts, needsReview } = q.data;
-  const selFiles = fileIds || sources.map((s) => s.id);
-  const selBranches = branchIds || drafts.map((d) => d.id);
-  const toggle = (list, setList, all, id) => {
-    const cur = list || all;
-    setList(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
-  };
+  const flip = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const readValues = async (id) => {
     setReading(id);
-    try { await api.post(`/branches/${id}/findings`); refresh(); } finally { setReading(null); }
+    try { 
+      await api.post(`/branches/${id}/findings`);
+      // Tick the draft, so the values just read are shown.
+      if (!selBranches.includes(id)) setPicked({ files: selFiles, branches: [...selBranches, id] });
+      refresh();
+    } finally { setReading(null); }
   };
   const nothingPicked = !selFiles.length && !selBranches.length;
   const jump = (field) => document.getElementById(`field-${field}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -112,20 +126,14 @@ export default function ReviewTablePanel({ ctx, compact = false }) {
         </div>
       )}
 
-      <details className="card rt-sources" open>
-        <summary>
-          <strong>{compact ? 'Compare these documents' : 'Sources reviewed'}</strong>{' '}
-          <span className="muted small">({selFiles.length} files, {selBranches.length} drafts)</span>
-        </summary>
-        <div className="rt-pick-group">
-          <div className="rt-pick-head">
-            <span className="section-label">Source files</span>
-            <span className="muted small">{selFiles.length} of {sources.length}</span>
-          </div>
+      <section className="card rt-sources">
+        <strong>Compare these documents</strong>
+        <details className="rt-pick-group">
+          <summary>Source files <span className="muted">{selFiles.length} of {sources.length} ticked</span></summary>
           <div className="source-picks">
             {sources.map((s) => (
               <label key={s.id} className={`pick${selFiles.includes(s.id) ? ' on' : ''}`}>
-                <input type="checkbox" checked={selFiles.includes(s.id)} onChange={() => toggle(fileIds, setFileIds, sources.map((x) => x.id), s.id)} />
+                <input type="checkbox" checked={selFiles.includes(s.id)} onChange={() => setPicked({ files: flip(selFiles, s.id), branches: selBranches })} />
                 <span className="pick-icon" aria-hidden="true"><FileIcon size={15} /></span>
                 <span className="pick-name">{s.name}{s.source_revision ? ` (v${s.source_revision})` : ''}</span>
                 {s.status === 'superseded' && <span className="badge warn">Older version</span>}
@@ -133,18 +141,15 @@ export default function ReviewTablePanel({ ctx, compact = false }) {
               </label>
             ))}
           </div>
-        </div>
+        </details>
         {drafts.length > 0 && (
-          <div className="rt-pick-group">
-            <div className="rt-pick-head">
-              <span className="section-label">Drafts</span>
-              <span className="muted small">{selBranches.length} of {drafts.length}</span>
-            </div>
+          <details className="rt-pick-group">
+            <summary>Drafts <span className="muted">{selBranches.length} of {drafts.length} ticked</span></summary>
             <div className="source-picks">
               {drafts.map((d) => (
                 <div key={d.id} className={`pick draft${selBranches.includes(d.id) ? ' on' : ''}`}>
                   <label>
-                    <input type="checkbox" checked={selBranches.includes(d.id)} onChange={() => toggle(branchIds, setBranchIds, drafts.map((x) => x.id), d.id)} />
+                    <input type="checkbox" checked={selBranches.includes(d.id)} onChange={() => setPicked({ files: selFiles, branches: flip(selBranches, d.id) })} />
                     <span className="pick-icon" aria-hidden="true"><DocIcon size={15} /></span>
                     <span className="pick-name">Draft: {d.title} <span className="branch-pill">⎇ {d.name}</span></span>
                   </label>
@@ -160,14 +165,14 @@ export default function ReviewTablePanel({ ctx, compact = false }) {
                 </div>
               ))}
             </div>
-          </div>
+          </details>
         )}
         <div className="rt-pick-actions small">
-          <button type="button" className="link" onClick={() => { setFileIds(null); setBranchIds(null); }}>Select all</button>
-          <button type="button" className="link" onClick={() => { setFileIds([]); setBranchIds([]); }}>Clear</button>
+          <button type="button" className="link" onClick={() => setPicked({ files: sources.map((s) => s.id), branches: drafts.map((d) => d.id) })}>Select all</button>
+          <button type="button" className="link" onClick={() => setPicked({ files: [], branches: [] })}>Clear</button>
           {q.isFetching && <span className="muted">Updating…</span>}
         </div>
-      </details>
+      </section>
 
       {nothingPicked && <div className="banner warn">Tick at least one file or draft to compare.</div>}
 

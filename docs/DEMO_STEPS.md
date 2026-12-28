@@ -43,14 +43,14 @@ button for each test account.
    - Click in a paragraph → **Comment** → comment on the whole paragraph.
    - Select a few words → **Comment** → comment on just that passage.
    - **✔ Resolve** a comment, then **↺ Reopen** it. Each comment shows its version and location.
-7. **Review table** (case tab **Review table**): tick the source files 01 and 02:
+7. **Review table** (case tab **Review table**): open **Source files**; 01 and 02 are ticked at the start:
    - Effective date: *15 June 2027* (01) vs *1 July 2027* (02, proposed) → **Different values — needs review**.
    - Liability cap: *INR 3,000,000* vs *INR 5,000,000* (proposed) → different values.
    - Notice period → **Unknown — not 0 days** (02 says *"No notice period has been agreed."*).
    - Click a citation → the exact sentence is highlighted in that exact file version. On the document page the right-hand **Review table** tab does the same, and the citation opens in the **Sources** column beside the draft (*Cited sentence · v1*).
    - **✎ Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
 8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
-   - Right-hand **Review table** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
+   - Right-hand **Review table** → open **Drafts** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
    - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare** shows the paragraph as *moved*, not deleted and re-added.
    - Delete the commented confidentiality paragraph → the comment is kept and marked **unresolved / needs review**. It is not attached to other text.
    - Case **Files** → on `01_acquisition_agreement_v1.docx` (in the folder *Agreement drafts*) click **More ▾** → **Upload a newer version** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
