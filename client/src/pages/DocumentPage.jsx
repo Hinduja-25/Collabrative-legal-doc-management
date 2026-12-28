@@ -15,6 +15,7 @@ import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
 import ConflictsPanel from '../components/ConflictsPanel.jsx';
 import { outboxForDocument, clearOutbox } from '../editor/outbox.js';
+import { STATE_LABEL, isOpen } from '../components/ReviewsPanel.jsx';
 import SourcesPane from '../components/SourcesPane.jsx';
 import ReviewTablePanel, { CitationOpener } from '../components/ReviewTablePanel.jsx';
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
@@ -83,13 +84,13 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
   return (
     <header className="doc-head">
       <div className="doc-head-main">
-        <Link className="crumb" to={`/cases/${matter.id}`} title={`${matter.name} · ${matter.client_name}`}>← Back to workspace</Link>
+        <BackButton to={`/cases/${matter.id}`} title={`${matter.name}, ${matter.client_name}`}>Back to workspace</BackButton>
         <h1 className="doc-page-title" title={doc.title}>{doc.title}</h1>
       </div>
       <label className="draft-pick">
         <span>Draft</span>
-        <select value={branchId} onChange={(e) => onPickBranch(e.target.value)} aria-label="Branch">
-          {branches.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}
+        <select value={branchId} onChange={(e) => onPickBranch(e.target.value)} aria-label="Draft">
+          {branches.map((b) => <option key={b.id} value={b.id}>{draftName(b.name)}</option>)}
         </select>
       </label>
       {branchTool}
@@ -146,7 +147,7 @@ function ImportReport({ file }) {
 
 const STATUS_TEXT = {
   saved: ['ok', '✔ Saved'],
-  saving: ['info', '… Saving'],
+  saving: ['info', 'Saving…'],
   offline: ['warn', '⚠ Offline', 'Changes are kept in this tab and will be sent when you reconnect'],
   denied: ['bad', '✖ Not saved'],
 };
@@ -175,6 +176,8 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const qc = useQueryClient();
   const editorRef = useRef(null);
   const [state, setState] = useState(null);
+  const review = useReviewTargets(documentId, branchId, headInfo.branches, headInfo.doc.mainBranchId);
+  const [requesting, setRequesting] = useState(false); // the "Request a review" window is open
   const [side, setSide] = useState(useLocation().state?.panel || 'comments');
   const [draft, setDraft] = useState(null);
   const [aiDraft, setAiDraft] = useState(null); // selection to rewrite with AI
@@ -306,6 +309,8 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
     );
   }
   const { branch, head } = q.data;
+  const isMain = branchId === headInfo.doc.mainBranchId;
+  const canRequest = permissions.includes('request_review') && review.targets.length > 0;
   const openCount = comments.filter((c) => c.status === 'open').length;
   const canAi = permissions.includes('ai_request') && canEdit;
   const saveVersion = () => setNaming(true);
@@ -352,20 +357,18 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         status={(
           <>
             <SaveStatus state={state} />
-            {state?.lastSavedSeq != null && (
-              <span
-                className="doc-version"
-                title={state.working ? `Your edits are saved. They become version ${state.lastSavedSeq} when you click Save version, or by themselves after a break of 5 minutes.` : undefined}
-              >{state.working ? `Working copy (v${state.lastSavedSeq})` : `Version ${state.lastSavedSeq}`}</span>
-            )}
-            {!canEdit && <span className="badge">Read only</span>}
+            {state?.working && <span className="doc-version" title="Your edits are safe. Choose Save version to add them to the History, or they are added as an automatic version after a break of 5 minutes.">Not saved as a version yet</span>}
+            {!canEdit && <span className="badge">{canComment ? 'Read and comment only' : 'Read only'}</span>}
             {live.forcedOffline && offlineToggle('Work offline')}
             <Presence users={live.users} me={user?.id} />
           </>
         )}
         actions={(
           <>
-            <ReviewRequest documentId={documentId} branches={headInfo.branches} mainBranchId={headInfo.doc.mainBranchId} branchId={branchId} canRequest={permissions.includes('request_review')} />
+            {!isMain && review.inMain && (review.inMain === 'merged'
+              ? <span className="badge ok merge-state">✔ Already in the main draft</span>
+              : <span className="muted small merge-state">No changes to review yet</span>)}
+            {!isMain && !review.inMain && canRequest && <button type="button" className="btn small" title="Ask a partner to read your changes before they go into the main draft" onClick={() => setRequesting(true)}>Request review</button>}
             {canEdit && (
               <button
                 className="btn small primary"
@@ -378,8 +381,14 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         )}
         menu={(
           <>
-            <a className="more-item" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>⬇ Export Word (.docx)</a>
+            <a className="more-item" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>Download as Word</a>
             <p className="more-hint">Keeps text, headings, lists, bold, italic and Hindi. Fonts, margins and page breaks may differ.</p>
+            {isMain && canRequest && (
+              <>
+                <button type="button" className="link more-item" onClick={() => setRequesting(true)}>Send changes to another draft</button>
+                <p className="more-hint">Asks for a review of the main draft’s changes before they go into that draft.</p>
+              </>
+            )}
             {canEdit && offlineToggle('Work offline')}
             {live.lastRemote && <div className="more-note">Last update from {live.lastRemote.by}{live.lastRemote.latencyMs != null ? ` (${live.lastRemote.latencyMs} ms)` : ''}</div>}
           </>
@@ -462,6 +471,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
           </aside>
         </div>
       </CitationOpener.Provider>
+      {requesting && <RequestReview documentId={documentId} branch={branch} targets={review.targets} reviews={review.reviews} onClose={() => setRequesting(false)} />}
       {naming && (
         <SaveVersion
           branchId={branch.id}
@@ -573,111 +583,85 @@ function useDocReviews(documentId, branchId) {
 
 function OpenReviews({ documentId, branchId }) {
   const q = useDocReviews(documentId, branchId);
-  const reviews = (q.data?.reviews || []).filter((r) => r.state !== 'merged').slice(0, 5);
+  const reviews = (q.data?.reviews || []).filter((r) => isOpen(r.state)).slice(0, 5);
   if (!reviews.length) return null;
   return (
     <div className="reviews-strip small">
       <span className="muted">Open reviews</span>
       {reviews.map((r) => (
-        <Link key={r.id} to={`/reviews/${r.id}`} className="review-chip">
-          {r.title} <span className={`badge state-${r.state}`}>{r.state.replace('_', ' ')}</span> <span className="muted">{r.source_name} → {r.target_name}</span>
+        <Link key={r.id} to={`/reviews/${r.id}`} className="review-chip" title={`Changes from ${draftName(r.source_name)} into ${draftName(r.target_name)}`}>
+          {r.title} <span className={`badge state-${r.state}`}>{STATE_LABEL[r.state] || r.state}</span>
         </Link>
       ))}
     </div>
   );
 }
 
-// "Request review" for the current branch, or why there is nothing to merge.
 // New branch from the draft exactly as it is on the screen, working copy included.
 function NewBranch({ documentId, from, getEngine, onCreated }) {
   const qc = useQueryClient();
-  const ref = useRef(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  useDismiss(ref, open, () => setOpen(false));
-  const create = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const engine = getEngine();
-      await sendTyping(engine);
-      if (engine?.status() !== 'saved') throw new Error('Your changes have not reached the server yet. Try again when you see ✔ Saved.');
-      const r = await api.post(`/revisions/${engine.head.id}/branches`, { name: name.trim() });
-      await qc.invalidateQueries({ queryKey: ['document', documentId] }); // the draft list must have it before it opens
-      onCreated(r.branchId);
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
+  const close = () => { setOpen(false); setName(''); };
+  const create = async () => {
+    const engine = getEngine();
+    await sendTyping(engine);
+    if (engine?.status() !== 'saved') throw new Error('Your changes have not reached the server yet. Try again when you see ✔ Saved.');
+    const r = await api.post(`/revisions/${engine.head.id}/branches`, { name: name.trim() });
+    await qc.invalidateQueries({ queryKey: ['document', documentId] }); // the draft list must have it before it opens
+    onCreated(r.branchId);
   };
   return (
-    <div className="popover-anchor new-branch" ref={ref}>
-      <button type="button" className="btn small" aria-expanded={open} title="Create a separate draft from the current text" onClick={() => { setOpen(!open); setName(''); setError(null); }}>+ New branch</button>
+    <>
+      <button type="button" className="btn small new-branch" title="Make a separate draft from the text you see now" onClick={() => setOpen(true)}>+ New branch</button>
       {open && (
-        <form className="popover review-form" onSubmit={create}>
-          <strong>New branch from {from}</strong>
-          <p className="muted small">Starts with the text you see now, including edits not yet saved as a version. Changes there do not affect {from} until you merge.</p>
-          <label>Branch name<input autoFocus maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. liability-cap-change" aria-label="Branch name" required /></label>
-          {error && <div className="error small" role="alert">{error}</div>}
-          <div className="row">
-            <button className="btn small primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create branch'}</button>
-            <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
-          </div>
-        </form>
+        <Window title="New branch" onClose={close}>
+          <Form submit="Create branch" ready={!!name.trim()} onBack={close} onSubmit={create}>
+            <p>A separate draft that starts with the text you see now. Changes there do not affect {from === 'main' ? 'the main draft' : `“${from}”`} until you merge.</p>
+            <label className="pop-field">Branch name<input autoFocus maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Higher liability cap" /></label>
+          </Form>
+        </Window>
       )}
-    </div>
+    </>
   );
 }
 
-function ReviewRequest({ documentId, branches, mainBranchId, branchId, canRequest }) {
-  const navigate = useNavigate();
+// The drafts this one has something new for, the main draft first; the server
+// checks again. inMain: why nothing is new for the main draft, if so.
+function useReviewTargets(documentId, branchId, branches, mainBranchId) {
   const q = useDocReviews(documentId, branchId);
-  const ref = useRef(null);
-  const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState('');
-  const [title, setTitle] = useState('');
-  const [error, setError] = useState(null);
-  useDismiss(ref, open, () => setOpen(false));
-  // Only branches this one has something new for ("main" first); the server checks again.
   const nothing = q.data?.nothingToMerge || {};
-  const others = branches.filter((b) => b.id !== branchId).sort((a, b) => (b.id === mainBranchId) - (a.id === mainBranchId));
-  const targets = others.filter((b) => !nothing[b.id]);
-  const upToDate = others[0] && nothing[others[0].id] ? others[0] : null;
+  const targets = !q.data ? [] : branches.filter((b) => b.id !== branchId && !nothing[b.id]).sort((a, b) => (b.id === mainBranchId) - (a.id === mainBranchId));
+  return { targets, inMain: nothing[mainBranchId], reviews: q.data?.reviews || [] };
+}
+
+function RequestReview({ documentId, branch, targets, reviews, onClose }) {
+  const navigate = useNavigate();
+  const [targetId, setTargetId] = useState('');
+  const [title, setTitle] = useState('');
+  const target = targets.find((b) => b.id === targetId) || targets[0];
+  // Only one open request is allowed for the same draft and destination.
+  const already = target && reviews.find((r) => isOpen(r.state) && r.source_name === branch.name && r.target_name === target.name);
   return (
-    <>
-      {upToDate && (nothing[upToDate.id] === 'merged'
-        ? <span className="badge ok merge-state">✔ Already merged into {upToDate.name}</span>
-        : <span className="muted small merge-state">No new changes to merge into {upToDate.name}</span>)}
-      {canRequest && !q.isLoading && targets.length > 0 && (
-        <div className="popover-anchor" ref={ref}>
-          <button type="button" className="btn small" aria-expanded={open} title="Request review of this branch" onClick={() => { setOpen(!open); setTarget(targets[0].id); setError(null); }}>⇢ Request review</button>
-          {open && (
-            <form
-              className="popover review-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setError(null);
-                try {
-                  const r = await api.post(`/documents/${documentId}/reviews`, { sourceBranchId: branchId, targetBranchId: target, title });
-                  navigate(`/reviews/${r.id}`);
-                } catch (err) { setError(err.message); }
-              }}
-            >
-              <strong>Request review of this branch</strong>
-              <label>Title<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Raise the liability cap" aria-label="Review title" required /></label>
-              <label>Merge into<select value={target} onChange={(e) => setTarget(e.target.value)}>{targets.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}</select></label>
-              {error && <div className="error small">{error}</div>}
-              <div className="row">
-                <button className="btn small primary" disabled={!title.trim()}>Request review</button>
-                <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-    </>
+    <Window title="Request a review" onClose={onClose}>
+      <Form
+        submit="Request review"
+        ready={!!target && !already && !!title.trim()}
+        onBack={onClose}
+        onSubmit={async () => {
+          const r = await api.post(`/documents/${documentId}/reviews`, { sourceBranchId: branch.id, targetBranchId: target.id, title: title.trim() });
+          navigate(`/reviews/${r.id}`);
+        }}
+      >
+        <p>A partner reads the changes in {branch.name === 'main' ? 'the main draft' : `“${branch.name}”`} and approves them before they are merged.</p>
+        {targets.length > 1 && (
+          <label className="pop-field">Where should the changes go?
+            <select value={target.id} onChange={(e) => setTargetId(e.target.value)}>{targets.map((b) => <option key={b.id} value={b.id}>{draftName(b.name)}</option>)}</select>
+          </label>
+        )}
+        {already ? <p className="people-warning">A review of these changes is already open: <Link to={`/reviews/${already.id}`}>{already.title}</Link></p>
+          : <label className="pop-field">What did you change?<input autoFocus value={title} maxLength={200} placeholder="e.g. Raised the liability cap" onChange={(e) => setTitle(e.target.value)} /></label>}
+      </Form>
+    </Window>
   );
 }

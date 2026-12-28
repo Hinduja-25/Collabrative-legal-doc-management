@@ -36,7 +36,7 @@ button for each test account.
 
 1. As **Arjun** → *Sahyadri* → **Documents** → *Sahyadri acquisition agreement*. Open the **⋯** menu for the **import report** (what Word features were not imported).
 2. Use the toolbar: style list (Title, Heading, Sub-heading, Normal text), bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
-3. **⋯** → **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
+3. **⋯** → **Download as Word** → open in Word: headings, lists, numbering, bold, italic are kept.
 4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.
 5. The draft fills the page. **Sources** in the toolbar opens the case files on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file; **Import into draft** makes a new, separate draft from a Word file). The panel on the right has **Comments / Review table / References / AI / History**; the last toolbar button hides or shows it.
 6. **Comments** (as **Kabir**, the invited reviewer):
@@ -75,16 +75,16 @@ button for each test account.
 
 1. **Versions:**
    - As Arjun, **Save version** with a note ("draft 1"). Change the cap and save "draft 2".
-   - **Working copy:** type a few small changes with pauses, also as Nisha. The number next to **✔ Saved** stays the same, for example *Working copy (v4)*, and **History** says *The latest changes are safe, but not in this list yet*; **Show automatic versions and other drafts too** shows one row naming both editors. **Save version** (or **Ctrl+S**) turns that row into v4; the next edit starts v5.
+   - **Working copy:** type a few small changes with pauses, also as Nisha. The top bar shows **✔ Saved** (on wide screens also *Not saved as a version yet*), and **History** says *The latest changes are safe, but not in this list yet*; **Show automatic versions and other drafts too** shows one row naming both editors. **Save version** (or **Ctrl+S**) turns that row into v4; the next edit starts v5.
    - It also becomes a version by itself after 5 minutes without edits, after 30 minutes of editing, or when someone comments, exports, branches, asks the AI or prepares a merge. **Show automatic versions and other drafts too** in **History** lists these.
    - Right-hand **History** → **More** → **Bring back this version** on draft 1 → **Yes, bring it back** → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
 2. **Compare:** in **History** choose **Compare two versions**, tick any two → **Compare** (for versions of two drafts, first choose **Show automatic versions and other drafts too**) → changed words, moved, added and removed paragraphs.
 3. **Branches:**
    - In **History** on the saved version → **More** → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).
    - Shortcut: **+ New branch** at the top branches from the text on screen, including working copy edits, and opens the new branch.
-   - Pick each branch in the branch selector. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **main** is unchanged.
+   - Pick each branch under **Draft** at the top. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **Main draft** is unchanged.
 4. **Review:**
-   - On Nisha's branch → **⇢ Request review** → merge into `main` → **Request review** → the review page opens.
+   - On Nisha's branch → **Request review** → **Main draft**, say what you changed → **Request review** → the review page opens.
    - Kabir adds a review comment, or **Ask for changes** (then an editor chooses **Send for review again**).
    - The box at the top always says what happens next and who has to do it.
 5. **Compare the drafts:**

@@ -256,7 +256,7 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 
 /* ---- presence ---- */
 .presence { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.presence { gap: 0; }
+.presence { flex-wrap: nowrap; gap: 0; }
 .presence .peer { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: var(--peer-color, var(--ok)); color: #fff; font-size: 0.7rem; font-weight: 700; }
 .presence .peer + .peer { margin-left: -6px; }
 .editor .peer-focus { position: relative; box-shadow: inset 3px 0 0 var(--peer-color, #1971c2); }
@@ -395,9 +395,8 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .doc-page { display: flex; flex-direction: column; height: calc(100vh - 52px); min-height: 480px; }
 .doc-head { flex: none; display: flex; align-items: center; gap: 10px 16px; padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--border); position: relative; z-index: 6; }
 .doc-head-main { display: flex; align-items: center; gap: 14px; min-width: 260px; flex: 0 1 auto; }
-.doc-head .crumb { flex: none; padding-right: 14px; border-right: 1px solid var(--border); font-size: 0.88rem; font-weight: 600; line-height: 1.9; text-decoration: none; white-space: nowrap; }
-.doc-head .crumb:hover { text-decoration: underline; }
-.doc-page-title { min-width: 0; font-size: 1.2rem; line-height: 1.25; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-head .back-btn { flex: none; min-height: 32px; padding: 0 12px 0 9px; border-radius: 6px; font-size: 0.86rem; white-space: nowrap; }
+.doc-page-title { min-width: 0; font-size: 1.2rem; line-height: 1.5; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-head-status { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .doc-head-status > .badge { margin-left: 0; font-size: 0.8rem; padding: 3px 10px; font-weight: 600; }
 .doc-version { font-size: 0.85rem; color: var(--muted); }
@@ -413,12 +412,8 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .draft-pick:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .popover-anchor { position: relative; }
-.new-branch { flex: none; }
-.new-branch > .btn { height: 32px; padding: 0 12px; font-size: 0.86rem; border-radius: 6px; white-space: nowrap; }
-.new-branch .popover { right: auto; left: 0; }
-.new-branch .popover p { margin: 6px 0 0; }
+.new-branch.btn { flex: none; height: 32px; padding: 0 12px; font-size: 0.86rem; border-radius: 6px; white-space: nowrap; }
 .popover { position: absolute; right: 0; top: calc(100% + 8px); z-index: 15; width: 340px; max-width: 88vw; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lift); white-space: normal; }
-.review-form .row { margin: 12px 0 0; }
 .more-menu .more-item { display: block; font-weight: 600; text-decoration: none; }
 .more-menu .more-item:hover { text-decoration: underline; }
 .more-hint { margin: 3px 0 12px; font-size: 0.8rem; color: var(--muted); }
@@ -506,10 +501,11 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .sources-col .preview .pdf-frame { height: calc(100vh - 330px); }
 .sources-col .paras, .sources-col .docx-view { max-height: none; }
 
+@media (max-width: 1500px) { .doc-version { display: none; } }
+@media (max-width: 1240px) { .doc-head { flex-wrap: wrap; } }
 @media (max-width: 1280px) {
   .sources-col { flex-basis: var(--sources-width, 320px); }
   .side-col { flex-basis: var(--panel-width, 350px); }
-  .doc-version { display: none; }
 }
 @media (max-width: 1100px) {
   .doc-page { height: auto; }
@@ -790,7 +786,7 @@ a.activity-ref:hover { text-decoration: underline; }
 .person-actions .btn { white-space: nowrap; }
 .person-actions { flex: 0 0 264px; display: flex; justify-content: flex-end; gap: 8px; }
 
-.pop-window { width: min(500px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 24px 26px 22px; border: none; border-radius: 12px; color: var(--text); font-size: 1rem; line-height: 1.5; box-shadow: 0 24px 70px rgba(40, 20, 20, 0.35); }
+.pop-window { white-space: normal; width: min(500px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 24px 26px 22px; border: none; border-radius: 12px; color: var(--text); font-size: 1rem; line-height: 1.5; box-shadow: 0 24px 70px rgba(40, 20, 20, 0.35); }
 .pop-window::backdrop { background: rgba(35, 22, 22, 0.5); }
 .pop-window h2 { margin: 0 0 14px; font-size: 1.4rem; }
 .pop-field { margin: 0 0 22px; font-size: 1.05rem; font-weight: 600; color: var(--text); }
