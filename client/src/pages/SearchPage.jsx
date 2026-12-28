@@ -89,7 +89,7 @@ export default function SearchPage() {
                   <span className="result-case-icon" aria-hidden="true"><BriefcaseIcon /></span>
                   <div className="result-case-text">
                     {m && <div className="eyebrow">{m.ext_ref} · {m.client_name}</div>}
-                    <Link className="result-case-name" to={`/cases/${g.matterId}`}>{m?.name || 'Case'}</Link>
+                    <Link className="result-case-name" to={`/cases/${g.matterId}/team`}>{m?.name || 'Case'}</Link>
                   </div>
                   <span className="count">{g.items.length}</span>
                 </div>

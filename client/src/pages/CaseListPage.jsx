@@ -29,7 +29,7 @@ export default function CaseListPage() {
       )}
       <div className="dash-grid">
         {matters.map((m) => (
-          <Link key={m.id} to={`/cases/${m.id}`} className="dash-card">
+          <Link key={m.id} to={`/cases/${m.id}/team`} className="dash-card">
             <div className="dash-card-top">
               <span className="dash-card-icon"><BriefcaseIcon size={26} /></span>
               <span className="dash-card-ref">{m.ext_ref}</span>
