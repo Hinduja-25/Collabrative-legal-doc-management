@@ -67,10 +67,10 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
           <span className={`preview-icon ${f?.kind || ''}`} aria-hidden="true"><FileIcon size={22} /></span>
           <div className="preview-title">
             <h3>{f ? f.name : 'Loading…'}</h3>
-            {f && <div className="muted small">{f.kind === 'pdf' ? 'PDF' : 'Word document'}{f.sourceId && <> · Source {f.sourceId}, version {f.sourceRevision}</>}</div>}
+            {f && <div className="muted small">{f.kind === 'pdf' ? 'PDF' : 'Word document'}{f.sourceId && <> · version {f.sourceRevision}</>}</div>}
           </div>
           <div className="preview-actions">
-            {f && <a className="btn small" href={`/files/${fileId}/download`}>Download</a>}
+            {f && <a className="btn" href={`/files/${fileId}/download`}>Download</a>}
             {onClose && <button className="btn small" onClick={onClose} aria-label="Close preview">Close</button>}
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
       {f && (
         <p className="muted small preview-meta">
           {bare && f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}
-          uploaded {fmtDate(f.createdAt)} · SHA-256 <code>{f.sha256.slice(0, 12)}…</code>{' '}
+          {bare ? 'uploaded' : 'Uploaded'} {fmtDate(f.createdAt)}{bare && <> · SHA-256 <code>{f.sha256.slice(0, 12)}…</code></>}{' '}
           {f.status === 'superseded' && <span className="badge warn">Older version{f.replacedBy ? ` — replaced by v${f.replacedBy.source_revision}` : ''}</span>}
           {f.status === 'archived' && <span className="badge">Archived</span>}
         </p>
@@ -105,11 +105,12 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
           ))}
         </ol>
       )}
-      {f?.importReport && (
+      {f && (f.importReport || !bare) && (
         <details className="small preview-report">
-          <summary>Import report</summary>
-          <p><strong>Kept:</strong> {f.importReport.preserved?.join(', ')}</p>
-          {!!f.importReport.notImported?.length && <p><strong>Not imported / may differ:</strong> {f.importReport.notImported.join('; ')}</p>}
+          <summary>{bare ? 'Import report' : 'Technical details'}</summary>
+          {!bare && <p>{f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}SHA-256 <code>{f.sha256}</code></p>}
+          {f.importReport && <p><strong>Kept:</strong> {f.importReport.preserved?.join(', ')}</p>}
+          {!!f.importReport?.notImported?.length && <p><strong>Not imported / may differ:</strong> {f.importReport.notImported.join('; ')}</p>}
         </details>
       )}
     </section>

@@ -1,10 +1,11 @@
 // The case's Team tab: one row per person, then one line to invite someone.
 // Changing a role or removing a person opens a small window to confirm it.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { can } from '../lib/format.js';
 import { initials } from './AppChrome.jsx';
+import { Form, Window } from './Window.jsx';
 import { useAuth } from '../lib/auth.jsx';
 
 // Least access first: the safest choice is the first one offered.
@@ -127,8 +128,8 @@ function InviteLine({ ctx, refresh, onStart }) {
         }}
       >
         <div className="invite-line">
-          <label className="people-field grow">Email address<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
-          <label className="people-field">Role<select value={role} aria-describedby="invite-role-help" onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+          <label className="pop-field grow">Email address<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+          <label className="pop-field">Role<select value={role} aria-describedby="invite-role-help" onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
           <button className="btn primary" disabled={busy}>{busy ? 'Please wait…' : 'Invite'}</button>
         </div>
         <p id="invite-role-help" className="invite-help">{roleOf(role).label}: {roleOf(role).help}</p>
@@ -163,7 +164,7 @@ function CodeWindow({ email, code, expiresAt, onClose }) {
       {copied === 'no' && <p role="alert">Copying did not work. Please select the code and copy it yourself.</p>}
       <p>They open the log-in page, choose <strong>Use an invitation code</strong> and type it in.</p>
       <p className="muted">Copy it now: you cannot see this code again. It works once, until {fmtUntil(expiresAt)}.</p>
-      <div className="people-actions"><button type="button" className="btn primary" onClick={onClose}>I have the code, close</button></div>
+      <div className="pop-actions"><button type="button" className="btn primary" onClick={onClose}>I have the code, close</button></div>
     </Window>
   );
 }
@@ -220,59 +221,5 @@ function RoleChoice({ value, onChange }) {
         </label>
       ))}
     </fieldset>
-  );
-}
-
-// A form that shows its own error and stays open when saving fails.
-function Form({ submit, back = 'Cancel', ready = true, focusBack = false, onBack, onSubmit, children }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError('');
-        try {
-          await onSubmit();
-        } catch (err) {
-          setError(err.message);
-          setBusy(false);
-        }
-      }}
-    >
-      {children}
-      {error && <div className="banner bad" role="alert">{error}</div>}
-      <div className="people-actions">
-        <button type="button" className="btn" autoFocus={focusBack} disabled={busy} onClick={onBack}>{back}</button>
-        <button className="btn primary" disabled={busy || !ready}>{busy ? 'Please wait…' : submit}</button>
-      </div>
-    </form>
-  );
-}
-
-// The browser's own dialog: it keeps the keyboard inside and closes on Escape.
-// keepOpen: only its button closes it, because the code on it is shown once.
-function Window({ title, onClose, keepOpen = false, children }) {
-  const ref = useRef(null);
-  const titleId = useId();
-  useEffect(() => {
-    const el = ref.current;
-    const opener = document.activeElement;
-    el.showModal();
-    return () => { el.close(); opener?.focus?.(); };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="people-window"
-      aria-labelledby={titleId}
-      onCancel={(e) => { e.preventDefault(); if (!keepOpen) onClose(); }}
-      // Browsers close a dialog on a second Escape without asking.
-      onClose={() => { if (ref.current && !ref.current.open) { if (keepOpen) ref.current.showModal(); else onClose(); } }}
-    >
-      <h2 id={titleId}>{title}</h2>
-      {children}
-    </dialog>
   );
 }
