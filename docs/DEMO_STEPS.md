@@ -34,7 +34,7 @@ button for each test account.
 
 ## Task 2 — Editor tied to its sources  (`documents.test.js`, `comments.test.js`, `findings.test.js`)
 
-1. As **Arjun** → *Sahyadri* → **Overview** → *Sahyadri acquisition agreement*. Open the **⋯** menu for the **import report** (what Word features were not imported).
+1. As **Arjun** → *Sahyadri* → **Documents** → *Sahyadri acquisition agreement*. Open the **⋯** menu for the **import report** (what Word features were not imported).
 2. Use the toolbar: style list (Title, Heading, Sub-heading, Normal text), bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
 3. **⋯** → **Export Word (.docx)** → open in Word: headings, lists, numbering, bold, italic are kept.
 4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.

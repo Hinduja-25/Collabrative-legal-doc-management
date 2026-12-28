@@ -52,6 +52,7 @@ export const BriefcaseIcon = icon(<><rect x="3.5" y="7.5" width="17" height="12"
 export const ArrowIcon = icon(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>);
 export const FileIcon = icon(<><path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8L14 3.5Z" /><path d="M14 3.5V8h4.5" /></>);
 export const DocIcon = icon(<><path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8L14 3.5Z" /><path d="M14 3.5V8h4.5" /><path d="M8.5 12.5h7M8.5 16h5" /></>);
+export const BranchIcon = icon(<><circle cx="7" cy="5.5" r="2" /><circle cx="7" cy="18.5" r="2" /><circle cx="17" cy="8.5" r="2" /><path d="M7 7.5v9M17 10.500c0 3.500-10 2-10 6" /></>);
 export const SearchIcon = icon(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>);
 export const FolderIcon = icon(<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2.2H19A1.5 1.5 0 0 1 20.5 9.2V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17V7Z" />);
 export const CommentIcon = icon(<path d="M20 11.5a7 7 0 0 1-7 7H9l-4.5 2.5 1-4A7 7 0 0 1 11 4.5h2a7 7 0 0 1 7 7Z" />);

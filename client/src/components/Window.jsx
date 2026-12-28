@@ -1,4 +1,4 @@
-// A small window over the page, and the form inside it. Used by Team and Files.
+// A small window over the page, and the form inside it. Used by the case's tabs.
 import { useEffect, useId, useRef, useState } from 'react';
 
 // A form that shows its own error and stays open when saving fails.

@@ -1,7 +1,6 @@
 // The case's activity log as readable sentences. The log stores ids only (never
 // document text), so names of files, drafts, reviews and people are looked up
-// from data this user can already see in the case. Used by the Activity tab and
-// the Overview's "Recent activity".
+// from data this user can already see in the case. Used by the Activity tab.
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
@@ -131,11 +130,11 @@ function describe(a, n) {
 
 const TIME = { hour: '2-digit', minute: '2-digit' };
 
-export default function ActivityList({ items, matterId, timeOnly = false, stacked = false }) {
+export default function ActivityList({ items, matterId, timeOnly = false }) {
   const names = useActivityNames(matterId);
   if (!items?.length) return <p className="muted">No activity yet.</p>;
   return (
-    <ul className={`plain activity${timeOnly ? ' timeline' : ''}${stacked ? ' stacked' : ''}`}>
+    <ul className={`plain activity${timeOnly ? ' timeline' : ''}`}>
       {items.map((a) => {
         const cat = categoryOf(a.action);
         return (
