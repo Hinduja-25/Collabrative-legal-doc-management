@@ -65,9 +65,9 @@ function firstPick(choices, firstFileId) {
 const STATUS_KIND = { different: 'bad', unknown: 'warn', proposed_only: 'warn', consistent: 'ok' };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// compact: one column for the narrow side panel next to a draft.
+// Shown in the side panel next to a draft.
 // firstFileId: the file the open document came from, ticked at the start.
-export default function ReviewTablePanel({ ctx, compact = false, firstFileId }) {
+export default function ReviewTablePanel({ ctx, firstFileId }) {
   const qc = useQueryClient();
   const [picked, setPicked] = useState(null); // { files, branches }, null = not chosen yet
   const [reading, setReading] = useState(null);
@@ -98,34 +98,9 @@ export default function ReviewTablePanel({ ctx, compact = false, firstFileId }) 
     } finally { setReading(null); }
   };
   const nothingPicked = !selFiles.length && !selBranches.length;
-  const jump = (field) => document.getElementById(`field-${field}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
-    <div className={`review-table ${compact ? 'compact' : ''}`}>
-      {!compact && (
-        <div className="rt-summary" aria-label="Summary">
-          {fields.map((f) => (
-            <button key={f.field} type="button" className={`rt-tile status-${STATUS_KIND[f.status]}`} onClick={() => jump(f.field)}>
-              <span className="rt-tile-label">{f.label}</span>
-              <span className="rt-tile-values">
-                {f.values.length
-                  ? f.values.map((v) => <span key={v.valueNorm} className={v.proposedOnly ? 'is-proposed' : ''}>{v.display}</span>)
-                  : <span className="muted">Unknown</span>}
-              </span>
-              {f.correction && <span className="rt-tile-corr">Lawyer correction: {f.correction.display}</span>}
-              <span className={`badge ${STATUS_KIND[f.status]}`}>{f.statusLabel}</span>
-            </button>
-          ))}
-          {needsReview.length > 0 && (
-            <button type="button" className="rt-tile status-bad attention" onClick={() => document.getElementById('rt-attention')?.scrollIntoView({ behavior: 'smooth' })}>
-              <span className="rt-tile-label">References</span>
-              <span className="rt-tile-values"><span>{needsReview.length}</span></span>
-              <span className="badge bad">Need attention</span>
-            </button>
-          )}
-        </div>
-      )}
-
+    <div className="review-table compact">
       <section className="card rt-sources">
         <strong>Compare these documents</strong>
         <details className="rt-pick-group">

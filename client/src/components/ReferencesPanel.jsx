@@ -33,7 +33,7 @@ export default function ReferencesPanel({ branchId, matterId, savedKey, onShowCo
         );
       })}
       <h4>Values cited from this draft</h4>
-      {!draftCites.length && <p className="muted small">None yet. Use “Read values from current version” in the case’s Review table.</p>}
+      {!draftCites.length && <p className="muted small">None yet. Use “Read values from current version” in the <strong>Review table</strong> tab.</p>}
       {draftCites.map((c) => (
         <div key={c.id}><strong className="small">{c.fieldLabel}: {c.display || 'Unknown'}</strong><Citation matterId={matterId} c={c} /></div>
       ))}

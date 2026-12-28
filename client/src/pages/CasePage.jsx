@@ -7,7 +7,6 @@ import TeamPanel from '../components/TeamPanel.jsx';
 import ActivityPanel from '../components/ActivityPanel.jsx';
 import DocumentsPanel from '../components/DocumentsPanel.jsx';
 import ReviewsPanel from '../components/ReviewsPanel.jsx';
-import ReviewTablePanel from '../components/ReviewTablePanel.jsx';
 
 export default function CasePage() {
   const { matterId } = useParams();
@@ -39,18 +38,16 @@ export default function CasePage() {
         {/* Full paths: inside a splat route (/cases/:matterId/*) React Router 7
             resolves relative links from the current URL, which would append
             "files/files/..." and keep the wrong tab active. */}
+        <NavLink to={`/cases/${matterId}/team`}>Team</NavLink>
+        <NavLink to={`/cases/${matterId}/files`}>Files</NavLink>
         <NavLink end to={`/cases/${matterId}`}>Documents</NavLink>
         <NavLink to={`/cases/${matterId}/reviews`}>Review requests</NavLink>
-        <NavLink to={`/cases/${matterId}/files`}>Files</NavLink>
-        <NavLink to={`/cases/${matterId}/review-table`}>Review table</NavLink>
-        <NavLink to={`/cases/${matterId}/team`}>Team</NavLink>
         <NavLink to={`/cases/${matterId}/activity`}>Activity</NavLink>
       </nav>
       <Routes>
         <Route index element={<DocumentsPanel ctx={ctx} />} />
         <Route path="reviews" element={<ReviewsPanel ctx={ctx} />} />
         <Route path="files" element={<FilesPanel ctx={ctx} />} />
-        <Route path="review-table" element={<ReviewTablePanel ctx={ctx} />} />
         <Route path="team" element={<TeamPanel ctx={ctx} />} />
         <Route path="activity" element={<ActivityPanel ctx={ctx} />} />
         <Route path="*" element={(

@@ -433,7 +433,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
                 onChanged={refreshComments}
               />
             )}
-            {side === 'review' && <ReviewTablePanel ctx={{ matterId, permissions }} compact firstFileId={originFileId} />}
+            {side === 'review' && <ReviewTablePanel ctx={{ matterId, permissions }} firstFileId={originFileId} />}
             {side === 'ai' && (
               <AiPanel
                 branchId={branch.id}
