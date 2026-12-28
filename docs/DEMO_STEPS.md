@@ -28,9 +28,9 @@ button for each test account.
 7. Search inside the case with *Search this case…*.
 
 **Members and live permission changes**
-8. As **Maya** → *Sahyadri* → **Team**: invite someone new (for example `tara@specialist.example`) → **Create invitation code** → a code like `7KQ4-M2XP-9H3D` appears once (**Copy**). Log out → **Use an invitation code** → enter the code → the case, role and expiry are shown → enter a name and password → **Accept invitation** → the case opens. Entering the same code again shows *Invitation not available — already used*. **Revoke** cancels an unused code.
-9. Keep **Nisha** open on the Sahyadri draft in another window. As Maya, change Nisha's role to *Invited reviewer* → Nisha's tab shows *"Your role in a case was changed…"* and turns read-only at once. Change it back to *Editor*.
-10. As Maya, **Remove** Nisha → Nisha's tab immediately shows *"Your access to a case was removed by a partner…"*, and nothing in the case opens for her any more.
+8. As **Maya** → *Sahyadri* → **Team**: under **Invite someone** type an email address (for example `tara@specialist.example`) → **Invite** → a code like `7KQ4-M2XP-9H3D` appears once (**Copy code**). Log out → **Use an invitation code** → enter the code → the case, role and expiry are shown → enter a name and password → **Accept invitation** → the case opens. Entering the same code again shows *Invitation not available — already used*. **Cancel invitation** next to a waiting invitation stops an unused code.
+9. Keep **Nisha** open on the Sahyadri draft in another window. As Maya, in Nisha's row choose **Change role** → *Invited reviewer* → **Save** → Nisha's tab shows *"Your role in a case was changed…"* and turns read-only at once. Change it back to *Editor*.
+10. As Maya, in Nisha's row choose **Remove access** → **Yes, remove** → Nisha's tab immediately shows *"Your access to a case was removed by a partner…"*, and nothing in the case opens for her any more.
 
 ## Task 2 — Editor tied to its sources  (`documents.test.js`, `comments.test.js`, `findings.test.js`)
 
