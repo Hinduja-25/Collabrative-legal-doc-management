@@ -8,13 +8,13 @@ import { fmtDate, ROLE_LABEL } from '../lib/format.js';
 import { Avatar } from './AppChrome.jsx';
 
 export const CATEGORIES = {
-  docs: 'Drafts and versions',
+  docs: 'Documents and drafts',
   files: 'Files',
   reviews: 'Reviews',
   comments: 'Comments',
   table: 'Review table',
-  ai: 'AI',
-  team: 'Team and access',
+  ai: 'AI rewriting',
+  team: 'Team',
 };
 const PREFIX_CATEGORY = {
   document: 'docs', version: 'docs', branch: 'docs', conflict: 'docs',
@@ -62,55 +62,56 @@ function describe(a, n) {
   const branch = n.branches?.get(a.branch_id);
   const D = doc
     ? <Ref to={`/documents/${doc.id}${branch ? `?branch=${branch.id}` : ''}`}>{doc.title}</Ref>
-    : 'a draft';
-  const B = branch ? <span className="activity-branch">⎇ {branch.name}</span> : null;
+    : 'a document';
+  // The main draft is the document itself, so only other drafts are named.
+  const B = branch && branch.id !== doc?.main_branch_id ? <> (draft “{branch.name}”)</> : null;
   const review = n.reviews?.get(a.target_id);
   const R = review ? <Ref to={`/reviews/${review.id}`}>{review.title}</Ref> : 'a review';
   const user = n.users?.get(a.target_id);
   const U = user ? <Ref>{user.name}</Ref> : 'a member';
-  const V = (seq) => (seq != null ? <span className="activity-ver">v{seq}</span> : null);
+  const V = (seq) => (seq != null ? <>version {seq}</> : null);
   const role = (r) => ROLE_LABEL[r] || r;
   const aRole = (r) => { const w = role(r).toLowerCase(); return `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`; };
   switch (a.action) {
     case 'auth.login': return ['logged in'];
-    case 'file.imported': return ['imported the source ', F];
+    case 'file.imported': return ['added the file ', F];
     case 'file.uploaded': return ['uploaded ', F];
-    case 'file.replaced': return ['uploaded ', F, ' as a newer version of a source'];
+    case 'file.replaced': return ['uploaded ', F, ' as a newer version of a file'];
     case 'file.updated': return [m.renamed && m.moved ? 'renamed and moved ' : m.moved ? 'moved ' : 'renamed ', F];
     case 'file.archived': return ['archived ', F];
     case 'file.previewed': return ['opened ', F];
     case 'file.downloaded': return ['downloaded ', F];
     case 'folder.created': return ['created the folder ', Fo];
     case 'folder.updated': return ['renamed or moved the folder ', Fo];
-    case 'document.created': return ['created the draft ', D];
-    case 'document.exported': return ['exported ', V(m.seq), ' of ', D, ' to Word'];
-    case 'version.saved': return ['saved ', V(m.seq), ' of ', D, ' ', B];
-    case 'version.restored': return ['restored the text of ', V(m.fromSeq), ' as ', V(m.seq), ' in ', D, ' ', B];
-    case 'branch.created': return ['started the branch ', B, ' from ', V(m.fromSeq), ' of ', D];
-    case 'conflict.resolved': return ['resolved an edit conflict in ', D, ' ', B];
-    case 'comment.created': return ['commented on ', D, ' ', B];
-    case 'comment.replied': return ['replied to a comment on ', D, ' ', B];
-    case 'comment.resolved': return ['resolved a comment on ', D, ' ', B];
-    case 'comment.reopened': return ['reopened a comment on ', D, ' ', B];
-    case 'review.requested': return ['requested the review ', R];
-    case 'review.submitted': return ['submitted ', R, ' for review'];
-    case 'review.changes_requested': return ['requested changes on ', R];
+    case 'document.created': return ['created the document ', D];
+    case 'document.exported': return ['downloaded ', V(m.seq), ' of ', D, ' as a Word file'];
+    case 'version.saved': return ['saved ', V(m.seq), ' of ', D, B];
+    case 'version.restored': return ['brought back ', V(m.fromSeq), ' of ', D, B];
+    case 'branch.created': return ['made the draft ', branch ? <Ref to={doc && `/documents/${doc.id}?branch=${branch.id}`}>{branch.name}</Ref> : '', ' from ', doc ? <Ref to={`/documents/${doc.id}`}>{doc.title}</Ref> : 'a document'];
+    case 'conflict.resolved': return ['settled conflicting edits in ', D, B];
+    case 'comment.created': return ['commented on ', D, B];
+    case 'comment.replied': return ['replied to a comment on ', D, B];
+    case 'comment.resolved': return ['resolved a comment on ', D, B];
+    case 'comment.reopened': return ['reopened a comment on ', D, B];
+    case 'review.requested': return ['asked for a review: ', R];
+    case 'review.submitted': return ['sent ', R, ' for review again'];
+    case 'review.changes_requested': return ['asked for changes in ', R];
     case 'review.commented': return ['commented on the review ', R];
     case 'review.approved': return ['approved ', R];
-    case 'review.merged': return ['merged ', R, m.seq != null ? ' as ' : '', V(m.seq)];
-    case 'finding.corrected': return ['entered a lawyer correction for ', <Ref key="f">{m.field || 'a field'}</Ref>, ' in the review table'];
-    case 'finding.correction_withdrawn': return ['withdrew the lawyer correction for ', <Ref key="f">{m.field || 'a field'}</Ref>];
+    case 'review.merged': return ['merged the changes from ', R];
+    case 'finding.corrected': return ['entered a lawyer correction for ', <Ref key="f">{(m.field || 'a value').replace(/_/g, ' ')}</Ref>, ' in the review table'];
+    case 'finding.correction_withdrawn': return ['withdrew the lawyer correction for ', <Ref key="f">{(m.field || 'a value').replace(/_/g, ' ')}</Ref>];
     case 'finding.read_from_draft': return ['read ', m.count ?? '', ' values from ', D, ' into the review table'];
-    case 'member.role_changed': return ['changed ', U, '’s role: ', role(m.from), ' → ', role(m.to)];
+    case 'member.role_changed': return ['changed ', U, '’s role from ', role(m.from), ' to ', role(m.to)];
     case 'member.removed': return user
       ? ['removed ', U, m.role ? ` (${role(m.role)})` : '', ' from the case']
       : ['removed ', m.role ? aRole(m.role) : 'a member', ' from the case'];
     case 'invitation.created': return ['created an invitation code', m.role ? ` for ${aRole(m.role)}` : ''];
     case 'invitation.accepted': return ['accepted an invitation and joined as ', m.role ? aRole(m.role) : 'a member'];
-    case 'ai.requested': return ['asked the AI to rewrite a passage in ', D, ' ', B];
+    case 'ai.requested': return ['asked the AI to rewrite a passage in ', D, B];
     case 'ai.reply_received': return ['replied to a rewrite request in ', D];
-    case 'ai.accepted': return ['accepted an AI suggestion in ', D, m.seq != null ? ' as ' : '', V(m.seq)];
-    case 'ai.undone': return ['undid an AI suggestion in ', D, m.seq != null ? ' as ' : '', V(m.seq)];
+    case 'ai.accepted': return ['accepted an AI suggestion in ', D];
+    case 'ai.undone': return ['undid an AI suggestion in ', D];
     case 'ai.rejected': return ['rejected an AI suggestion in ', D];
     case 'ai.cancelled': return ['cancelled an AI request in ', D];
     case 'ai.retried': return ['asked the AI again in ', D];
@@ -122,39 +123,32 @@ function describe(a, n) {
     case 'ai.reply_after_cancel': case 'ai.reply_after_finish': case 'ai.reply_duplicate': case 'ai.reply_old_attempt':
       return ['sent a late or repeated reply, which was ignored'];
     case 'ai_context.added': return ['added a case instruction for AI'];
-    case 'ai_context.corrected': return ['corrected a case instruction for AI', m.version ? ` (now v${m.version})` : ''];
+    case 'ai_context.corrected': return ['corrected a case instruction for AI', m.version ? ` (now version ${m.version})` : ''];
     case 'ai_context.deleted': return ['deleted a case instruction for AI'];
     default: return [a.action.replace(/[._]/g, ' ')];
   }
 }
 
-const TIME = { hour: '2-digit', minute: '2-digit' };
+const clock = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export default function ActivityList({ items, matterId, timeOnly = false }) {
+// lines: [{ event, times, since }], one per row; times > 1 when it was repeated.
+export default function ActivityList({ lines, matterId }) {
   const names = useActivityNames(matterId);
-  if (!items?.length) return <p className="muted">No activity yet.</p>;
   return (
-    <ul className={`plain activity${timeOnly ? ' timeline' : ''}`}>
-      {items.map((a) => {
-        const cat = categoryOf(a.action);
-        return (
-          <li key={a.id} className={`cat-${cat}`}>
-            <Avatar name={actorName(a)} />
-            <div className="activity-body">
-              <div className="activity-text">
-                <strong>{actorName(a)}</strong>{' '}
-                {describe(a, names).map((part, i) => <span key={i}>{part}</span>)}
-              </div>
-              <div className="activity-meta">
-                <span className={`cat-tag cat-${cat}`}>{CATEGORIES[cat]}</span>
-                <time dateTime={a.created_at} title={fmtDate(a.created_at)}>
-                  {timeOnly ? new Date(a.created_at).toLocaleTimeString([], TIME) : fmtDate(a.created_at)}
-                </time>
-              </div>
-            </div>
-          </li>
-        );
-      })}
+    <ul className="activity">
+      {lines.map(({ event: a, times, since }) => (
+        <li key={a.id}>
+          <Avatar name={actorName(a)} />
+          <span className="activity-text">
+            <strong>{actorName(a)}</strong>{' '}
+            {describe(a, names).map((part, i) => <span key={i}>{part}</span>)}
+            {times > 1 && <span className="muted"> ({times} times)</span>}
+          </span>
+          <time dateTime={a.created_at} title={fmtDate(a.created_at)}>
+            {clock(since) !== clock(a.created_at) && `${clock(since)} to `}{clock(a.created_at)}
+          </time>
+        </li>
+      ))}
     </ul>
   );
 }
