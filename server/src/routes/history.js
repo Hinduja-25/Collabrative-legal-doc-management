@@ -29,20 +29,35 @@ historyRouter.get('/documents/:documentId/history', requireAuth, ah(async (req, 
   res.json({ versions: await listHistory(doc.id, { branchId: req.query.branch || null, includeEdits: req.query.all === '1' }) });
 }));
 
-const Note = z.object({ note: z.string().trim().min(1, 'A change note is required').max(500) });
+const OptionalNote = z.object({ note: z.string().trim().max(500).optional() });
+const Note = z.object({ note: z.string().trim().min(1, 'Write a note first').max(500) });
 
 historyRouter.post('/branches/:branchId/checkpoints', requireAuth, ah(async (req, res) => {
-  const { note } = Note.parse(req.body);
+  const note = OptionalNote.parse(req.body ?? {}).note || null;
   const out = await db.transaction(async (trx) => {
     const { row: branch } = await accessBranch(req.user.id, req.params.branchId, ACTIONS.EDIT, trx);
     const r = await saveCheckpoint(trx, { branch, userId: req.user.id, note, idempotencyKey: idemKey(req) });
-    if (!r.duplicate) {
+    if (!r.duplicate && !r.unchanged) {
       await logActivity(trx, { matterId: branch.matter_id, actorId: req.user.id, action: 'version.saved', documentId: branch.document_id, branchId: branch.id, revisionId: r.revision.id, meta: { seq: r.revision.seq } });
     }
-    return { branchId: branch.id, revisionId: r.revision.id, seq: r.revision.seq, duplicate: !!r.duplicate };
+    return { branchId: branch.id, revisionId: r.revision.id, seq: r.revision.seq, duplicate: !!r.duplicate, unchanged: !!r.unchanged };
   });
-  if (!out.duplicate) await announce(req, out.branchId);
-  res.status(201).json(out);
+  if (!out.duplicate && !out.unchanged) await announce(req, out.branchId);
+  res.status(out.unchanged ? 200 : 201).json(out);
+}));
+
+// Adds the note to a version that was saved without one. Only once: a note, like
+// the text of a version, is not rewritten later.
+historyRouter.patch('/revisions/:revisionId/note', requireAuth, ah(async (req, res) => {
+  const { note } = Note.parse(req.body);
+  await db.transaction(async (trx) => {
+    const { row } = await accessRevision(req.user.id, req.params.revisionId, ACTIONS.EDIT, trx);
+    if (row.kind !== 'checkpoint') throw badRequest('Only a saved version can have a note');
+    const changed = await trx('revisions').where({ id: row.id }).whereNull('note').update({ note });
+    if (!changed) throw conflict('This version already has a note');
+    await logActivity(trx, { matterId: row.matter_id, actorId: req.user.id, action: 'version.noted', documentId: row.document_id, branchId: row.branch_id, revisionId: row.id, meta: { seq: row.seq } });
+  });
+  res.json({ revisionId: req.params.revisionId, note });
 }));
 
 const RestoreBody = z.object({ branchId: z.string().max(36).optional(), note: z.string().trim().max(500).optional() });

@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import { dayLabel, draftName, fmtDate } from '../lib/format.js';
+import { NoteWindow } from './VersionNote.jsx';
 import { Form, Window } from './Window.jsx';
 
 // What happened, in a few words. A saved version is called by its note.
@@ -44,7 +45,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [picked, setPicked] = useState(null); // versions ticked to compare; null = not comparing
-  const [asking, setAsking] = useState(null); // open window: { what: 'restore' or 'branch', v }
+  const [asking, setAsking] = useState(null); // open window: { what: 'restore', 'branch' or 'note', v }
   const [text, setText] = useState('');
   const [everything, setEverything] = useState(false);
   const q = useQuery({
@@ -82,6 +83,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
       onOpen={() => navigate(`/documents/${documentId}${qs({ branch: branchId, rev: v.id })}`)}
       onRestore={canEdit && !v.working && v !== head ? () => ask('restore', v) : null}
       onBranch={canBranch ? () => ask('branch', v) : null}
+      onNote={canEdit && v.kind === 'checkpoint' && !v.note ? () => ask('note', v) : null}
     />
   );
   return (
@@ -128,6 +130,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
           </Form>
         </Window>
       )}
+      {asking?.what === 'note' && <NoteWindow documentId={documentId} revisionId={asking.v.id} onClose={close} />}
       {asking?.what === 'branch' && (
         <Window title="New branch from this version" onClose={close}>
           <Form
@@ -150,7 +153,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
 }
 
 // picked: null when not comparing, otherwise whether this version is ticked.
-function Version({ v, current, everything, picked, onPick, onOpen, onRestore, onBranch }) {
+function Version({ v, current, everything, picked, onPick, onOpen, onRestore, onBranch, onNote }) {
   const [more, setMore] = useState(false);
   const people = v.kind === 'edit' ? v.editors.join(', ') || v.authorName : v.authorName;
   const others = v.kind === 'edit' ? [] : v.editors.filter((e) => e !== v.authorName);
@@ -182,6 +185,7 @@ function Version({ v, current, everything, picked, onPick, onOpen, onRestore, on
       </div>
       {more && (
         <div className="version-extra">
+          {onNote && <button type="button" className="link" onClick={onNote}>Add a note</button>}
           {onRestore && <button type="button" className="link" onClick={onRestore}>Bring back this version</button>}
           {onBranch && <button type="button" className="link" onClick={onBranch}>New branch from here</button>}
           <a className="link" href={`/revisions/${v.id}/export.docx`}>Download as Word</a>

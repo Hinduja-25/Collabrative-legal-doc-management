@@ -23,6 +23,7 @@ import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
 import PanelResizer from '../components/PanelResizer.jsx';
 import CompareView from '../components/CompareView.jsx';
+import { NoteWindow, SavedMessage } from '../components/VersionNote.jsx';
 import { Form, Window } from '../components/Window.jsx';
 import AiPanel from '../components/AiPanel.jsx';
 
@@ -183,7 +184,8 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const [aiDraft, setAiDraft] = useState(null); // selection to rewrite with AI
   const [activeId, setActiveId] = useState(null);
   const [hint, setHint] = useState(null);
-  const [naming, setNaming] = useState(false); // the "Save this version" window is open
+  const [saved, setSaved] = useState(null); // the version just saved, for the message at the bottom
+  const [noting, setNoting] = useState(null); // id of the version whose note is being written
   const [citeTarget, setCiteTarget] = useState(null); // citation shown in the Sources pane
   const [showSources, setShowSources] = useState(() => localStorage.getItem('lw.doc.sources') === '1');
   useEffect(() => { localStorage.setItem('lw.doc.sources', showSources ? '1' : '0'); }, [showSources]);
@@ -279,26 +281,37 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
     setAiDraft(a);
   };
 
-  // Ctrl+S (Cmd+S on a Mac): send the latest typing now, then "Save version".
-  const saveVersionRef = useRef(null);
+  // "Save version" and Ctrl+S: send the latest typing, then save at once. The note is optional.
+  const savingRef = useRef(false);
+  const saveVersion = useCallback(async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try {
+      const engine = editorRef.current?.engine();
+      await sendTyping(engine);
+      if (!engine || engine.destroyed) return;
+      if (engine.status() !== 'saved') {
+        setHint('Your changes have not reached the server yet. Save the version when you see ✔ Saved.');
+        return;
+      }
+      const r = await api.post(`/branches/${branchId}/checkpoints`, {});
+      setHint(null);
+      setSaved({ ...r, at: Date.now() });
+      qc.invalidateQueries({ queryKey: ['history', documentId] });
+    } catch (e) {
+      setHint(`The version was not saved. ${e.message}`);
+    } finally { savingRef.current = false; }
+  }, [branchId, documentId, qc]);
+  const closeSaved = useCallback(() => setSaved(null), []);
   useEffect(() => {
-    let busy = false;
-    const onKey = async (e) => {
+    const onKey = (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 's') return;
       e.preventDefault(); // not the browser's "Save page"
-      if (busy || e.repeat || !canEdit) return;
-      busy = true;
-      try {
-        const engine = editorRef.current?.engine();
-        await sendTyping(engine);
-        if (!engine || engine.destroyed) return;
-        if (engine.status() === 'saved') saveVersionRef.current?.();
-        else setHint('Your changes have not reached the server yet. Save the version when you see ✔ Saved.');
-      } finally { busy = false; }
+      if (!e.repeat && canEdit && !document.querySelector('dialog[open]')) saveVersion();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canEdit]);
+  }, [canEdit, saveVersion]);
 
   if (q.isLoading || q.error) {
     return (
@@ -313,8 +326,6 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const canRequest = permissions.includes('request_review') && review.targets.length > 0;
   const openCount = comments.filter((c) => c.status === 'open').length;
   const canAi = permissions.includes('ai_request') && canEdit;
-  const saveVersion = () => setNaming(true);
-  saveVersionRef.current = saveVersion;
   // Keep the words selected in the draft while a tool button is pressed.
   const keepSelection = (e) => e.preventDefault();
   const tools = (
@@ -372,8 +383,9 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
             {canEdit && (
               <button
                 className="btn small primary"
-                disabled={state?.status !== 'saved'}
-                title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note (Ctrl+S)'}
+                disabled={!['saved', 'saving'].includes(state?.status)}
+                title="Keep the text as it is now in the History (Ctrl+S)"
+                onMouseDown={keepSelection}
                 onClick={saveVersion}
               >Save version</button>
             )}
@@ -472,35 +484,11 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         </div>
       </CitationOpener.Provider>
       {requesting && <RequestReview documentId={documentId} branch={branch} targets={review.targets} reviews={review.reviews} onClose={() => setRequesting(false)} />}
-      {naming && (
-        <SaveVersion
-          branchId={branch.id}
-          onClose={() => setNaming(false)}
-          onSaved={() => {
-            setNaming(false);
-            qc.invalidateQueries({ queryKey: ['history', documentId] });
-            openPanel('history');
-          }}
-        />
-      )}
+      <div role="status">
+        {saved && <SavedMessage key={saved.at} unchanged={saved.unchanged} onAddNote={() => { setNoting(saved.revisionId); setSaved(null); }} onClose={closeSaved} />}
+      </div>
+      {noting && <NoteWindow documentId={documentId} revisionId={noting} onClose={() => setNoting(null)} />}
     </>
-  );
-}
-
-function SaveVersion({ branchId, onClose, onSaved }) {
-  const [note, setNote] = useState('');
-  return (
-    <Window title="Save this version" onClose={onClose}>
-      <Form
-        submit="Save version"
-        ready={!!note.trim()}
-        onBack={onClose}
-        onSubmit={async () => { await api.post(`/branches/${branchId}/checkpoints`, { note: note.trim() }); onSaved(); }}
-      >
-        <p>You can open this version, or bring it back, from the History panel at any time.</p>
-        <label className="pop-field">What did you change?<input autoFocus value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Raised the liability cap" /></label>
-      </Form>
-    </Window>
   );
 }
 

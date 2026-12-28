@@ -125,7 +125,7 @@ The login page also has one-click buttons for these accounts.
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automated tests (16 files, 158 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm test` | All automated tests (17 files, 181 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
 | `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
 | `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, …). |
 | `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
@@ -269,12 +269,12 @@ permissions on each change is also simpler when every change is one server trans
 
 - **Full snapshots, not stored changes.** Every version stores the complete document (`content_json`) and a hash. Versions never change and open without replaying anything. Comparing and merging any two versions is direct, and restoring is just "copy this snapshot as a new version". The documents are small, so the space cost is negligible. Storing only the changes would save space but make every compare, restore and merge depend on replaying history correctly.
 - **Working copy, then versions:** autosave (after a 1.5 s pause, at least every 5 s while typing) updates **one working copy per branch**, a `revisions` row with `working = true`. It does not add a version. The working copy is fixed, and never changes again, when:
-  - someone clicks **Save version** (it becomes that version, with the note);
+  - someone clicks **Save version** or presses **Ctrl+S** (it becomes that version at once);
   - nobody has edited for 5 minutes, or it has been edited for 30 minutes (checked at the next save, so no timer can be missed in a restart);
   - something needs text that can't change: a comment, a citation, an AI request, an export, a branch, a review, a merge preview or a restore.
 
   The next autosave starts a new working copy. Because a merge preview fixes both drafts, an edit after approval always creates a new head, and the approval is superseded. The trade-off: intermediate autosaves can't be restored, only versions. Each version lists everyone whose edits it contains.
-- **History:** "Save version" adds a note. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). The working copy is listed first. Automatic versions are hidden unless asked. A branch starts at the version it was made from.
+- **History:** "Save version" saves at once; the note is optional and can be added once, right after saving or later in the History. Saving again without changes adds nothing. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). The working copy is listed first. Automatic versions are hidden unless asked. A branch starts at the version it was made from.
 - **Shared starting version:** `findMergeBase()` walks both parent links back to the nearest common ancestor. If there are several equally near candidates (criss-cross history), the merge stops and explains why. Because a merge version has two parents, the *next* merge of the same branches finds the newer shared version, so old changes are not applied again. A review can't be requested when the target already has everything from the branch; the page shows "Already in the main draft" instead.
 - **Clause-by-clause merge:** `computeMerge()` compares base, target and source per block, grouped under clause headings.
   - It combines changes that don't clash, follows moved clauses and keeps added ones.

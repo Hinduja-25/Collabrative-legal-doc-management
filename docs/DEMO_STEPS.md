@@ -74,7 +74,8 @@ button for each test account.
 ## Task 4 — Revisions, review and merge  (`history.test.js`, `workingCopy.test.js`, `merge.test.js`, `restart.test.js`)
 
 1. **Versions:**
-   - As Arjun, **Save version** with a note ("draft 1"). Change the cap and save "draft 2".
+   - As Arjun, change a word → **Save version** (or **Ctrl+S**) → *Version saved* appears at the bottom. The note is optional: **Add a note** ("draft 1"). Change the cap, save again and add the note "draft 2". Without a note the version is called *Saved version*, and **More → Add a note** in **History** adds one later.
+   - Press **Ctrl+S** again without changing anything → *Nothing new to save*; no extra version is made.
    - **Working copy:** type a few small changes with pauses, also as Nisha. The top bar shows **✔ Saved** (on wide screens also *Not saved as a version yet*), and **History** says *The latest changes are safe, but not in this list yet*; **Show automatic versions and other drafts too** shows one row naming both editors. **Save version** (or **Ctrl+S**) turns that row into v4; the next edit starts v5.
    - It also becomes a version by itself after 5 minutes without edits, after 30 minutes of editing, or when someone comments, exports, branches, asks the AI or prepares a merge. **Show automatic versions and other drafts too** in **History** lists these.
    - Right-hand **History** → **More** → **Bring back this version** on draft 1 → **Yes, bring it back** → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.

@@ -557,6 +557,9 @@ label input[type="checkbox"], label input[type="radio"] { display: inline-block;
 .ai-panel del + ins { margin-left: 4px; }
 .ai-note { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); font-size: 0.92rem; }
 .ai-note.info { background: var(--info-soft); }
+/* "Version saved", at the bottom so the draft does not move. */
+.saved-message { position: fixed; left: 50%; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 16px; border: 1px solid #b9dcc3; border-radius: 10px; background: var(--ok-soft); color: #14612b; box-shadow: var(--shadow-lift); font-weight: 600; transform: translateX(-50%); }
+.saved-message .btn, .saved-message .link { flex: none; }
 .progress { height: 8px; margin: 12px 0 4px; border-radius: 4px; background: #f0e2d3; overflow: hidden; }
 .progress > div { height: 100%; background: var(--accent); transition: width 0.3s; }
 .ai-details > div { width: 100%; }

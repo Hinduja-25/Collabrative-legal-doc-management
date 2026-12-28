@@ -86,6 +86,7 @@ function describe(a, n) {
     case 'document.created': return ['created the document ', D];
     case 'document.exported': return ['downloaded ', V(m.seq), ' of ', D, ' as a Word file'];
     case 'version.saved': return ['saved ', V(m.seq), ' of ', D, B];
+    case 'version.noted': return ['added a note to ', V(m.seq), ' of ', D, B];
     case 'version.restored': return ['brought back ', V(m.fromSeq), ' of ', D, B];
     case 'branch.created': return ['made the draft ', branch ? <Ref to={doc && `/documents/${doc.id}?branch=${branch.id}`}>{branch.name}</Ref> : '', ' from ', doc ? <Ref to={`/documents/${doc.id}`}>{doc.title}</Ref> : 'a document'];
     case 'conflict.resolved': return ['settled conflicting edits in ', D, B];

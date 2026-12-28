@@ -35,7 +35,36 @@ describe('saved versions', () => {
     draft1 = r.body;
     const v = (await u.arjun.get(`/documents/${docId()}/history`)).body.versions.find((x) => x.id === draft1.revisionId);
     expect(v).toMatchObject({ kind: 'checkpoint', note: 'Draft 1 — as imported', authorName: expect.stringMatching(/Arjun/), branchName: 'main', parent1Seq: 1 });
-    expect((await u.arjun.post(`/branches/${mainId()}/checkpoints`).send({ note: '' })).status).toBe(400);
+  });
+
+  it('the note is optional: saving again without changes adds nothing, and a note can be added once', async () => {
+    const seqs = async () => (await db('revisions').where({ document_id: docId() })).length;
+    const n = await seqs();
+    const same = await u.arjun.post(`/branches/${mainId()}/checkpoints`).send({ note: ' ' });
+    expect(same.body).toMatchObject({ revisionId: draft1.revisionId, unchanged: true });
+    expect(await seqs()).toBe(n);
+
+    await setCap('arjun', mainId(), 'INR 3,500,000');
+    const saved = await u.arjun.post(`/branches/${mainId()}/checkpoints`).send({});
+    expect(saved.status).toBe(201);
+    expect(saved.body.unchanged).toBe(false);
+    const id = saved.body.revisionId;
+    const row = () => db('revisions').where({ id }).first();
+    const before = await row();
+    expect(before).toMatchObject({ kind: 'checkpoint', note: null, working: 0 });
+
+    const addNote = (who, note) => u[who].patch(`/revisions/${id}/note`).send({ note });
+    expect((await addNote('kabir', 'x')).status).toBe(404);
+    expect((await addNote('leena', 'x')).status).toBe(404);
+    expect((await addNote('arjun', ' ')).status).toBe(400);
+    expect((await addNote('nisha', 'Cap at 3.5 million')).status).toBe(200);
+    expect((await addNote('arjun', 'Another note')).status).toBe(409);
+    expect(await row()).toEqual({ ...before, note: 'Cap at 3.5 million' }); // nothing else changed
+    const logged = await db('activity_log').where({ action: 'version.noted', revision_id: id });
+    expect(logged).toHaveLength(1);
+    expect(JSON.stringify(logged[0])).not.toContain('3.5 million');
+    const first = (await db('revisions').where({ document_id: docId(), kind: 'import' }).first()).id;
+    expect((await u.arjun.patch(`/revisions/${first}/note`).send({ note: 'x' })).status).toBe(400);
   });
 
   it('draft 2 changes the cap; draft 3 restores draft 1 as a NEW version; drafts 1 and 2 never change', async () => {

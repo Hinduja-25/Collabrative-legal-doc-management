@@ -40,8 +40,9 @@ export async function listHistory(documentId, { branchId = null, includeEdits = 
 }
 
 /**
- * "Save version" with a note. The working copy itself becomes the version. If
- * nothing was edited since the last version, a new one with the same text is made.
+ * "Save version", with an optional note. The working copy itself becomes the version.
+ * If nothing was edited since the last version, a new one with the same text is made
+ * only when there is a note, or when that last version was an automatic one.
  */
 export async function saveCheckpoint(trx, { branch, userId, note, idempotencyKey = null }) {
   const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
@@ -57,6 +58,7 @@ export async function saveCheckpoint(trx, { branch, userId, note, idempotencyKey
     await trx('revisions').where({ id: head.id }).update(patch);
     return { revision: { ...head, ...patch } };
   }
+  if (!note && head.kind !== 'edit') return { revision: head, unchanged: true };
   const revision = await insertRevision(trx, {
     documentId: branch.document_id, branchId: branch.id, parent1Id: head.id, authorId: userId,
     kind: 'checkpoint', note, content: head.content, idempotencyKey,
