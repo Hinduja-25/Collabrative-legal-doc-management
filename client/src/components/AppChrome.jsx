@@ -66,8 +66,9 @@ export const RedoIcon = icon(<><path d="M15.500 5 20 9.500 15.500 14" /><path d=
 export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const DownIcon = icon(<path d="M12 5v14M6 13l6 6 6-6" />);
 
-// The way back to the list of cases, at the top of a case and of the search page.
-export const BackToCases = () => <Link className="back-btn" to="/"><ArrowIcon size={16} />Back to My cases</Link>;
+// The way back, at the top of a page.
+export const BackButton = ({ to, children }) => <Link className="back-btn" to={to}><ArrowIcon size={16} />{children}</Link>;
+export const BackToCases = () => <BackButton to="/">Back to My cases</BackButton>;
 
 // A small person badge with initials.
 export function Avatar({ name }) {

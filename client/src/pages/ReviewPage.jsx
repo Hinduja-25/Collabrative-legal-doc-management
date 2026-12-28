@@ -1,33 +1,46 @@
-// One review request: state, review comments, merge preview (with the shared
-// starting version used), conflict decisions, approval history and merge.
+// One review request. A box at the top says what happens next and who has to do
+// it; below are the changes, the comments and the record of approvals.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
-import { can, fmtDate } from '../lib/format.js';
+import { ago, can, fmtDate } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
-import { Diff } from '../components/CompareView.jsx';
-import { Avatar } from '../components/AppChrome.jsx';
+import { Avatar, BackButton } from '../components/AppChrome.jsx';
+import ReviewChanges from '../components/ReviewChanges.jsx';
+import { STATE_LABEL } from '../components/ReviewsPanel.jsx';
+import { Form, Window } from '../components/Window.jsx';
 
-const STATE_LABEL = { draft: 'Draft', in_review: 'In review', changes_requested: 'Changes requested', approved: 'Approved', merged: 'Merged' };
-const KIND = {
-  unchanged: [null, 'unchanged'],
-  both_same: ['ok', 'same change in both'],
-  left: ['info', 'changed in target only — kept'],
-  right: ['info', 'changed in source only — taken'],
-  combined: ['ok', 'both changed different words — combined'],
-  added_left: ['ok', 'added in target'],
-  added_right: ['ok', 'added in source'],
-  deleted_left: ['warn', 'deleted in target'],
-  deleted_right: ['warn', 'deleted in source'],
-  deleted_both: ['warn', 'deleted in both'],
-  conflict_edit: ['bad', 'CONFLICT — both changed the same words'],
-  conflict_delete: ['bad', 'CONFLICT — deleted on one side, changed on the other'],
-  deleted_with_comments: ['bad', 'DECISION NEEDED — deleted clause has open comments'],
+const PERMISSIONS = {
+  partner: ['request_review', 'review', 'prepare_merge', 'approve', 'merge'],
+  editor: ['request_review', 'review', 'prepare_merge'],
+  invited_reviewer: ['review'],
 };
-const STEPS = [['draft', 'Requested'], ['in_review', 'In review'], ['approved', 'Approved'], ['merged', 'Merged']];
-const plain = (b) => (b ? (b.runs || []).map((r) => r.text).join('') : null);
+const EVENT = {
+  created: 'asked for this review',
+  submitted: 'sent it for review',
+  changes_requested: 'asked for changes',
+  comment: 'commented',
+  preview_created: 'compared the drafts',
+  conflict_resolved: 'decided a wording',
+  approved: 'approved the changes',
+  approval_superseded: 'made a change, so the approval no longer counts',
+  merge_rejected: 'tried to merge, but the approval no longer counted',
+  merged: 'merged the changes',
+};
+const APPROVAL = { valid: ['ok', 'Counts'], used: ['info', 'Used for the merge'], superseded: ['warn', 'No longer counts'] };
 const idem = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+const draftName = (name) => (name === 'main' ? 'the main draft' : `“${name}”`);
+// The server's messages in the words of this page. The buttons here say "Compare again".
+const words = (s) => s
+  .replace(/Create a fresh (merge )?preview/gi, 'Choose “Compare again”')
+  .replace(/after this preview was made/g, 'after the drafts were compared')
+  .replace(/This preview/g, 'This comparison')
+  .replace(/A branch changed/g, 'A draft changed')
+  .replace(/Branch (?=“)/g, '')
+  .replace(/ \(new version v\d+\)/g, '')
+  .replace(/“main”/g, 'the main draft')
+  .replace(/^./, (c) => c.toUpperCase());
 
 export default function ReviewPage() {
   const { reviewId } = useParams();
@@ -35,7 +48,7 @@ export default function ReviewPage() {
   const q = useQuery({ queryKey: ['review', reviewId], queryFn: () => api.get(`/reviews/${reviewId}`) });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [comment, setComment] = useState('');
+  const [asking, setAsking] = useState(null); // open window: 'changes', 'again' or 'merge'
   useEffect(() => {
     const s = getSocket();
     const h = (m) => { if (m.reviewId === reviewId) qc.invalidateQueries({ queryKey: ['review', reviewId] }); };
@@ -55,153 +68,189 @@ export default function ReviewPage() {
     return () => s.off('connect', join);
   }, [q.data?.review.source.id, q.data?.review.target.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (q.isLoading) return <div className="page">Loading…</div>;
+  if (q.isLoading) return <div className="page" role="status">Loading the review…</div>;
   if (q.error) return <div className="page"><h2>Not found</h2><p className="muted">This review does not exist or you do not have access to it.</p></div>;
   const { review, events, approvals, merges, preview, role } = q.data;
-  const perms = { partner: ['request_review', 'review', 'prepare_merge', 'approve', 'merge'], editor: ['request_review', 'review', 'prepare_merge'], invited_reviewer: ['review'] }[role] || [];
-  const allowed = (a) => can(perms, a);
-  const act = async (fn) => {
-    setBusy(true);
-    setError(null);
+  const allowed = (a) => can(PERMISSIONS[role] || [], a);
+
+  // Sends an action and shows the new state. Throws the server's refusal in plain words.
+  const send = async (fn) => {
     try {
       const r = await fn();
       if (r?.review) qc.setQueryData(['review', reviewId], { ...r, role });
       else qc.invalidateQueries({ queryKey: ['review', reviewId] });
     } catch (e) {
-      setError(e.message);
       qc.invalidateQueries({ queryKey: ['review', reviewId] });
+      throw new Error(words(e.message));
+    }
+  };
+  // The same for a button on the page: the refusal is shown at the top. True when it worked.
+  const act = async (fn) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await send(fn);
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const validApproval = approvals.find((a) => a.status === 'valid' && preview && a.previewId === preview.id);
+
+  const from = draftName(review.source.name);
+  const into = draftName(review.target.name);
   const merged = merges[0];
+  const current = preview && !preview.stale && preview.status === 'open'; // the comparison still matches both drafts
+  const approval = approvals.find((a) => a.status === 'valid' && preview && a.previewId === preview.id);
+  const openDraft = `/documents/${review.documentId}?branch=${review.source.id}`;
+  const openTarget = `/documents/${review.documentId}?branch=${review.target.id}`;
+  const compare = () => act(() => api.post(`/reviews/${reviewId}/previews`, {}));
+  const next = whatNext();
+
+  function whatNext() {
+    const button = (label, onClick) => <button type="button" className="btn primary" disabled={busy} onClick={onClick}>{label}</button>;
+    if (merged) {
+      return {
+        title: 'Finished',
+        text: `${merged.mergedByName} merged the changes into ${into} on ${fmtDate(merged.at)}.`,
+        main: <Link className="btn primary" to={openTarget}>Open {into}</Link>,
+      };
+    }
+    if (['draft', 'changes_requested'].includes(review.state)) {
+      const asked = review.state === 'changes_requested' && [...events].reverse().find((e) => e.action === 'changes_requested');
+      return {
+        title: asked ? `${asked.actorName} asked for changes` : 'Not sent for review yet',
+        quote: asked?.body,
+        text: allowed('request_review') ? `Make your changes in ${from}, then send it for review.` : `Waiting for an editor to change ${from} and send it for review.`,
+        main: allowed('request_review') && button(asked ? 'Send for review again' : 'Send for review', () => act(() => api.post(`/reviews/${reviewId}/submit`, {}))),
+        side: allowed('request_review') && <Link className="btn" to={openDraft}>Open the draft</Link>,
+      };
+    }
+    if (!current) {
+      return {
+        title: preview ? 'The drafts have changed' : 'Compare the drafts first',
+        text: preview
+          ? `Someone edited a draft after the last comparison${approvals.some((a) => a.previewId === preview.id) ? ', so the earlier approval no longer counts' : ''}. ${allowed('prepare_merge') ? 'Compare them again to continue.' : 'An editor or partner has to compare them again.'}`
+          : allowed('prepare_merge') ? `This shows what ${from} would change in ${into}. Nothing is changed yet.` : 'Waiting for an editor or partner to compare the drafts.',
+        main: allowed('prepare_merge') && button(preview ? 'Compare again' : 'Compare the drafts', compare),
+      };
+    }
+    if (preview.unresolved) {
+      const n = preview.unresolved;
+      return {
+        title: n === 1 ? 'One place needs a decision' : `${n} places need a decision`,
+        text: allowed('prepare_merge') ? 'Choose the wording to use. After that, a partner can approve.' : 'Waiting for an editor or partner to choose the wording.',
+        main: button('Show me where', () => {
+          const el = document.querySelector('.decision[data-open]');
+          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el?.focus({ preventScroll: true });
+        }),
+      };
+    }
+    if (!approval || review.state !== 'approved') {
+      return {
+        title: allowed('approve') ? 'Ready for your approval' : 'Waiting for a partner to approve',
+        text: allowed('approve') ? 'Read the changes below. Approve them if you agree with every one.' : 'Only a partner in this case can approve and merge.',
+        main: allowed('approve') && button('Approve the changes', () => act(() => api.post(`/reviews/${reviewId}/approve`, { previewId: preview.id }, { headers: { 'Idempotency-Key': idem() } }))),
+      };
+    }
+    return {
+      title: `Approved by ${approval.approverName}`,
+      text: allowed('merge') ? `Merge to put the approved changes into ${into}.` : `Waiting for a partner to merge the changes into ${into}.`,
+      main: allowed('merge') && button(`Merge into ${into}`, () => setAsking('merge')),
+    };
+  }
 
   return (
     <div className="page wide review-page">
       <header className="review-head">
-        <Link className="crumb" to={`/documents/${review.documentId}?branch=${review.source.id}`}>← {review.documentTitle}</Link>
-        <div className="eyebrow">Review request</div>
+        <div className="back-row"><BackButton to={`/cases/${review.matterId}/reviews`}>Back to Review requests</BackButton></div>
         <div className="review-title-row">
           <h1 className="review-title">{review.title}</h1>
-          <span className={`state-pill state-${review.state}`}>{STATE_LABEL[review.state]}</span>
+          <span className={`badge state-${review.state}`}>{STATE_LABEL[review.state]}</span>
         </div>
-        <div className="merge-path">
-          <span className="branch-pill" title="Source draft">⎇ {review.source.name}</span>
-          <span className="merge-arrow" aria-label="into">→</span>
-          <span className="branch-pill target" title="Target draft">⎇ {review.target.name}</span>
-          <span className="muted merge-by">Requested by {review.createdByName} · {fmtDate(review.createdAt)}</span>
-        </div>
+        <p className="muted">
+          {review.createdByName} wants to put the changes from <Link to={openDraft}>{from}</Link> into <Link to={openTarget}>{into}</Link> of <strong>{review.documentTitle}</strong>. Asked <time dateTime={review.createdAt} title={fmtDate(review.createdAt)}>{ago(review.createdAt)}</time>.
+        </p>
         {review.description && <p className="review-desc">{review.description}</p>}
       </header>
-      <Steps state={review.state} />
+
       {error && <div className="banner bad" role="alert">{error}</div>}
 
-      <div className="review-actions">
-        {allowed('request_review') && ['draft', 'changes_requested'].includes(review.state) && (
-          <button className="btn" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/submit`, {}))}>Submit for review</button>
-        )}
-        {allowed('review') && ['in_review', 'approved'].includes(review.state) && (
-          <button className="btn" disabled={busy} onClick={() => {
-            const body = window.prompt('What needs to change?');
-            if (body) act(() => api.post(`/reviews/${reviewId}/request-changes`, { body }));
-          }}>Request changes</button>
-        )}
-        {allowed('prepare_merge') && review.state !== 'merged' && (
-          <button className="btn" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/previews`, {}))}>
-            {preview ? 'Make a fresh merge preview' : 'Prepare merge preview'}
-          </button>
-        )}
-        {allowed('approve') && preview && !preview.stale && preview.status === 'open' && !preview.unresolved && !validApproval && ['in_review', 'approved'].includes(review.state) && (
-          <button className="btn primary" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/approve`, { previewId: preview.id }, { headers: { 'Idempotency-Key': idem() } }))}>
-            ✔ Approve this combined text
-          </button>
-        )}
-        {allowed('merge') && validApproval && review.state === 'approved' && (
-          <button className="btn primary" disabled={busy} onClick={() => act(() => api.post(`/reviews/${reviewId}/merge`, { approvalId: validApproval.id }))}>
-            ⇢ Merge into {review.target.name}
-          </button>
-        )}
-        {merged && <a className="btn" href={`/revisions/${merged.resultRevisionId}/export.docx`}>⬇ Export approved merged version v{merged.resultSeq} (.docx)</a>}
-        {!merged && validApproval && <a className="btn" href={`/previews/${preview.id}/export.docx`}>⬇ Export approved text (.docx)</a>}
-        {!allowed('approve') && review.state !== 'merged' && <span className="muted small review-actions-note">Only a partner with current access to this case can approve and merge.</span>}
-      </div>
-
-      {merged && (
-        <div className="banner ok merged-banner">
-          <strong>✔ Merged</strong> by {merged.mergedByName} {fmtDate(merged.at)} as version v{merged.resultSeq} (records both drafts as parents; shared starting version v{merged.baseSeq}).{' '}
-          <Link to={`/documents/${review.documentId}?branch=${review.target.id}`}>Open {review.target.name}</Link>
+      <section className={`card review-next${merged || (current && approval) ? ' good' : ''}`} aria-labelledby="review-next-title">
+        <Steps done={[!['draft', 'changes_requested'].includes(review.state), !!merged || (current && !preview.unresolved), !!merged || (!!approval && review.state === 'approved'), !!merged]} />
+        <div className="review-next-body" aria-live="polite">
+          <div>
+            <h2 id="review-next-title">{next.title}</h2>
+            {next.quote && <blockquote>{next.quote}</blockquote>}
+            <p>{next.text}</p>
+          </div>
+          <div className="review-next-actions">
+            {next.side}
+            {allowed('review') && ['in_review', 'approved'].includes(review.state) && <button type="button" className="btn" disabled={busy} onClick={() => setAsking('changes')}>Ask for changes</button>}
+            {merged && <a className="btn" href={`/revisions/${merged.resultRevisionId}/export.docx`}>Download as Word</a>}
+            {!merged && approval && <a className="btn" href={`/previews/${preview.id}/export.docx`}>Download as Word</a>}
+            {next.main}
+          </div>
         </div>
-      )}
+      </section>
 
       <div className="review-layout">
         <div className="review-main">
-          {preview
-            ? <PreviewView preview={preview} merged={merged} canResolve={allowed('prepare_merge') && review.state !== 'merged'} onDone={(r) => act(async () => r)} setError={setError} />
-            : (
-              <section className="card empty-state">
-                <strong>No merge preview yet</strong>
-                <p>{allowed('prepare_merge') ? 'Press Prepare merge preview to see the combined text, clause by clause.' : 'An editor or partner prepares the merge preview.'}</p>
-              </section>
-            )}
+          {preview ? (
+            <>
+              {!merged && !current && <div className="banner warn">This is the earlier comparison. {words(preview.staleReasons.join('; '))}{preview.staleReasons.length > 0 && '.'}</div>}
+              <ReviewChanges key={preview.id} preview={preview} from={from} into={into} canDecide={allowed('prepare_merge') && !!current && !merged} act={act} />
+            </>
+          ) : (
+            <div className="files-empty"><strong>The changes appear here after the drafts are compared.</strong></div>
+          )}
+          {/* Also possible while changes are being made, or to start the decisions over. */}
+          {allowed('prepare_merge') && !merged && (current || ['draft', 'changes_requested'].includes(review.state)) && (
+            <button type="button" className="link" disabled={busy} onClick={current && (approval || preview.items.some((i) => i.resolution)) ? () => setAsking('again') : compare}>{preview ? 'Compare again' : 'Compare the drafts'}</button>
+          )}
         </div>
         <aside className="review-side">
-          <section className="card">
-            <div className="card-head"><h2>Approvals</h2><span className="count">{approvals.length}</span></div>
-            {!approvals.length && <p className="muted small">No approvals yet.</p>}
-            <ul className="plain approval-list">
-              {approvals.map((a) => (
-                <li key={a.id} className={`approval ${a.status}`}>
-                  <div className="approval-line">
-                    <Avatar name={a.approverName} />
-                    <span className="approval-who"><strong>{a.approverName}</strong><span className="muted small">{fmtDate(a.at)}</span></span>
-                    <span className={`badge ${a.status === 'valid' ? 'ok' : a.status === 'used' ? 'info' : 'warn'}`}>{a.status === 'used' ? 'used for merge' : a.status}</span>
-                  </div>
-                  <div className="small muted approval-covers">
-                    Covers {review.target.name} v{a.leftSeq} + {review.source.name} v{a.rightSeq} (shared start v{a.baseSeq}) · combined text <code>{a.combinedHash.slice(0, 12)}…</code>
-                  </div>
-                  {a.reason && <div className="small">{a.reason}</div>}
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section className="card">
-            <div className="card-head"><h2>Discussion and history</h2><span className="count">{events.length}</span></div>
-            <ul className="plain events">
-              {events.map((e) => (
-                <li key={e.id} className={e.body ? 'has-body' : ''}>
-                  <Avatar name={e.actorName} />
-                  <div className="event-body">
-                    <div><strong>{e.actorName}</strong> <span className="muted small">{e.action.replace(/_/g, ' ')} · {fmtDate(e.at)}</span></div>
-                    {e.body && <div className="event-text">{e.body}</div>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {allowed('review') && (
-              <form className="review-comment" onSubmit={(e) => { e.preventDefault(); if (comment.trim()) act(() => api.post(`/reviews/${reviewId}/comments`, { body: comment })).then(() => setComment('')); }}>
-                <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Review comment…" aria-label="Review comment" />
-                <button className="btn small" disabled={!comment.trim()}>Comment</button>
-              </form>
-            )}
-          </section>
+          <Comments events={events} canComment={allowed('review')} onSend={(body) => send(() => api.post(`/reviews/${reviewId}/comments`, { body }))} />
+          <Record review={review} approvals={approvals} preview={preview} merged={merged} />
         </aside>
       </div>
+
+      {asking === 'changes' && <AskChanges onClose={() => setAsking(null)} onSend={(body) => send(() => api.post(`/reviews/${reviewId}/request-changes`, { body }))} />}
+      {asking === 'again' && (
+        <Window title="Compare the drafts again?" onClose={() => setAsking(null)}>
+          <Form submit="Yes, compare again" onBack={() => setAsking(null)} onSubmit={async () => { await send(() => api.post(`/reviews/${reviewId}/previews`, {})); setAsking(null); }}>
+            <p className="people-warning">The decisions made below{approval && ' and the approval'} will have to be made again.</p>
+          </Form>
+        </Window>
+      )}
+      {asking === 'merge' && (
+        <Window title={`Merge into ${into}?`} onClose={() => setAsking(null)}>
+          <Form
+            submit="Yes, merge"
+            onBack={() => setAsking(null)}
+            onSubmit={async () => { await send(() => api.post(`/reviews/${reviewId}/merge`, { approvalId: approval?.id || '' })); setAsking(null); }}
+          >
+            <p>The approved changes become part of {into}, and everyone in the case sees them. This finishes the review.</p>
+          </Form>
+        </Window>
+      )}
     </div>
   );
 }
 
-// Where the review is: requested -> in review -> approved -> merged.
-function Steps({ state }) {
-  const at = state === 'changes_requested' ? 1 : STEPS.findIndex(([k]) => k === state);
+// Send -> compare -> approve -> merge.
+function Steps({ done }) {
+  const now = done.indexOf(false);
   return (
-    <ol className="review-steps" aria-label="Review progress">
-      {STEPS.map(([key, label], i) => {
-        const cls = i < at || state === 'merged' ? 'done' : i === at ? (state === 'changes_requested' ? 'current warn' : 'current') : '';
+    <ol className="review-steps" aria-label="Progress">
+      {['Send for review', 'Compare', 'Approve', 'Merge'].map((label, i) => {
+        const past = now === -1 || i < now;
         return (
-          <li key={key} className={cls} aria-current={i === at ? 'step' : undefined}>
-            <span className="step-dot">{i < at || state === 'merged' ? '✓' : i + 1}</span>
-            {i === 1 && state === 'changes_requested' ? 'Changes requested' : label}
+          <li key={label} className={past ? 'done' : i === now ? 'current' : ''} aria-current={i === now ? 'step' : undefined}>
+            <span className="step-dot" aria-hidden="true">{past ? '✓' : i + 1}</span>{label}
           </li>
         );
       })}
@@ -209,120 +258,84 @@ function Steps({ state }) {
   );
 }
 
-function PreviewView({ preview, merged, canResolve, onDone, setError }) {
-  const [onlyChanges, setOnlyChanges] = useState(true);
-  const items = onlyChanges ? preview.items.filter((i) => i.kind !== 'unchanged' || i.moved) : preview.items;
+function AskChanges({ onClose, onSend }) {
+  const [body, setBody] = useState('');
   return (
-    <section className="card merge">
-      <div className="card-head">
-        <h2>Merge preview</h2>
-        <span className="muted small">made {fmtDate(preview.createdAt)}</span>
-      </div>
-      <div className="merge-facts">
-        <div className="fact wide">
-          <div className="fact-label">Shared starting version used</div>
-          <div><strong>v{preview.base.seq}</strong> on {preview.base.branchName} — “{preview.base.note || preview.base.kind}” by {preview.base.authorName}, {fmtDate(preview.base.createdAt)}</div>
-        </div>
-        <div className="fact">
-          <div className="fact-label">Target</div>
-          <div><strong>⎇ {preview.targetBranch.name}</strong> at v{preview.left.seq}</div>
-        </div>
-        <div className="fact">
-          <div className="fact-label">Source</div>
-          <div><strong>⎇ {preview.sourceBranch.name}</strong> at v{preview.right.seq}</div>
-        </div>
-      </div>
-      {merged ? (
-        <div className="banner info">This is the combined text that was approved and merged as v{merged.resultSeq}.</div>
-      ) : preview.stale ? (
-        <div className="banner warn">This preview is out of date: {preview.staleReasons.join('; ')}. Make a fresh preview; approvals of this one no longer count.</div>
-      ) : preview.status !== 'open' ? <div className="banner info">This preview was {preview.status}.</div> : null}
-      <div className="merge-toolbar">
-        {preview.unresolved ? <span className="badge bad">{preview.unresolved} decision(s) needed before approval</span> : <span className="badge ok">No open conflicts</span>}
-        <label className={`toggle-chip${onlyChanges ? ' on-neutral' : ''}`}><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> show only changes</label>
-      </div>
-      <table className="table merge-table">
-        <thead><tr><th style={{ width: '15%' }}>Clause</th><th>Result</th><th style={{ width: '30%' }}>What happened</th></tr></thead>
-        <tbody>
-          {items.map((it) => (
-            <MergeRow key={it.blockId} it={it} previewId={preview.id} canResolve={canResolve && preview.status === 'open' && !preview.stale} onDone={onDone} setError={setError} />
-          ))}
-        </tbody>
-      </table>
+    <Window title="Ask for changes" onClose={onClose}>
+      <Form submit="Ask for changes" ready={!!body.trim()} onBack={onClose} onSubmit={async () => { await onSend(body.trim()); onClose(); }}>
+        <label className="pop-field">What needs to change?<textarea rows={4} autoFocus maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      </Form>
+    </Window>
+  );
+}
+
+function Comments({ events, canComment, onSend }) {
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  // Asking for a review also sends it, so that is one line.
+  const shown = events.filter((e, i) => !(e.action === 'submitted' && events[i - 1]?.action === 'created'));
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try { await onSend(body.trim()); setBody(''); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card">
+      <h2>Comments and history</h2>
+      <ul className="plain review-events">
+        {shown.map((e) => (
+          <li key={e.id}>
+            <Avatar name={e.actorName} />
+            <div>
+              <strong>{e.actorName}</strong> {EVENT[e.action] || e.action.replace(/_/g, ' ')}{' '}
+              <time className="muted small" dateTime={e.at} title={fmtDate(e.at)}>{ago(e.at)}</time>
+              {e.body && <p>{['merge_rejected', 'approval_superseded'].includes(e.action) ? words(e.body) : e.body}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {canComment && (
+        <form className="review-comment" onSubmit={submit}>
+          <textarea rows={2} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a comment" aria-label="Write a comment" />
+          {error && <div className="banner bad" role="alert">{error}</div>}
+          <button className="btn" disabled={busy || !body.trim()}>Add comment</button>
+        </form>
+      )}
     </section>
   );
 }
 
-function MergeRow({ it, previewId, canResolve, onDone, setError }) {
-  const [reason, setReason] = useState('');
-  const [custom, setCustom] = useState(null);
-  const k = KIND[it.kind] || [null, it.kind];
-  const result = it.resolution ? it.resolution.block : it.result;
-  const resolve = (choice, text) => onDone(api.post(`/previews/${previewId}/resolve`, { blockId: it.blockId, choice, text, reason: reason || undefined }).catch((e) => { setError(e.message); }));
+// Exactly which versions were compared and approved. Rarely needed, so folded away.
+function Record({ review, approvals, preview, merged }) {
+  if (!preview && !approvals.length) return null;
   return (
-    <tr className={it.conflict && !it.resolution ? 'needs-decision' : it.resolution ? 'decided' : ''}>
-      <td className="small clause-cell">{it.label || '—'}</td>
-      <td>
-        {it.conflict ? (
-          <div className="conflict-grid">
-            <div className="wording base"><div className="wording-label">Starting copy</div>{plain(it.base) ?? <em>(not present)</em>}</div>
-            <div className="wording target"><div className="wording-label">Target draft</div>{plain(it.left) ?? <em>(deleted)</em>}</div>
-            <div className="wording source"><div className="wording-label">Source draft</div>{plain(it.right) ?? <em>(deleted)</em>}</div>
-          </div>
-        ) : result ? (
-          it.base && plain(it.base) !== plain(result) ? <DiffText a={plain(it.base)} b={plain(result)} /> : plain(result)
-        ) : <del>{plain(it.base || it.left || it.right)}</del>}
-        {it.resolution && (
-          <div className="resolution small">
-            <strong>Decision:</strong> {it.resolution.choice} by {it.resolution.resolvedBy} — {result ? `“${plain(result)}”` : 'clause removed'}
-            {it.resolution.reason && <> · Reason: {it.resolution.reason}</>}
-            {it.resolution.openComments?.length > 0 && <> · Open comments kept: {it.resolution.openComments.map((c) => `“${c.body}” (${c.authorName})`).join('; ')}</>}
-          </div>
-        )}
-      </td>
-      <td className="small what-cell">
-        {k[0] ? <span className={`badge ${k[0]}`}>{k[1]}</span> : <span className="muted">{k[1]}</span>}
-        {it.moved && <span className="badge info">moved{it.moved === 'both' ? ' in both (target position kept)' : ` in ${it.moved === 'left' ? 'target' : 'source'}`}</span>}
-        {it.reason && <div>{it.reason}</div>}
-        {it.openComments?.length > 0 && <div>💬 {it.openComments.length} open comment(s): {it.openComments.map((c) => `“${c.body}”`).join('; ')}</div>}
-        {it.conflict && canResolve && (
-          <div className="decide">
-            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (recorded)" aria-label="Reason" />
-            <div className="decide-buttons">
-              {it.kind === 'deleted_with_comments' ? (
-                <>
-                  <button className="btn small" onClick={() => resolve('delete')}>Confirm deletion</button>
-                  <button className="btn small" onClick={() => resolve('keep')}>Keep clause</button>
-                </>
-              ) : (
-                <>
-                  <button className="btn small" onClick={() => resolve('left')}>Use target</button>
-                  <button className="btn small" onClick={() => resolve('right')}>Use source</button>
-                  <button className="btn small" onClick={() => setCustom(custom === null ? [plain(it.left), plain(it.right)].filter(Boolean).join(' ') : null)}>Write wording…</button>
-                </>
-              )}
+    <details className="fold review-record">
+      <summary>Approvals and versions {approvals.length > 0 && <span className="muted">{approvals.length}</span>}</summary>
+      <div>
+        {!approvals.length && <p className="muted">No approvals yet.</p>}
+        {approvals.map((a) => {
+          const [colour, label] = APPROVAL[a.status] || ['', a.status];
+          return (
+            <div key={a.id} className="review-approval">
+              <strong>{a.approverName}</strong> <span className={`badge ${colour}`}>{label}</span>
+              <div className="muted small">{fmtDate(a.at)}</div>
+              {a.reason && <div className="small">{words(a.reason)}</div>}
+              <div className="muted small">Approved {draftName(review.target.name)} version {a.leftSeq} with {draftName(review.source.name)} version {a.rightSeq}, both started from version {a.baseSeq}. Text code <code>{a.combinedHash.slice(0, 12)}</code></div>
             </div>
-            {custom !== null && (
-              <div>
-                <textarea rows={3} value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="Chosen wording" />
-                <button className="btn small primary" disabled={!custom.trim()} onClick={() => resolve('custom', custom)}>Use this wording</button>
-              </div>
-            )}
-          </div>
+          );
+        })}
+        {preview && (
+          <dl>
+            <dt>{draftName(review.target.name)}</dt><dd>Version {preview.left.seq}</dd>
+            <dt>{draftName(review.source.name)}</dt><dd>Version {preview.right.seq}</dd>
+            <dt>Shared starting version</dt><dd>Version {preview.base.seq} of {draftName(preview.base.branchName)}, by {preview.base.authorName}, {fmtDate(preview.base.createdAt)}{preview.base.note && `: “${preview.base.note}”`}</dd>
+            <dt>Compared</dt><dd>{fmtDate(preview.createdAt)}</dd>
+            {merged && <><dt>Merged as</dt><dd>Version {merged.resultSeq} of {draftName(review.target.name)}, which records both drafts</dd></>}
+          </dl>
         )}
-      </td>
-    </tr>
+      </div>
+    </details>
   );
-}
-
-function DiffText({ a, b }) {
-  // simple word diff for display
-  const aw = a.split(/(\s+)/);
-  const bw = b.split(/(\s+)/);
-  let i = 0;
-  while (i < aw.length && i < bw.length && aw[i] === bw[i]) i++;
-  let j = 0;
-  while (j < aw.length - i && j < bw.length - i && aw[aw.length - 1 - j] === bw[bw.length - 1 - j]) j++;
-  const diff = [[0, aw.slice(0, i).join('')], [-1, aw.slice(i, aw.length - j).join('')], [1, bw.slice(i, bw.length - j).join('')], [0, aw.slice(aw.length - j).join('')]].filter(([, t]) => t);
-  return <Diff diff={diff} />;
 }

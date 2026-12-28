@@ -6,9 +6,10 @@
 //    accept / reject / undo / cancel / retry / feedback. The server re-checks
 //    permission, version, context and cancellation before anything is applied.
 //  - Case instructions for the AI: add, correct, delete (kept per case).
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
+import WordDiff from './WordDiff.jsx';
 import { fmtDate } from '../lib/format.js';
 import { CitationOpener } from './ReviewTablePanel.jsx';
 
@@ -282,24 +283,6 @@ const OUTCOME = {
 };
 
 /** Word-level difference: removed words struck through, added words highlighted. */
-function WordDiff({ a, b }) {
-  const parts = useMemo(() => {
-    const x = a.split(/(\s+)/);
-    const y = b.split(/(\s+)/);
-    const dp = Array.from({ length: x.length + 1 }, () => new Array(y.length + 1).fill(0));
-    for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) dp[i][j] = x[i] === y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    const out = [];
-    let i = 0;
-    let j = 0;
-    while (i < x.length || j < y.length) {
-      // removed words first, then the words that replace them
-      if (i < x.length && j < y.length && x[i] === y[j]) { out.push(['=', x[i]]); i++; j++; } else if (i < x.length && (j >= y.length || dp[i + 1][j] >= dp[i][j + 1])) { out.push(['-', x[i]]); i++; } else { out.push(['+', y[j]]); j++; }
-    }
-    return out;
-  }, [a, b]);
-  return <span>{parts.map(([op, t], k) => (op === '=' ? <span key={k}>{t}</span> : op === '+' ? <ins key={k}>{t}</ins> : <del key={k}>{t}</del>))}</span>;
-}
-
 // ---------------------------------------------------------- case instructions
 
 function ContextSection({ matterId, items, canManage }) {

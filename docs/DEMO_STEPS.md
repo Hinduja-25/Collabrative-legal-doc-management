@@ -85,16 +85,17 @@ button for each test account.
    - Pick each branch in the branch selector. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **main** is unchanged.
 4. **Review:**
    - On Nisha's branch → **⇢ Request review** → merge into `main` → **Request review** → the review page opens.
-   - Kabir adds a review comment, or **Request changes**.
-5. **Merge preview:**
-   - **Prepare merge preview** → it shows **"Shared starting version used"** and each clause.
-   - Non-conflicting changes are combined. The cap shows both texts as a conflict, with Kabir's open comments.
-   - Choose **Use target** / **Use source** / **Write wording…**, and give a reason.
-6. **Approval:** as **Maya** → **✔ Approve this combined text** (only partners see it; editors can't).
-7. **Change after approval:** as Nisha, edit her branch again → the review page shows the approval **superseded** with the reason. **⇢ Merge** is gone, and the old approval stays in the history list.
-8. **Fresh approval:** **Make a fresh merge preview** → decide the conflict again → Maya approves → **⇢ Merge into main**. The merged version records both drafts (History shows two parents).
-9. **Export:** on the review page, **⬇ Export approved merged version (.docx)** exports exactly that version.
-10. **Later merge:** branch again from the new main, change something, review, preview → the *shared starting version used* is the newer one, so old changes are not offered again.
+   - Kabir adds a review comment, or **Ask for changes** (then an editor chooses **Send for review again**).
+   - The box at the top always says what happens next and who has to do it.
+5. **Compare the drafts:**
+   - **Compare the drafts** → **What changes** lists each changed clause. **Approvals and versions** shows the **shared starting version** used.
+   - Non-conflicting changes are combined. The cap shows both wordings with **Decision needed**, and Kabir's open comments.
+   - Type a reason if you like, then choose **Use this wording** on one side, or **Write new wording**.
+6. **Approval:** as **Maya** → **Approve the changes** (only partners see it; editors can't).
+7. **Change after approval:** as Nisha, edit her branch again → the review page says **The drafts have changed** and that the approval no longer counts. The merge button is gone, and the old approval stays under **Approvals and versions** with the reason.
+8. **Fresh approval:** **Compare again** → decide the conflict again → Maya approves → **Merge into the main draft** → **Yes, merge**. The merged version records both drafts (History shows two parents).
+9. **Export:** on the review page, **Download as Word** exports exactly that version.
+10. **Later merge:** branch again from the new main, change something, review, compare → the *shared starting version used* is the newer one, so old changes are not offered again.
 11. **Crash in the middle of a merge:** covered by `npm run test:connected` (step 5) and `restart.test.js`. The server is started with `FAIL_MERGE_AT=after_head` and dies inside the merge transaction. After restart the review is still *Approved*, main is unchanged, and merging again works once.
 
 ## Task 5 — AI rewrite with prepared replies  (`ai.test.js`)
