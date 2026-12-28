@@ -180,7 +180,7 @@ export default function ReviewPage() {
       {error && <div className="banner bad" role="alert">{error}</div>}
 
       <section className={`card review-next${merged || (current && approval) ? ' good' : ''}`} aria-labelledby="review-next-title">
-        <Steps done={[!['draft', 'changes_requested'].includes(review.state), !!merged || (current && !preview.unresolved), !!merged || (!!approval && review.state === 'approved'), !!merged]} />
+        <Steps done={[!['draft', 'changes_requested'].includes(review.state), !!merged || !!(current && !preview.unresolved), !!merged || (!!approval && review.state === 'approved'), !!merged]} />
         <div className="review-next-body" aria-live="polite">
           <div>
             <h2 id="review-next-title">{next.title}</h2>
