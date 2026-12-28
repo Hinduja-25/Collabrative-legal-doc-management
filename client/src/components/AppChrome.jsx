@@ -63,6 +63,7 @@ export const BulletsIcon = icon(<><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" />
 export const NumbersIcon = icon(<><path d="M10 6.5h10M10 12h10M10 17.5h10" /><path d="M4.5 5 6 4v5M4.3 15.4c.4-1.200 2.700-1 2.500.5-.1.900-1.500 1.700-2.500 3.100h2.700" strokeWidth="1.500" /></>);
 export const UndoIcon = icon(<><path d="M8.5 5 4 9.500l4.500 4.500" /><path d="M4 9.500h10a5 5 0 0 1 0 10h-3" /></>);
 export const RedoIcon = icon(<><path d="M15.500 5 20 9.500 15.500 14" /><path d="M20 9.500H10a5 5 0 0 0 0 10h3" /></>);
+export const MailIcon = icon(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7.500 8 6 8-6" /></>);
 export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const DownIcon = icon(<path d="M12 5v14M6 13l6 6 6-6" />);
 

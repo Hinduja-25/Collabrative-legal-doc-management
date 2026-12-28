@@ -56,7 +56,7 @@ function Header() {
   const { user } = useAuth();
   return (
     <header className="topbar">
-      <Link to="/" className="brand"><BrandIcon size={22} /> Legal Workspace</Link>
+      <Link to="/" className="brand" aria-label="Legal Workspace, My cases"><BrandIcon size={24} /><span>Legal Workspace</span></Link>
       <SearchBox />
       <span className="who">
         <span className="avatar" aria-hidden="true">{initials(user.name)}</span>

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_LABEL, fmtDate } from '../lib/format.js';
-import AuthLayout from '../components/AuthLayout.jsx';
+import AuthLayout, { PasswordField } from '../components/AuthLayout.jsx';
 
 // The code is kept for this browser tab only, so an existing user can log in
 // and come back to the same invitation without typing it again.
@@ -58,6 +58,8 @@ export default function InvitePage() {
   async function accept(e) {
     e.preventDefault();
     setError('');
+    if (!inv.hasAccount && !name.trim()) return setError('Enter your name.');
+    if (!inv.hasAccount && password.length < 8) return setError('Choose a password with at least 8 characters.');
     setBusy(true);
     try {
       const res = await api.post('/invitations/accept', inv.hasAccount ? { code } : { code, name, password });
@@ -90,7 +92,7 @@ export default function InvitePage() {
       <AuthLayout title="Invitation not available" subtitle="This code cannot be used to join a case.">
         <div className="banner warn" role="alert">{UNAVAILABLE[unavailable] || 'This invitation code is not valid.'}</div>
         <p className="muted">Check the code, or ask the partner who invited you for a new one.</p>
-        <button type="button" className="btn primary auth-submit" onClick={startOver}><span>Enter another code</span><span aria-hidden="true">→</span></button>
+        <button type="button" className="btn primary auth-submit" onClick={startOver}>Enter another code</button>
         {back}
       </AuthLayout>
     );
@@ -104,7 +106,7 @@ export default function InvitePage() {
             <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} autoFocus />
           </label>
           {error && <div className="banner bad" role="alert">{error}</div>}
-          <button className="btn primary auth-submit" disabled={busy}><span>{busy ? 'Checking…' : 'Continue'}</span><span aria-hidden="true">→</span></button>
+          <button className="btn primary auth-submit" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
         </form>
         {back}
       </AuthLayout>
@@ -139,12 +141,12 @@ export default function InvitePage() {
         ) : (
           <>
             <label className="auth-field">Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
-            <label className="auth-field">Choose a password (8+ characters)<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>
+            <PasswordField label="Choose a password (at least 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
           </>
         )}
         {error && <div className="banner bad" role="alert">{error}</div>}
         <button className="btn primary auth-submit" disabled={busy || (inv.hasAccount && !signedInAsInvitee)}>
-          <span>{busy ? 'Accepting…' : 'Accept invitation'}</span><span aria-hidden="true">→</span>
+          {busy ? 'Accepting…' : 'Accept invitation'}
         </button>
       </form>
       <button type="button" className="link auth-link" onClick={startOver}>Use a different code</button>

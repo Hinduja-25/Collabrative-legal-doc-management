@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth, afterLogin } from '../lib/auth.jsx';
-import AuthLayout from '../components/AuthLayout.jsx';
+import { MailIcon } from '../components/AppChrome.jsx';
+import AuthLayout, { PasswordField } from '../components/AuthLayout.jsx';
 
 const DEMO = [
-  ['maya@mehtarao.example', 'Maya@2026', 'Maya Sen — partner, Mehta & Rao'],
-  ['arjun@mehtarao.example', 'Arjun@2026', 'Arjun Rao — editor, Mehta & Rao'],
-  ['nisha@mehtarao.example', 'Nisha@2026', 'Nisha Verma — editor, Mehta & Rao'],
-  ['kabir@reviewer.example', 'Kabir@2026', 'Kabir Das — invited reviewer'],
-  ['leena@iyermenon.example', 'Leena@2026', 'Leena Shah — partner, Iyer & Menon'],
+  ['maya@mehtarao.example', 'Maya@2026', 'Maya Sen', 'Partner, Mehta & Rao'],
+  ['arjun@mehtarao.example', 'Arjun@2026', 'Arjun Rao', 'Editor, Mehta & Rao'],
+  ['nisha@mehtarao.example', 'Nisha@2026', 'Nisha Verma', 'Editor, Mehta & Rao'],
+  ['kabir@reviewer.example', 'Kabir@2026', 'Kabir Das', 'Invited reviewer'],
+  ['leena@iyermenon.example', 'Leena@2026', 'Leena Shah', 'Partner, Iyer & Menon'],
 ];
 
 export default function LoginPage() {
@@ -22,6 +23,7 @@ export default function LoginPage() {
 
   async function submit(e, em = email, pw = password) {
     e?.preventDefault();
+    if (!em.trim() || !pw) return setError('Enter your email address and your password.');
     setBusy(true);
     setError('');
     try {
@@ -34,39 +36,34 @@ export default function LoginPage() {
     }
   }
 
-  const testAccounts = (
-    <details className="demo-accounts">
-      <summary>Local test accounts</summary>
-      <p className="muted small">Fictional users from seed_data.json. Use a different browser profile per user to see live collaboration.</p>
-      <ul className="plain">
-        {DEMO.map(([em, pw, label]) => (
-          <li key={em}>
-            <button type="button" className="btn small" onClick={(e) => submit(e, em, pw)} disabled={busy}>Log in</button>
-            <span>{label}<br /><code>{em}</code> / <code>{pw}</code></span>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-
   return (
-    <AuthLayout title="Log in" subtitle="Open your cases, files and team workspace." below={testAccounts}>
+    <AuthLayout title="Log in" subtitle="Access your cases and drafts.">
       <form onSubmit={submit}>
         {location.state?.expiredUserId && !error && (
           <div className="banner warn" role="status">Your session ended. Log in again to continue where you were.</div>
         )}
         <label className="auth-field">Email address
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" placeholder="you@firm.com" />
+          <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} autoComplete="username" placeholder="you@firm.com" />
         </label>
-        <label className="auth-field">Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-        </label>
+        <PasswordField label="Password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} autoComplete="current-password" />
         {error && <div className="banner bad" role="alert">{error}</div>}
         <button className="btn primary auth-submit" disabled={busy}>
-          <span>{busy ? 'Logging in…' : 'Log in'}</span><span aria-hidden="true">→</span>
+          {busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
-      <Link className="auth-link" to="/invite">Use an invitation code</Link>
+      <Link className="auth-link auth-invite" to="/invite"><MailIcon size={24} /><span>Use an invitation code</span></Link>
+      <details className="auth-tests">
+        <summary>Test accounts</summary>
+        <ul>
+          {DEMO.map(([em, pw, name, role]) => (
+            <li key={em}>
+              <span><strong>{name}</strong> {role}<small>{em} / {pw}</small></span>
+              <button type="button" className="btn" aria-label={`Log in as ${name}`} onClick={(e) => submit(e, em, pw)} disabled={busy}>Log in</button>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">These people are not real. To see two people work together, log in as each one in a separate browser profile.</p>
+      </details>
     </AuthLayout>
   );
 }

@@ -1,5 +1,6 @@
-// Two-panel layout for the log-in and invitation pages: a brand panel on the
-// left, the form on the right. On narrow screens the brand panel becomes a bar.
+// Full-screen layout of the log-in and invitation pages: the form on the left, a
+// picture of case folders on the right (see .auth-shell in styles.css).
+import { useId, useState } from 'react';
 
 export function BrandIcon({ size = 28 }) {
   return (
@@ -12,29 +13,33 @@ export function BrandIcon({ size = 28 }) {
   );
 }
 
-export default function AuthLayout({ title, subtitle, children, below }) {
+// A password box with a button to show what was typed.
+export function PasswordField({ label, ...input }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="auth-field">
+      <label htmlFor={id}>{label}</label>
+      <span className="auth-password">
+        <input id={id} type={shown ? 'text' : 'password'} {...input} />
+        <button type="button" aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button>
+      </span>
+    </div>
+  );
+}
+
+export default function AuthLayout({ title, subtitle, children }) {
   return (
     <div className="auth-shell">
-      <aside className="auth-brand-panel">
-        <div className="auth-mark"><BrandIcon size={26} /> Legal Workspace</div>
-        <div className="auth-hero">
-          <span className="auth-rule" />
-          <p className="auth-hero-text">Legal<br />workspace</p>
-          <p className="auth-tagline">Cases, files, drafts and reviews for your firm, in one place.</p>
-        </div>
-        <div className="auth-folders" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => <span key={i} style={{ '--i': i }} />)}
-        </div>
-      </aside>
       <main className="auth-main">
+        <div className="auth-mark"><BrandIcon size={36} /> Legal Workspace</div>
         <div className="auth-form">
-          <div className="auth-icon"><BrandIcon size={36} /></div>
-          <h1 className="auth-title">{title}</h1>
+          <h1>{title}</h1>
           {subtitle && <p className="auth-sub">{subtitle}</p>}
           {children}
         </div>
-        {below && <div className="auth-below">{below}</div>}
       </main>
+      <div className="auth-picture" aria-hidden="true" />
     </div>
   );
 }
