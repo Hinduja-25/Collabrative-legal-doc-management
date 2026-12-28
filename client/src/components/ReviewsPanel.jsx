@@ -90,7 +90,7 @@ function AskWindow({ ctx, documents, onClose }) {
   if (!drafts.length) {
     return (
       <Window title="Request a review" onClose={onClose}>
-        <p>There is no separate draft to review yet. Open a document under <Link to={`/cases/${ctx.matterId}`}>Documents</Link>, open <strong>History</strong> in the side panel and choose <strong>New branch from here</strong>. Make your changes, then come back here.</p>
+        <p>There is no separate draft to review yet. Open a document under <Link to={`/cases/${ctx.matterId}`}>Documents</Link> and choose <strong>New branch</strong> at the top. Make your changes, then come back here.</p>
         <div className="pop-actions"><button type="button" className="btn" onClick={onClose}>Close</button></div>
       </Window>
     );
