@@ -51,9 +51,9 @@ button for each test account.
    - **✎ Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
 8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
    - Right-hand **Review table** → open **Drafts** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
-   - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare two versions** shows the paragraph as *Moved*, not deleted and re-added.
+   - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** lists its value under *still match*, marked *The clause was moved*; **History → Compare two versions** shows the paragraph as *Moved*, not deleted and re-added.
    - Delete the commented confidentiality paragraph → the comment is kept under **Needs your attention**, marked *The paragraph was deleted*. It is not attached to other text.
-   - Case **Files** → on `01_acquisition_agreement_v1.docx` (in the folder *Agreement drafts*) click **More ▾** → **Upload a newer version** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
+   - Case **Files** → on `01_acquisition_agreement_v1.docx` (in the folder *Agreement drafts*) click **More ▾** → **Upload a newer version** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. **References** now lists the values from 01 under *to check*, marked *The file has a newer version* (**Older version** in the Review table), and **Open** still opens file 01. They are *not* redirected to 07.
 
 ## Task 3 — Real-time editing and recovery  (`realtime.test.js`, `offline.test.js`, `restart.test.js`)
 

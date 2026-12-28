@@ -453,6 +453,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
             {side === 'references' && (
               <ReferencesPanel
                 branchId={branch.id}
+                canRead={permissions.includes('correct_finding')}
                 matterId={matterId}
                 savedKey={savedKey}
                 onShowComment={(c) => { setSide('comments'); setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}

@@ -243,7 +243,15 @@ details summary { cursor: pointer; color: var(--muted); }
 .source-pane select { width: 100%; margin-bottom: 8px; }
 
 /* ---- review table / references ---- */
-.references h4 { margin: 12px 0 4px; }
+.ref-text { display: block; margin-top: 5px; font-family: var(--serif); font-size: 0.95rem; line-height: 1.45; }
+.references .version-about .badge { margin: 5px 6px 0 0; }
+.ref-ok { margin: 0 0 14px; padding: 11px 14px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.ref-fine { margin-top: 14px; }
+.ref-fine > div { padding: 0 14px 14px; }
+.side-col .ref-fine section:first-child h4 { margin-top: 4px; }
+.ref-fine .versions { border-width: 1px 0 0; border-radius: 0; }
+.ref-fine .versions > .version { padding: 11px 0 !important; }
+.ref-hint { margin: 14px 0 0; }
 mark.cited { background: #ffe066; padding: 0 2px; }
 
 /* ---- presence ---- */
@@ -264,8 +272,8 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .history-bar > :first-child { flex: 1; }
 .history-bar h3 { margin: 0; font-family: var(--serif); font-size: 1.2rem; font-weight: 600; }
 .history-bar.comparing { position: sticky; top: 44px; z-index: 2; margin: 0 -14px 4px; padding: 4px 14px; border-bottom: 1px solid var(--border); background: var(--accent-soft); font-weight: 600; }
-.history .btn { min-height: 32px; padding: 4px 11px; font-size: 0.86rem; font-weight: 600; }
-.side-col :is(.history, .comments-panel) h4 { margin: 16px 0 8px; font: 600 0.92rem system-ui, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; }
+:is(.history, .references) .btn { min-height: 32px; padding: 4px 11px; font-size: 0.86rem; font-weight: 600; }
+.side-col :is(.history, .comments-panel, .references) h4 { margin: 16px 0 8px; font: 600 0.92rem system-ui, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; }
 .history-unsaved { margin: 6px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); font-size: 0.92rem; }
 .history-all { display: block; margin: 16px auto 4px; font-size: 0.9rem; }
 .versions { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; }
