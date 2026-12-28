@@ -24,6 +24,9 @@ export default function DocumentsPanel({ ctx }) {
   const canAdd = can(ctx.permissions, 'edit');
   const reviewOf = new Map(reviews.filter((r) => isOpen(r.state)).map((r) => [`${r.document_id}:${r.source_branch}`, r]));
 
+  // Shown on the closed list, so a waiting review is not hidden.
+  const inReview = (d) => d.branches.filter((b) => reviewOf.get(`${d.id}:${b.name}`)?.state === 'in_review').length;
+
   return (
     <div className="files">
       <div className="files-bar">
@@ -45,11 +48,15 @@ export default function DocumentsPanel({ ctx }) {
                   <span className="doc-icon"><DocIcon size={20} /></span>
                   <div className="doc-name">
                     <Link className="doc-title" to={`/documents/${d.id}`}>{d.title}</Link>
-                    <small className="muted">{d.branches.length} {d.branches.length === 1 ? 'draft' : 'drafts'} · last change <When at={lastChange(d)} /></small>
+                    <small className="muted">Last change <When at={lastChange(d)} /></small>
                   </div>
                   <Link className="btn doc-open" to={`/documents/${d.id}`} aria-label={`Open ${d.title}`}>Open <ArrowIcon size={13} /></Link>
                 </div>
-                <div className="branch-table">
+                <details className="fold branch-table">
+                  <summary>
+                    Drafts <span className="muted">{d.branches.length}</span>
+                    {inReview(d) > 0 && <span className="badge state-in_review">{inReview(d)} in review</span>}
+                  </summary>
                   <div className="branch-heads" aria-hidden="true"><span>Draft</span><span>Created by</span><span>Last updated</span></div>
                   <ul className="plain" aria-label={`Drafts of ${d.title}`}>
                     {mainFirst(d).map((b) => {
@@ -69,7 +76,7 @@ export default function DocumentsPanel({ ctx }) {
                       );
                     })}
                   </ul>
-                </div>
+                </details>
               </li>
             ))}
           </ul>

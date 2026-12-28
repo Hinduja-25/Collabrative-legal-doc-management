@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import SearchResults, { TYPE_LABEL } from '../components/SearchResults.jsx';
-import { BriefcaseIcon, SearchIcon } from '../components/AppChrome.jsx';
+import { BackToCases, BriefcaseIcon, SearchIcon } from '../components/AppChrome.jsx';
 
 const FILTERS = [['all', 'All'], ['document', 'Drafts'], ['file', 'File names'], ['text', 'Text in files']];
 const TYPE_ORDER = { document: 0, file: 1, text: 2 };
@@ -44,8 +44,7 @@ export default function SearchPage() {
   return (
     <div className="page search-page">
       <header className="search-head">
-        <Link className="crumb" to="/">← My cases</Link>
-        <div className="eyebrow">Search</div>
+        <div className="back-row"><BackToCases /></div>
         <h1 className="search-title">{q ? <>Results for “{q}”</> : 'Search my cases'}</h1>
         <p className="muted">Searches file names, document text and draft titles in the cases you can access.</p>
         <form

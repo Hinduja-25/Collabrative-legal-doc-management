@@ -2,6 +2,7 @@ import { NavLink, Routes, Route, useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { ROLE_LABEL } from '../lib/format.js';
+import { BackToCases } from '../components/AppChrome.jsx';
 import FilesPanel from '../components/FilesPanel.jsx';
 import TeamPanel from '../components/TeamPanel.jsx';
 import ActivityPanel from '../components/ActivityPanel.jsx';
@@ -17,7 +18,7 @@ export default function CasePage() {
       <div className="page">
         <h2>{info.error.status === 404 ? 'Not found' : 'Error'}</h2>
         <p>This case does not exist or you do not have access to it.</p>
-        <Link to="/">← My cases</Link>
+        <BackToCases />
       </div>
     );
   }
@@ -26,8 +27,10 @@ export default function CasePage() {
   return (
     <div className="page wide">
       <header className="case-head">
-        <Link className="crumb" to="/">← My cases</Link>
-        <div className="eyebrow">{matter.ext_ref} · {matter.firm_name}</div>
+        <div className="back-row">
+          <BackToCases />
+          <span className="eyebrow">{matter.ext_ref} · {matter.firm_name}</span>
+        </div>
         <div className="case-title-row">
           <h1 className="case-title">{matter.name}</h1>
           <span className="role-chip">Your role: <strong>{ROLE_LABEL[role]}</strong></span>

@@ -84,6 +84,11 @@ textarea { width: 100%; min-height: 60px; }
 .btn.danger { color: var(--bad); }
 .btn.small { padding: 3px 9px; font-size: 0.8em; border-radius: 5px; }
 .btn.active { background: var(--accent-soft); border-color: var(--accent); }
+.back-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; }
+.back-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--accent); font-size: 0.95rem; font-weight: 600; text-decoration: none; }
+.back-btn svg { transform: rotate(180deg); transition: translate 0.15s; }
+.back-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.back-btn:hover svg { translate: -3px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-align: left; }
 
@@ -138,8 +143,6 @@ mark.hit { background: #fff1a8; color: inherit; padding: 0 1px; border-radius: 2
 
 /* ---- search page ---- */
 .search-head { margin: 4px 0 20px; }
-.search-head .crumb { display: inline-block; font-size: 0.85em; text-decoration: none; margin-bottom: 14px; }
-.search-head .crumb:hover { text-decoration: underline; }
 .search-title { font-size: clamp(1.9rem, 3.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.02em; margin: 8px 0 6px; overflow-wrap: anywhere; }
 .search-head > p { margin: 0 0 16px; }
 .search-hero { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow); max-width: 720px; }
@@ -564,8 +567,6 @@ label input[type="checkbox"], label input[type="radio"] { display: inline-block;
 
 /* ---- case page ---- */
 .case-head { margin: 4px 0 8px; }
-.case-head .crumb { display: inline-block; font-size: 0.85em; text-decoration: none; margin-bottom: 14px; }
-.case-head .crumb:hover { text-decoration: underline; }
 .case-title-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .case-title { font-size: clamp(2rem, 3.4vw, 2.8rem); line-height: 1.1; letter-spacing: -0.02em; margin: 8px 0 4px; }
 .case-client { margin: 0; font-size: 1.02rem; }
@@ -594,9 +595,10 @@ label input[type="checkbox"], label input[type="radio"] { display: inline-block;
 a.doc-title { font-family: var(--serif); font-size: 1.15rem; font-weight: 600; color: var(--text); text-decoration: none; }
 a.doc-title:hover { color: var(--accent); text-decoration: underline; }
 .doc-open { flex: none; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
-.branch-table { margin: 14px 0 0 50px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.branch-table { margin: 14px 0 0 50px; overflow: hidden; }
+.branch-table > summary .badge { margin: 0; font-size: 0.82rem; }
 .branch-heads, .branch-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 0.8fr) 18px; align-items: center; gap: 16px; }
-.branch-heads { padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+.branch-heads { padding: 8px 16px; border-top: 1px solid var(--border); background: var(--bg); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 0.82rem; font-weight: 600; }
 .branch-table .branch-row { position: relative; min-height: 52px; margin: 0; padding: 8px 16px !important; }
 .branch-row + .branch-row { border-top: 1px solid var(--border); }
 .branch-row:hover { background: #faf8f4; }
@@ -620,6 +622,7 @@ a.doc-title:hover { color: var(--accent); text-decoration: underline; }
   .doc-title-row > .btn { flex: 1; justify-content: center; }
   .branch-table { margin-left: 0; }
   .branch-heads, .branch-by { display: none; }
+  .branch-table > ul { border-top: 1px solid var(--border); }
   .branch-row { grid-template-columns: minmax(0, 1fr) 18px; gap: 2px 10px; }
   .branch-when { grid-row: 2; padding-left: 39px; white-space: pre; }
   .branch-go { grid-area: 1 / 2 / span 2; }
@@ -757,14 +760,16 @@ a.activity-ref:hover { text-decoration: underline; }
 /* summary tiles */
 
 /* sources picker */
-.rt-pick-group { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
-.rt-pick-group > summary { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 14px; border-radius: 8px; color: var(--text); font-weight: 600; list-style: none; cursor: pointer; }
-.rt-pick-group > summary::-webkit-details-marker { display: none; }
-.rt-pick-group > summary:hover { background: var(--bg); }
-.rt-pick-group > summary .muted { font-size: 0.88rem; font-weight: 400; }
+/* a list that opens and closes with an arrow (review table, drafts) */
+.fold { border: 1px solid var(--border); border-radius: 8px; }
+.rt-pick-group { margin-top: 10px; }
+.fold > summary { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 14px; border-radius: 8px; color: var(--text); font-weight: 600; list-style: none; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary:hover { background: var(--bg); }
+.fold > summary .muted { font-size: 0.88rem; font-weight: 400; }
 /* The arrow points down when closed and up when open. */
-.rt-pick-group > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -5px 3px 0 auto; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.rt-pick-group[open] > summary::after { margin-top: 5px; transform: rotate(225deg); }
+.fold > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -5px 3px 0 auto; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.fold[open] > summary::after { margin-top: 5px; transform: rotate(225deg); }
 .rt-pick-group > .source-picks { padding: 6px 12px 12px; }
 .review-table .source-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
 .review-table .pick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--muted); font-size: 0.88rem; cursor: pointer; transition: border-color 0.15s, background 0.15s; }

@@ -103,7 +103,7 @@ export default function ReviewTablePanel({ ctx, firstFileId }) {
     <div className="review-table compact">
       <section className="card rt-sources">
         <strong>Compare these documents</strong>
-        <details className="rt-pick-group">
+        <details className="fold rt-pick-group">
           <summary>Source files <span className="muted">{selFiles.length} of {sources.length} ticked</span></summary>
           <div className="source-picks">
             {sources.map((s) => (
@@ -118,7 +118,7 @@ export default function ReviewTablePanel({ ctx, firstFileId }) {
           </div>
         </details>
         {drafts.length > 0 && (
-          <details className="rt-pick-group">
+          <details className="fold rt-pick-group">
             <summary>Drafts <span className="muted">{selBranches.length} of {drafts.length} ticked</span></summary>
             <div className="source-picks">
               {drafts.map((d) => (
