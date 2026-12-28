@@ -298,3 +298,41 @@ describe('sync engine: unsent typing survives a refresh', () => {
     expect(text(tab.editor, 'a')).toBe('Text of the page opened next.');
   });
 });
+
+describe('sync engine: autosaves that share one version number (working copy)', () => {
+  const head = (saves, t, over = {}) => ({ id: 'w', seq: 2, saves, working: true, content: { blocks: [p('a', t)] }, ...over });
+  const open = async (name) => {
+    const c = client(fakeServer([p('a', 'v0')]), `b-wc-${name}-${n}`);
+    c.engine.onState = (s) => { c.state = s; };
+    await c.engine.start(head(1, 'one'));
+    return c;
+  };
+
+  it('shows another person’s newer save, and ignores an older one that arrives late', async () => {
+    const c = await open('order');
+    c.engine.applyServer(head(3, 'three'));
+    expect(text(c.editor, 'a')).toBe('three');
+    const key = c.state.savedKey;
+    c.engine.applyServer(head(2, 'two'));
+    expect(text(c.editor, 'a')).toBe('three');
+    expect(c.state.savedKey).toBe(key);
+    c.engine.applyServer(head(4, 'three', { working: false })); // "Save version": same text
+    expect(c.state).toMatchObject({ lastSavedSeq: 2, working: false, status: 'saved' });
+  });
+
+  it('a newer save that arrives before our own reply is kept', async () => {
+    const c = await open('held');
+    let reply;
+    c.engine.send = () => new Promise((r) => { reply = r; });
+    c.editor = [p('a', 'one'), p('b', 'mine')];
+    c.engine.localChange();
+    await vi.advanceTimersByTimeAsync(1500);
+    c.engine.applyServer({ ...head(3, 'theirs'), content: { blocks: [p('a', 'theirs'), p('b', 'mine')] } });
+    reply({ seq: 2, conflicts: [], head: { ...head(2, 'one'), content: { blocks: [p('a', 'one'), p('b', 'mine')] } } });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(text(c.editor, 'a')).toBe('theirs');
+    expect(text(c.editor, 'b')).toBe('mine');
+    expect(c.state.status).toBe('saved');
+    c.engine.destroy();
+  });
+});

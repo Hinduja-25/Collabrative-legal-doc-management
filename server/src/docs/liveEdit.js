@@ -13,7 +13,7 @@
 //   3. locks the branch row, applies the ops to the head revision,
 //      merging with diff3 when someone else changed the same paragraph,
 //      and storing a conflict (both texts kept) when changes overlap,
-//   4. inserts ONE new immutable revision (kind 'edit') and moves the head,
+//   4. saves the text in the branch's working copy (see revisions.js),
 //   5. records the opId in edit_ops.
 // Only after COMMIT does the caller tell the client "Saved".
 import crypto from 'node:crypto';
@@ -23,7 +23,7 @@ import { accessBranch } from '../auth/access.js';
 import { badRequest, notFound, conflict as conflictError } from '../lib/errors.js';
 import { normalizeBlock, blocksEqual, contentHash } from './blocks.js';
 import { mergeBlock } from './merge3.js';
-import { insertRevision, getRevision } from './revisions.js';
+import { autosave, getRevision } from './revisions.js';
 
 const MAX_OPS = 500;
 
@@ -79,8 +79,8 @@ export function applyOpsToBlocks(blocksIn, ops) {
           conflicts.push({ blockId: op.blockId, kind: 'delete_vs_edit', base: op.base, current: blocks[i], incoming: null });
           break;
         }
+        notes.push({ blockId: op.blockId, result: 'deleted', after: blocks[i - 1]?.blockId ?? null });
         blocks.splice(i, 1);
-        notes.push({ blockId: op.blockId, result: 'deleted' });
         break;
       }
       case 'move': {
@@ -125,10 +125,7 @@ export async function applyLiveOp(userId, branchId, batch, hooks = {}) {
 
     let revision = null;
     if (changed) {
-      revision = await insertRevision(trx, {
-        documentId: branch.document_id, branchId: branch.id, parent1Id: head.id,
-        authorId: userId, kind: 'edit', content: { blocks },
-      });
+      revision = await autosave(trx, { branch, head, authorId: userId, content: { blocks } });
     }
     const conflictRows = [];
     for (const c of conflicts) {
@@ -172,8 +169,17 @@ export async function listConflicts(branchId, { includeResolved = false } = {}) 
   }));
 }
 
-/** Where a deleted paragraph used to be: the id of the paragraph before it in the latest version that had it. */
+/** Where a deleted paragraph used to be: the id of the paragraph that was before it. */
 async function previousNeighbour(trx, branchId, blockId) {
+  // The live edit that deleted it noted its place. (A paragraph added and deleted
+  // within one working copy is in no version.)
+  const ops = await trx('edit_ops').where({ branch_id: branchId }).whereRaw("JSON_SEARCH(result, 'one', ?, NULL, '$.notes[*].blockId') IS NOT NULL", [blockId])
+    .orderBy('created_at', 'desc').limit(20).select('result');
+  for (const o of ops) {
+    const note = parseJson(o.result).notes.find((n) => n.blockId === blockId && n.after !== undefined);
+    if (note) return note.after;
+  }
+  // Otherwise (restore, merge): the latest version that had it.
   const revs = await trx('revisions').where({ branch_id: branchId }).orderBy('seq', 'desc').limit(50).select('content');
   for (const r of revs) {
     const blocks = parseJson(r.content, { blocks: [] }).blocks;
@@ -185,7 +191,7 @@ async function previousNeighbour(trx, branchId, blockId) {
 
 /**
  * Resolves an edit conflict. choice:
- *   keep_saved   — the saved text stays (no new version)
+ *   keep_saved   — the saved text stays (nothing changes)
  *   use_incoming — apply the text that was not applied (re-insert / delete as needed)
  *   custom       — apply wording typed by the lawyer (e.g. combining both)
  * The choice, the reason and both original texts stay in the conflict record.
@@ -225,10 +231,7 @@ export async function resolveConflict(userId, conflictId, { choice, text, reason
     }
     let revision = null;
     if (changed) {
-      revision = await insertRevision(trx, {
-        documentId: branch.document_id, branchId: branch.id, parent1Id: head.id, authorId: userId, kind: 'edit',
-        note: `Resolved an edit conflict (${choice.replace('_', ' ')})${reason ? `: ${reason}` : ''}`.slice(0, 500), content: { blocks },
-      });
+      revision = await autosave(trx, { branch, head, authorId: userId, content: { blocks } });
     }
     await trx('edit_conflicts').where({ id: c.id }).update({
       status: 'resolved', resolved_by: userId, resolved_at: new Date(),

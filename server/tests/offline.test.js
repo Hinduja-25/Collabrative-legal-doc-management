@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { SyncEngine } from '../../client/src/editor/syncEngine.js';
 import { applyLiveOp, listConflicts } from '../src/docs/liveEdit.js';
-import { currentHead } from '../src/routes/documents.js';
+import { currentHead } from '../src/docs/revisions.js';
 import { resetDb, loginAll, db } from './helpers.js';
 
 let ids;

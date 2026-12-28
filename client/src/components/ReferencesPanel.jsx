@@ -6,8 +6,8 @@ import { api } from '../lib/api.js';
 import { Citation } from './ReviewTablePanel.jsx';
 import { ANCHOR_LABEL } from './CommentsPanel.jsx';
 
-export default function ReferencesPanel({ branchId, matterId, lastSeq, onShowComment }) {
-  const q = useQuery({ queryKey: ['references', branchId, lastSeq], queryFn: () => api.get(`/branches/${branchId}/references`) });
+export default function ReferencesPanel({ branchId, matterId, savedKey, onShowComment }) {
+  const q = useQuery({ queryKey: ['references', branchId, savedKey], queryFn: () => api.get(`/branches/${branchId}/references`) });
   if (q.isLoading) return <p>Loading…</p>;
   if (q.error) return <p className="error">{q.error.message}</p>;
   const { comments, citations } = q.data;

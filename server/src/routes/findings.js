@@ -8,7 +8,7 @@ import { db } from '../db.js';
 import { ah, badRequest, conflict, notFound } from '../lib/errors.js';
 import { requireAuth } from '../auth/sessions.js';
 import { requireCaseAccess, accessBranch, accessRevision } from '../auth/access.js';
-import { getRevision } from '../docs/revisions.js';
+import { getRevision, fixedHead, isOpen } from '../docs/revisions.js';
 import { buildReviewTable, loadFindings, saveDraftFindings, CITATION_NEEDS_REVIEW, FIELD_LABEL } from '../evidence/findings.js';
 import { parseValue } from '../evidence/extract.js';
 import { listComments } from '../evidence/comments.js';
@@ -73,8 +73,7 @@ findingsRouter.post('/findings/:findingId/withdraw', requireAuth, ah(async (req,
 findingsRouter.post('/branches/:branchId/findings', requireAuth, ah(async (req, res) => {
   const n = await db.transaction(async (trx) => {
     const { row: branch } = await accessBranch(req.user.id, req.params.branchId, ACTIONS.CORRECT_FINDING, trx);
-    const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
-    const head = await getRevision(locked.head_revision_id, trx);
+    const head = await fixedHead(trx, branch.id); // it refers to this exact text
     const count = await saveDraftFindings(trx, { branch, head, userId: req.user.id });
     await logActivity(trx, { matterId: branch.matter_id, actorId: req.user.id, action: 'finding.read_from_draft', documentId: branch.document_id, branchId: branch.id, revisionId: head.id, meta: { count } });
     return count;
@@ -106,7 +105,7 @@ findingsRouter.get('/revisions/:revisionId', requireAuth, ah(async (req, res) =>
   res.json({
     revision: {
       id: rev.id, seq: rev.seq, kind: rev.kind, note: rev.note, createdAt: rev.created_at, authorName: meta.author_name,
-      branchId: rev.branch_id, branchName: meta.branch_name, isHead: meta.head_revision_id === rev.id,
+      branchId: rev.branch_id, branchName: meta.branch_name, isHead: meta.head_revision_id === rev.id, working: isOpen(rev),
       documentId: meta.document_id, title: meta.title, parent1Id: rev.parent1_id, parent2Id: rev.parent2_id, content: rev.content,
     },
   });

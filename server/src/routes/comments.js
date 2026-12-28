@@ -7,7 +7,7 @@ import { db } from '../db.js';
 import { ah, badRequest, conflict } from '../lib/errors.js';
 import { requireAuth } from '../auth/sessions.js';
 import { accessBranch, accessComment } from '../auth/access.js';
-import { getRevision } from '../docs/revisions.js';
+import { fixedHead } from '../docs/revisions.js';
 import { createComment, listComments, addCommentEvent } from '../evidence/comments.js';
 import { logActivity } from '../lib/activity.js';
 import { io } from '../socket.js';
@@ -36,8 +36,7 @@ commentsRouter.post('/branches/:branchId/comments', requireAuth, ah(async (req, 
   const body = NewComment.parse(req.body);
   const out = await db.transaction(async (trx) => {
     const { row: branch } = await accessBranch(req.user.id, req.params.branchId, ACTIONS.COMMENT, trx);
-    const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
-    const head = await getRevision(locked.head_revision_id, trx);
+    const head = await fixedHead(trx, branch.id); // it refers to this exact text
     const r = await createComment(trx, { branch, head, userId: req.user.id, ...body });
     if (r.error) throw badRequest(r.error);
     await logActivity(trx, {

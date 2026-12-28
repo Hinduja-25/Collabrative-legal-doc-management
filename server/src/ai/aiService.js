@@ -29,7 +29,7 @@ import { accessBranch, getCaseAccess, requireCaseAccess, accessAiRequest } from 
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { logActivity } from '../lib/activity.js';
 import { blockText, replaceRange } from '../docs/blocks.js';
-import { getRevision, insertRevision } from '../docs/revisions.js';
+import { getRevision, insertRevision, fixedHead } from '../docs/revisions.js';
 import { generateReply, KNOWN_SERVICES, SCENARIOS, DEMO_SERVICE } from './demoProvider.js';
 
 const ACTIVE = [S.QUEUED, S.RUNNING];
@@ -117,8 +117,7 @@ export async function startRequest(userId, branchId, body) {
   const { blockId, start, end, selectionText, instruction, contextIds = [], service = DEMO_SERVICE, scenario = 'NORMAL', askedAgainFrom = null } = body;
   const out = await db.transaction(async (trx) => {
     const { row: branch } = await accessBranch(userId, branchId, ACTIONS.AI_REQUEST, trx);
-    const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
-    const head = await getRevision(locked.head_revision_id, trx);
+    const head = await fixedHead(trx, branch.id); // it refers to this exact text
     const block = head.content.blocks.find((b) => b.blockId === blockId);
     const text = blockText(block);
     if (!block || !(start >= 0 && end > start && end <= text.length) || text.slice(start, end) !== selectionText) {

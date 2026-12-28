@@ -7,7 +7,7 @@ import { db, parseJson } from '../db.js';
 import { ah, badRequest, notFound } from '../lib/errors.js';
 import { requireAuth } from '../auth/sessions.js';
 import { requireCaseAccess, accessDocument, accessBranch, accessRevision, accessFile } from '../auth/access.js';
-import { getRevision, createDocument } from '../docs/revisions.js';
+import { getRevision, createDocument, currentHead, headInfo, fixedHead, fixRevision, lockBranches } from '../docs/revisions.js';
 import { applyLiveOp, listConflicts, resolveConflict } from '../docs/liveEdit.js';
 import { exportDocx } from '../files/exportDocx.js';
 import { readDecrypted } from '../files/crypto.js';
@@ -16,13 +16,6 @@ import { logActivity } from '../lib/activity.js';
 import { emitBranchChange, io } from '../socket.js';
 
 export const documentsRouter = Router();
-
-/** Head revision of a branch, read after the edit transaction committed. */
-export async function currentHead(branchId) {
-  const branch = await db('branches').where({ id: branchId }).first('head_revision_id');
-  const rev = await getRevision(branch.head_revision_id);
-  return { id: rev.id, seq: rev.seq, content: rev.content };
-}
 
 documentsRouter.get('/documents/:documentId', requireAuth, ah(async (req, res) => {
   const { row: doc, access } = await accessDocument(req.user.id, req.params.documentId, ACTIONS.READ);
@@ -52,7 +45,7 @@ documentsRouter.get('/branches/:branchId', requireAuth, ah(async (req, res) => {
   const author = await db('users').where({ id: head.author_id }).first('name');
   res.json({
     branch: { id: branch.id, name: branch.name, documentId: branch.document_id, matterId: branch.matter_id, createdFromRevisionId: branch.created_from_revision_id },
-    head: { id: head.id, seq: head.seq, kind: head.kind, note: head.note, createdAt: head.created_at, authorName: author?.name, content: head.content },
+    head: { ...headInfo(head), kind: head.kind, note: head.note, createdAt: head.created_at, authorName: author?.name },
     conflicts: await listConflicts(branch.id),
   });
 }));
@@ -103,14 +96,19 @@ function sendDocx(res, buffer, name) {
 documentsRouter.get('/branches/:branchId/export.docx', requireAuth, ah(async (req, res) => {
   const { row: branch } = await accessBranch(req.user.id, req.params.branchId, ACTIONS.READ);
   const doc = await db('documents').where({ id: branch.document_id }).first();
-  const head = await getRevision(branch.head_revision_id);
+  // The exported text is fixed as a version, so it can always be found again.
+  const head = await db.transaction((trx) => fixedHead(trx, branch.id));
   await logActivity(null, { matterId: branch.matter_id, actorId: req.user.id, action: 'document.exported', documentId: doc.id, branchId: branch.id, revisionId: head.id, meta: { seq: head.seq } });
   sendDocx(res, await exportDocx(head.content, { title: doc.title }), `${doc.title} - ${branch.name} v${head.seq}`);
 }));
 
 documentsRouter.get('/revisions/:revisionId/export.docx', requireAuth, ah(async (req, res) => {
   const { row } = await accessRevision(req.user.id, req.params.revisionId, ACTIONS.READ);
-  const rev = await getRevision(row.id);
+  const rev = await db.transaction(async (trx) => {
+    await lockBranches(trx, [row.branch_id]);
+    await fixRevision(trx, row.id);
+    return getRevision(row.id, trx);
+  });
   const doc = await db('documents').where({ id: rev.document_id }).first();
   await logActivity(null, { matterId: doc.matter_id, actorId: req.user.id, action: 'document.exported', documentId: doc.id, branchId: rev.branch_id, revisionId: rev.id, meta: { seq: rev.seq } });
   sendDocx(res, await exportDocx(rev.content, { title: doc.title }), `${doc.title} v${rev.seq}`);

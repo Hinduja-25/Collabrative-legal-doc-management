@@ -256,7 +256,7 @@ permissions on each change is also simpler when every change is one server trans
 ### 7.6 Versions, branches, review and merge (Task 4)
 
 ```
- revisions (immutable snapshots)            review_requests ── review_events (comments, state changes)
+ revisions (fixed snapshots)                review_requests ── review_events (comments, state changes)
   id, document_id, branch_id, seq                │
   parent1_id ──▶ previous version                ├── merge_previews (base, left, right revision ids,
   parent2_id ──▶ other side of a merge           │     clause-by-clause items, decisions, combined text + hash)
@@ -267,8 +267,14 @@ permissions on each change is also simpler when every change is one server trans
   head_revision_id ──▶ current version           └── merges (result revision, approval_id UNIQUE, base used)
 ```
 
-- **Full snapshots, not stored changes.** Every version stores the complete document (`content_json`) and a hash. Old versions never change and open without replaying anything. Comparing and merging any two versions is direct, and restoring is just "copy this snapshot as a new version". The documents are small, so the space cost is negligible. Storing only the changes would save space but make every compare, restore and merge depend on replaying history correctly.
-- **History:** "Save version" adds a note. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). Autosaves are hidden unless asked. An autosave is made after a 1.5 s pause (at least every 5 s while typing), so small edits close together share one version. A branch starts at the saved version it was made from.
+- **Full snapshots, not stored changes.** Every version stores the complete document (`content_json`) and a hash. Versions never change and open without replaying anything. Comparing and merging any two versions is direct, and restoring is just "copy this snapshot as a new version". The documents are small, so the space cost is negligible. Storing only the changes would save space but make every compare, restore and merge depend on replaying history correctly.
+- **Working copy, then versions:** autosave (after a 1.5 s pause, at least every 5 s while typing) updates **one working copy per branch**, a `revisions` row with `working = true`. It does not add a version. The working copy is fixed, and never changes again, when:
+  - someone clicks **Save version** (it becomes that version, with the note);
+  - nobody has edited for 5 minutes, or it has been edited for 30 minutes (checked at the next save, so no timer can be missed in a restart);
+  - something needs text that can't change: a comment, a citation, an AI request, an export, a branch, a review, a merge preview or a restore.
+
+  The next autosave starts a new working copy. Because a merge preview fixes both drafts, an edit after approval always creates a new head, and the approval is superseded. The trade-off: intermediate autosaves can't be restored, only versions. Each version lists everyone whose edits it contains.
+- **History:** "Save version" adds a note. Restoring creates a **new** version whose content equals the old one (draft 1 → draft 2 → draft 3 = draft 1). The working copy is listed first. Automatic versions are hidden unless asked. A branch starts at the version it was made from.
 - **Shared starting version:** `findMergeBase()` walks both parent links back to the nearest common ancestor. If there are several equally near candidates (criss-cross history), the merge stops and explains why. Because a merge version has two parents, the *next* merge of the same branches finds the newer shared version, so old changes are not applied again. A review can't be requested when the target already has everything from the branch; the page shows "Already merged into main" instead.
 - **Clause-by-clause merge:** `computeMerge()` compares base, target and source per block, grouped under clause headings.
   - It combines changes that don't clash, follows moved clauses and keeps added ones.
@@ -332,8 +338,8 @@ selection and instructions). The card shows every attempt and an event history.
 suggestion onto the new text automatically, with a three-way merge as for live edits. I chose
 not to, because the suggestion was written for words that no longer exist: merging it could
 bring back wording the team had just rejected. The paragraph must still have its exact
-original text. Edits elsewhere in the document do not make a proposal stale, because live
-editing creates new versions all the time. A new version of the case instructions does.
+original text. Edits elsewhere in the document do not make a proposal stale, because the
+draft is edited all the time. A new version of the case instructions does.
 
 **Demo mode** (`AI_MODE=demo`, service `demo-local`). The reply text is the prepared reply from
 `sample_data/ai_cases.json` when the selection is its example sentence. Otherwise it is a few
@@ -391,7 +397,7 @@ but the edits stay in the history; run `npm run seed` afterwards.
 
 - **Two batches from one tab arriving out of order.** The editor sends one batch at a time and waits for its reply before sending the next, so the server can never see them swapped. The tests delay and reorder batches **between users**, in both orders, instead (`offline.test.js`, `syncCore.test.js`).
 - **Two batches for the same branch applied at the same time.** They queue on the branch row lock, so "both read the old text, both write" can't happen.
-- **An older broadcast overwriting a newer one in another tab.** Each update carries its version number, and tabs ignore anything older than what they already have.
+- **An older broadcast overwriting a newer one in another tab.** Each update carries its version number and a save counter within that version (`save_count`), and tabs ignore anything older than what they already have.
 - **A merge partly visible to others.** Broadcasts are sent only after COMMIT, and a crash before COMMIT is rolled back.
 
 ## 9. Requirements checklist
@@ -415,6 +421,7 @@ but the edits stay in the history; run `npm run seed` afterwards.
 | Offline outbox, safe merge or both versions, access re-checked | `editor/outbox.js`, `editor/syncEngine.js`, `docs/liveEdit.js` | `offline.test.js`, `syncEngine.test.js` |
 | Saved only after commit; restart; resend applied once | `docs/liveEdit.js` | `documents.test.js`, `restart.test.js` |
 | Immutable versions, compare any two, restore as new, branch from version | `docs/history.js` | `history.test.js` |
+| Autosaves share one working copy; when it becomes a version | `docs/revisions.js` | `workingCopy.test.js` |
 | 3-way clause merge, moves, deletes with comments, decisions with reason and comments, stop when unclear | `docs/merge.js` | `merge.test.js` |
 | Review states, partner-only approval, approval bound to both versions and text, stale rejection, history | `docs/review.js` | `merge.test.js` |
 | Atomic merge, idempotent approve/merge, crash recovery, newer base on later merge, export | `docs/review.js` | `merge.test.js`, `restart.test.js` |

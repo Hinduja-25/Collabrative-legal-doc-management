@@ -198,11 +198,11 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   }, [branchId]);
   const onConflictsRef = useRef(onConflicts);
   onConflictsRef.current = onConflicts;
-  // Anchors are re-checked on the server whenever a new version is saved.
-  const lastSeq = state?.lastSavedSeq;
-  useEffect(() => { if (lastSeq != null) refreshComments(); }, [lastSeq, refreshComments]);
-  // A new version can make a merged branch mergeable again.
-  useEffect(() => { if (lastSeq != null) qc.invalidateQueries({ queryKey: ['doc-reviews', documentId] }); }, [lastSeq, qc, documentId]);
+  // Anchors are re-checked on the server on every save.
+  const savedKey = state?.savedKey;
+  useEffect(() => { if (savedKey) refreshComments(); }, [savedKey, refreshComments]);
+  // New text can make a merged branch mergeable again.
+  useEffect(() => { if (savedKey) qc.invalidateQueries({ queryKey: ['doc-reviews', documentId] }); }, [savedKey, qc, documentId]);
 
   // Warn before closing the tab while something is not yet confirmed saved.
   useEffect(() => {
@@ -323,7 +323,12 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         status={(
           <>
             <SaveStatus state={state} />
-            {state?.lastSavedSeq != null && <span className="doc-version">Version {state.lastSavedSeq}</span>}
+            {state?.lastSavedSeq != null && (
+              <span
+                className="doc-version"
+                title={state.working ? `Your edits are saved. They become version ${state.lastSavedSeq} when you click Save version, or by themselves after a break of 5 minutes.` : undefined}
+              >{state.working ? `Working copy (v${state.lastSavedSeq})` : `Version ${state.lastSavedSeq}`}</span>
+            )}
             {!canEdit && <span className="badge">Read only</span>}
             {live.forcedOffline && offlineToggle('Work offline')}
             <Presence users={live.users} me={user?.id} />
@@ -413,12 +418,12 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
                 onShowBlock={(blockId) => editorRef.current?.scrollToBlock(blockId)}
               />
             )}
-            {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} lastSeq={state?.lastSavedSeq} />}
+            {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} savedKey={savedKey} />}
             {side === 'references' && (
               <ReferencesPanel
                 branchId={branch.id}
                 matterId={matterId}
-                lastSeq={state?.lastSavedSeq}
+                savedKey={savedKey}
                 onShowComment={(c) => { setSide('comments'); setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
               />
             )}
@@ -457,8 +462,8 @@ function RevisionView({ revisionId, blockId, sentence, onBack }) {
   return (
     <div>
       <div className="banner info">
-        Viewing saved version <strong>v{r.seq}</strong> of “{r.branchName}” by {r.authorName}, {fmtDate(r.createdAt)}
-        {r.isHead ? ' (this is the current version)' : ' — the draft has changed since; this view shows the exact cited version'}.{' '}
+        Viewing {r.working ? 'the working copy' : 'saved version'} <strong>v{r.seq}</strong> of “{r.branchName}” by {r.authorName}, {fmtDate(r.createdAt)}
+        {r.working ? ' — it can still change until it is saved as a version' : r.isHead ? ' (this is the current version)' : ' — the draft has changed since; this view shows the exact cited version'}.{' '}
         <button className="btn small" onClick={onBack}>Back to the live draft</button>
         <a className="btn small" href={`/revisions/${r.id}/export.docx`}>⬇ Export this version (.docx)</a>
       </div>

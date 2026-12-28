@@ -73,7 +73,10 @@ describe('saved versions', () => {
     await u.maya.post(`/revisions/${draft1.revisionId}/restore`).send({});
   });
 
-  it('history hides autosaves unless asked', async () => {
+  it('history hides automatic versions unless asked', async () => {
+    // An edit that a newer version was built on, without "Save version".
+    await setCap('arjun', mainId(), 'INR 3,100,000');
+    await u.maya.post(`/revisions/${draft1.revisionId}/restore`).send({});
     const short = (await u.arjun.get(`/documents/${docId()}/history`)).body.versions;
     const all = (await u.arjun.get(`/documents/${docId()}/history?all=1`)).body.versions;
     expect(short.some((v) => v.kind === 'edit')).toBe(false);

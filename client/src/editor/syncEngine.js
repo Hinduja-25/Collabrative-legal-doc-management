@@ -11,11 +11,14 @@
 import { computeOps, reconcile } from './syncCore.js';
 import { readOutbox, writeOutbox, clearOutbox } from './outbox.js';
 
-// Every save creates a version, so wait for a real pause, not a gap between words.
+// Other people see a change after each save: wait for a real pause, not a gap between words.
 const DEBOUNCE_MS = 1500;
 // Typing without a pause is still sent at least this often.
 const MAX_WAIT_MS = 5000;
 const RETRY_MS = 2000;
+// Autosaves update the branch's working copy, so the version number alone does
+// not tell which text is newer; `saves` counts the saves within one number.
+const compareHeads = (a, b) => a.seq - b.seq || (a.saves || 0) - (b.saves || 0);
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 export class SyncEngine {
@@ -25,13 +28,12 @@ export class SyncEngine {
    * @param {(batch) => Promise<result>} o.send  transport (socket or HTTP)
    * @param {() => blocks} o.getEditorBlocks
    * @param {(blocks) => void} o.setEditorBlocks
-   * @param {(state) => void} o.onState  { status, pendingCount, lastSavedSeq, error, conflicts }
+   * @param {(state) => void} o.onState  { status, pendingCount, lastSavedSeq, savedKey, working, error }
    * @param {object} [o.meta]  { documentId, title } stored with unsent work
    */
   constructor(o) {
     Object.assign(this, o);
     this.server = [];
-    this.serverRev = null;
     this.base = {};
     this.inflight = null;
     // The editor text the in-flight batch produces. When the server confirms the
@@ -43,7 +45,7 @@ export class SyncEngine {
     this.waitingSince = null; // when the oldest change not yet in a batch was typed
     this.online = true;
     this.denied = false;
-    this.lastSavedSeq = null;
+    this.head = null; // the server version this tab is up to date with, without its text
     this.lastError = null;
     this.destroyed = false;
   }
@@ -51,9 +53,7 @@ export class SyncEngine {
   /** Called once with the branch head from the server. Restores any unsent work. */
   async start(head) {
     this.server = head.content.blocks;
-    this.serverRev = head.id;
-    this.serverSeq = head.seq;
-    this.lastSavedSeq = head.seq;
+    this.setHead(head);
     const saved = await readOutbox(this.branchId);
     if (this.destroyed) return; // the page was closed (or opened again) meanwhile
     if (saved && saved.editor) {
@@ -73,6 +73,10 @@ export class SyncEngine {
     this.pendingHead = null;
     this.emit();
     if (this.inflight || this.hasChanges()) this.flushSoon(50);
+  }
+
+  setHead({ id, seq, saves = 0, working = false }) {
+    this.head = { id, seq, saves, working };
   }
 
   hasChanges() {
@@ -95,7 +99,9 @@ export class SyncEngine {
     this.onState?.({
       status: this.status(),
       pendingCount: this.pendingCount(),
-      lastSavedSeq: this.lastSavedSeq,
+      lastSavedSeq: this.head?.seq ?? null,
+      savedKey: this.head ? `${this.head.seq}.${this.head.saves}` : null, // changes with every save
+      working: !!this.head?.working,
       error: this.lastError,
     });
   }
@@ -157,11 +163,10 @@ export class SyncEngine {
       const sent = this.inflightSnapshot;
       this.inflight = null;
       this.inflightSnapshot = null;
-      this.lastSavedSeq = result.seq;
       // Use the newest version: one that arrived meanwhile and is newer than our
       // reply already contains our batch (versions of a branch are in order).
       let head = result.head;
-      if (this.heldHead && (!head || this.heldHead.seq > head.seq)) head = this.heldHead;
+      if (this.heldHead && (!head || compareHeads(this.heldHead, head) > 0)) head = this.heldHead;
       this.heldHead = null;
       this.applyServer(head, new Set((result.conflicts || []).map((c) => c.blockId)), sent);
       if (result.conflicts?.length) this.onConflicts?.(result.conflicts);
@@ -212,13 +217,13 @@ export class SyncEngine {
   applyServer(head, conflictIds = new Set(), sent = null) {
     if (!head || this.destroyed) return;
     if (!this.started) {
-      if (!this.pendingHead || head.seq > this.pendingHead.seq) this.pendingHead = head;
+      if (!this.pendingHead || compareHeads(head, this.pendingHead) > 0) this.pendingHead = head;
       return;
     }
     // While a batch is in flight we can't tell whether a version already contains
     // it, so it waits for the reply (keeping only the newest).
     if (this.inflight && !sent) {
-      if (!this.heldHead || head.seq > this.heldHead.seq) this.heldHead = head;
+      if (!this.heldHead || compareHeads(head, this.heldHead) > 0) this.heldHead = head;
       return;
     }
     if (sent) {
@@ -230,30 +235,26 @@ export class SyncEngine {
         editor: this.getEditorBlocks(), oldServer: sent, newServer: head.content.blocks, base: { ...this.base, ...sentBase }, conflictIds,
       });
       this.server = head.content.blocks;
-      this.serverRev = head.id;
-      this.serverSeq = head.seq;
-      this.lastSavedSeq = head.seq;
+      this.setHead(head);
       this.base = base;
       this.setEditorBlocks(blocks);
       this.persist();
       this.emit();
       return;
     }
-    if (head.id === this.serverRev && !conflictIds.size) return;
+    if (compareHeads(head, this.head) === 0 && !conflictIds.size) return;
     // Messages can arrive out of order: never go back to an older version.
     // (Conflicts reported with an older ack are still applied on the current version,
     // so the conflicting text is not sent again.)
-    if (head.seq < this.serverSeq) {
+    if (compareHeads(head, this.head) < 0) {
       if (!conflictIds.size) return;
-      head = { id: this.serverRev, seq: this.serverSeq, content: { blocks: this.server } };
+      head = { ...this.head, content: { blocks: this.server } };
     }
     const { blocks, base } = reconcile({
       editor: this.getEditorBlocks(), oldServer: this.server, newServer: head.content.blocks, base: this.base, conflictIds,
     });
     this.server = head.content.blocks;
-    this.serverRev = head.id;
-    this.serverSeq = head.seq;
-    this.lastSavedSeq = head.seq; // also for someone else's edit, a merge or "Save version"
+    this.setHead(head); // also for someone else's edit, a merge or "Save version"
     this.base = base;
     this.setEditorBlocks(blocks);
     this.persist();

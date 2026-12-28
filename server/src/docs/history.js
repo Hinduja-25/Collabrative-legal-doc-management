@@ -1,11 +1,12 @@
-// Version history (Task 4): saved versions are immutable rows in `revisions`.
+// Version history (Task 4): versions are immutable rows in `revisions`. Autosaves
+// only update the branch's working copy, which is listed first until it is fixed.
 // Each records author, change note, kind and parent version(s). Restoring old
 // text creates a NEW version after the current one; nothing is rewritten.
 import crypto from 'node:crypto';
 import DiffMatchPatch from 'diff-match-patch';
-import { db } from '../db.js';
+import { db, parseJson } from '../db.js';
 import { blockText, blocksEqual } from './blocks.js';
-import { insertRevision, getRevision } from './revisions.js';
+import { insertRevision, getRevision, isOpen } from './revisions.js';
 
 const dmp = new DiffMatchPatch();
 
@@ -19,13 +20,18 @@ export async function listHistory(documentId, { branchId = null, includeEdits = 
     .leftJoin('revisions as p2', 'p2.id', 'r.parent2_id')
     .where('r.document_id', documentId)
     .modify((q) => {
-      if (!includeEdits) q.whereNot('r.kind', 'edit');
+      if (!includeEdits) q.where((k) => k.whereNot('r.kind', 'edit').orWhere('r.working', true));
     })
     .orderBy('r.seq', 'desc')
-    .select('r.id', 'r.seq', 'r.kind', 'r.note', 'r.created_at', 'r.branch_id', 'r.parent1_id', 'r.parent2_id', 'r.restored_from_id', 'r.content_hash',
+    .select('r.id', 'r.seq', 'r.kind', 'r.note', 'r.created_at', 'r.branch_id', 'r.parent1_id', 'r.parent2_id', 'r.restored_from_id', 'r.content_hash', 'r.working', 'r.started_at', 'r.editor_ids',
       'u.name as author_name', 'b.name as branch_name', 'rf.seq as restored_from_seq', 'p1.seq as parent1_seq', 'p2.seq as parent2_seq');
   const heads = await db('branches').where({ document_id: documentId }).select('id', 'name', 'head_revision_id');
-  return rows.map((r) => ({
+  // A working copy past its time limits is already fixed: list it as an automatic version.
+  const shown = rows.filter((r) => includeEdits || r.kind !== 'edit' || isOpen(r));
+  const editorIds = [...new Set(shown.flatMap((r) => parseJson(r.editor_ids, [])))];
+  const names = new Map((await db('users').whereIn('id', editorIds).select('id', 'name')).map((x) => [x.id, x.name]));
+  return shown.map((r) => ({
+    working: isOpen(r), editors: parseJson(r.editor_ids, []).map((id) => names.get(id)),
     id: r.id, seq: r.seq, kind: r.kind, note: r.note, createdAt: r.created_at, authorName: r.author_name,
     branchId: r.branch_id, branchName: r.branch_name, parent1Id: r.parent1_id, parent2Id: r.parent2_id,
     parent1Seq: r.parent1_seq, parent2Seq: r.parent2_seq, restoredFromId: r.restored_from_id, restoredFromSeq: r.restored_from_seq,
@@ -33,7 +39,10 @@ export async function listHistory(documentId, { branchId = null, includeEdits = 
   }));
 }
 
-/** Named "Save version" on a branch: a new immutable version with a note (same text as the head). */
+/**
+ * "Save version" with a note. The working copy itself becomes the version. If
+ * nothing was edited since the last version, a new one with the same text is made.
+ */
 export async function saveCheckpoint(trx, { branch, userId, note, idempotencyKey = null }) {
   const locked = await trx('branches').where({ id: branch.id }).forUpdate().first();
   if (idempotencyKey) {
@@ -41,6 +50,13 @@ export async function saveCheckpoint(trx, { branch, userId, note, idempotencyKey
     if (prev) return { revision: prev, duplicate: true };
   }
   const head = await getRevision(locked.head_revision_id, trx);
+  if (isOpen(head)) {
+    const patch = {
+      kind: 'checkpoint', note, author_id: userId, idempotency_key: idempotencyKey, created_at: new Date(), working: false, save_count: head.save_count + 1,
+    };
+    await trx('revisions').where({ id: head.id }).update(patch);
+    return { revision: { ...head, ...patch } };
+  }
   const revision = await insertRevision(trx, {
     documentId: branch.document_id, branchId: branch.id, parent1Id: head.id, authorId: userId,
     kind: 'checkpoint', note, content: head.content, idempotencyKey,

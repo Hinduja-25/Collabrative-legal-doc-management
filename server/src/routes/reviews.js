@@ -18,7 +18,7 @@ import { nothingToMergeCheck } from '../docs/merge.js';
 import { exportDocx } from '../files/exportDocx.js';
 import { logActivity } from '../lib/activity.js';
 import { emitBranchChange, io } from '../socket.js';
-import { currentHead } from './documents.js';
+import { currentHead } from '../docs/revisions.js';
 
 export const reviewsRouter = Router();
 const idemKey = (req) => {

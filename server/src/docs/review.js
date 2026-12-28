@@ -15,7 +15,7 @@ import { conflict, badRequest, notFound } from '../lib/errors.js';
 import { requireCaseAccess } from '../auth/access.js';
 import { logActivity } from '../lib/activity.js';
 import { contentHash } from './blocks.js';
-import { getRevision, insertRevision } from './revisions.js';
+import { getRevision, insertRevision, fixedHead, fixRevision, lockBranches } from './revisions.js';
 import { findMergeBase, nothingToMergeCheck, computeMerge, resolutionBlock, combinedFrom } from './merge.js';
 import { relocateComments } from '../evidence/comments.js';
 
@@ -77,12 +77,16 @@ export async function createReview(trx, { userId, document, source, target, titl
   const nothing = (await nothingToMergeCheck(document.id, trx))(source.head_revision_id, target.head_revision_id);
   if (nothing === 'merged') throw conflict(`“${source.name}” is already merged into “${target.name}”. There is nothing new to merge.`, { reason: 'already_merged' });
   if (nothing) throw conflict(`“${source.name}” has no new changes to merge into “${target.name}”.`, { reason: 'no_changes' });
+  // The request records what was asked to be reviewed, so both texts are fixed.
+  await lockBranches(trx, [source.id, target.id]);
+  const sourceHead = await fixedHead(trx, source.id);
+  const targetHead = await fixedHead(trx, target.id);
   const id = crypto.randomUUID();
   await trx('review_requests').insert({
     id, matter_id: document.matter_id, document_id: document.id, source_branch_id: source.id, target_branch_id: target.id,
     title, description: description || null, state: submit ? S.IN_REVIEW : S.DRAFT, created_by: userId,
   });
-  await addReviewEvent(trx, id, userId, 'created', description || null, { sourceHead: source.head_revision_id, targetHead: target.head_revision_id });
+  await addReviewEvent(trx, id, userId, 'created', description || null, { sourceHead: sourceHead.id, targetHead: targetHead.id });
   if (submit) await addReviewEvent(trx, id, userId, 'submitted');
   return id;
 }
@@ -111,6 +115,10 @@ async function openCommentsByBlock(trx, branchIds) {
 }
 
 export async function createPreview(trx, { review, source, target, userId }) {
+  // An approval covers these exact texts: fix them, so that any later edit moves
+  // the head and makes the preview and its approval outdated.
+  await fixRevision(trx, target.head_revision_id);
+  await fixRevision(trx, source.head_revision_id);
   const mb = await findMergeBase(review.document_id, target.head_revision_id, source.head_revision_id, trx);
   if (!mb.ok) throw conflict(mb.message, { reason: mb.reason });
   if (mb.rightIsAncestor) throw conflict(`“${target.name}” already contains every change from “${source.name}”. There is nothing to merge.`, { reason: 'up_to_date' });

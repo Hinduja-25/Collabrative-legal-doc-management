@@ -163,7 +163,7 @@ export async function up(knex) {
     t.unique(['document_id', 'name']);
   });
 
-  // Immutable snapshots. Never UPDATEd after insert.
+  // Immutable snapshots (since 20261228_003, a working copy may change until it is fixed).
   // kind: import | edit (live autosave) | checkpoint (named "Save version")
   //       | restore | merge | ai | revert | source_import
   await knex.schema.createTable('revisions', (t) => {

@@ -6,11 +6,10 @@ import { db } from '../db.js';
 import { ah, badRequest, conflict, notFound } from '../lib/errors.js';
 import { requireAuth } from '../auth/sessions.js';
 import { accessDocument, accessBranch, accessRevision, requireCaseAccess } from '../auth/access.js';
-import { getRevision } from '../docs/revisions.js';
+import { getRevision, currentHead, fixRevision, lockBranches } from '../docs/revisions.js';
 import { listHistory, saveCheckpoint, restoreRevision, createBranch, compareBlocks } from '../docs/history.js';
 import { logActivity } from '../lib/activity.js';
 import { emitBranchChange } from '../socket.js';
-import { currentHead } from './documents.js';
 
 export const historyRouter = Router();
 
@@ -52,8 +51,10 @@ historyRouter.post('/revisions/:revisionId/restore', requireAuth, ah(async (req,
   const body = RestoreBody.parse(req.body);
   const out = await db.transaction(async (trx) => {
     const { row } = await accessRevision(req.user.id, req.params.revisionId, ACTIONS.READ, trx);
+    const { row: branch } = await accessBranch(req.user.id, body.branchId || row.branch_id, ACTIONS.EDIT, trx);
+    await lockBranches(trx, [row.branch_id, branch.id]);
+    await fixRevision(trx, row.id);
     const fromRevision = await getRevision(row.id, trx);
-    const { row: branch } = await accessBranch(req.user.id, body.branchId || fromRevision.branch_id, ACTIONS.EDIT, trx);
     if (branch.document_id !== fromRevision.document_id) throw badRequest('That version belongs to another document');
     const r = await restoreRevision(trx, { branch, fromRevision, userId: req.user.id, note: body.note, idempotencyKey: idemKey(req) });
     if (!r.duplicate) {
@@ -72,6 +73,8 @@ historyRouter.post('/revisions/:revisionId/branches', requireAuth, ah(async (req
   const out = await db.transaction(async (trx) => {
     const { row } = await accessRevision(req.user.id, req.params.revisionId, ACTIONS.READ, trx);
     const { matter } = await requireCaseAccess(req.user.id, row.matter_id, ACTIONS.CREATE_BRANCH, trx);
+    await lockBranches(trx, [row.branch_id]);
+    await fixRevision(trx, row.id); // two branches must never share a working copy
     const fromRevision = await getRevision(row.id, trx);
     const r = await createBranch(trx, { fromRevision, name, userId: req.user.id, matterId: matter.id });
     if (r.error) throw conflict(r.error);

@@ -45,6 +45,8 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts, on
       editorRef.current?.applyServer(msg.head);
       setLastRemote({ by: msg.authorName, seq: msg.seq, at: Date.now(), latencyMs: msg.sentAt ? Date.now() - msg.sentAt : null });
     };
+    // Same text, but the working copy was fixed as a version (e.g. by a comment or export).
+    const onHead = (msg) => { if (msg.branchId === branchId) editorRef.current?.applyServer(msg.head); };
     const onPresence = (msg) => { if (msg.branchId === branchId) setUsers(msg.users); };
     const onComments = (msg) => { if (msg.branchId === branchId) onCommentsRef.current?.(); };
     const onConflictsMsg = (msg) => { if (msg.branchId === branchId) onConflictsRef.current?.(); };
@@ -52,6 +54,7 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts, on
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('doc:changed', onChanged);
+    socket.on('doc:head', onHead);
     socket.on('presence', onPresence);
     socket.on('comments:changed', onComments);
     socket.on('conflicts:changed', onConflictsMsg);
@@ -62,6 +65,7 @@ export function useLiveBranch(branchId, editorRef, { onComments, onConflicts, on
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('doc:changed', onChanged);
+      socket.off('doc:head', onHead);
       socket.off('presence', onPresence);
       socket.off('comments:changed', onComments);
       socket.off('conflicts:changed', onConflictsMsg);

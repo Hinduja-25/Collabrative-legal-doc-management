@@ -73,7 +73,12 @@ export function notifyAccessChanged(userId, matterId, change) {
   }
 }
 
-/** Tells everyone viewing a branch that a new saved revision exists. */
+/** The head is the same text but its state changed (the working copy became a fixed version). */
+export function emitBranchHead(branchId, head) {
+  io?.to(`branch:${branchId}`).emit('doc:head', { branchId, head });
+}
+
+/** Tells everyone viewing a branch that new text was saved. */
 export function emitBranchChange(branchId, payload) {
   if (!io) return;
   io.to(`branch:${branchId}`).emit('doc:changed', { branchId, ...payload });

@@ -7,7 +7,7 @@ import { db } from '../db.js';
 import { ah, conflict } from '../lib/errors.js';
 import { requireAuth } from '../auth/sessions.js';
 import { accessBranch, accessAiContext, requireCaseAccess } from '../auth/access.js';
-import { currentHead } from './documents.js';
+import { currentHead } from '../docs/revisions.js';
 import { emitBranchChange } from '../socket.js';
 import {
   aiConfig, startRequest, listRequests, cancelRequest, retryRequest, askAgain, addFeedback,

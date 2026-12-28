@@ -12,7 +12,7 @@ import { registerSocketHandlers } from './socket.js';
 import { userFromToken } from './auth/sessions.js';
 import { accessBranch } from './auth/access.js';
 import { applyLiveOp } from './docs/liveEdit.js';
-import { currentHead } from './routes/documents.js';
+import { currentHead } from './docs/revisions.js';
 import { logger } from './lib/logger.js';
 
 const COLORS = ['#e8590c', '#1971c2', '#2f9e44', '#9c36b5', '#c2255c', '#0c8599'];
