@@ -92,7 +92,7 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
       meta,
     });
     engineRef.current = engine;
-    engine.start(head).then(() => setReady(true));
+    engine.start(head).then(() => { if (!engine.destroyed) setReady(true); });
     const goOnline = () => engine.setOnline(true);
     const goOffline = () => engine.setOnline(false);
     window.addEventListener('online', goOnline);

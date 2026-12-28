@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuth, safeFrom } from '../lib/auth.jsx';
+import { useAuth, afterLogin } from '../lib/auth.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
 
 const DEMO = [
@@ -26,10 +26,7 @@ export default function LoginPage() {
     setError('');
     try {
       const u = await login(em, pw);
-      const st = location.state || {};
-      // A different person logging in after an expired session starts on My cases.
-      const sameUser = !st.expiredUserId || st.expiredUserId === u.id;
-      navigate(sameUser ? safeFrom(st.from) : '/', { replace: true });
+      navigate(afterLogin(location.state, u), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

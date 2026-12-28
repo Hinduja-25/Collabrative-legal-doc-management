@@ -18,15 +18,22 @@ function switchUser(qc, user) {
 
 const LOGGED_OUT = 'lw.loggedOut';
 
-// Where to go after logging in. Only paths inside this app ("/..."), never "//host".
-export function safeFrom(from) {
-  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') ? from : '/';
+// Where to go after logging in: My cases, with two exceptions.
+// - An invitation being accepted continues.
+// - If the session ended while someone was working, the same person returns to
+//   that page. Anyone else, or a reloaded tab, starts on My cases.
+export function afterLogin(state, user) {
+  const { from, expiredUserId } = state || {};
+  if (from === '/invite') return from;
+  // Only paths inside this app ("/..."), never "//host".
+  const inside = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login');
+  return inside && expiredUserId && expiredUserId === user.id ? from : '/';
 }
 
 export function AuthProvider({ children }) {
   const qc = useQueryClient();
-  // Why there is no user: null (never logged in this tab), 'logout' (chose to log
-  // out: don't bring the next person back to this page), or { userId } (the
+  // Why there is no user: null (nobody was logged in when this tab loaded), 'logout'
+  // (chose to log out: don't bring the next person back to this page), or { userId } (the
   // session expired: bring the same person back to where they were).
   // 'logout' is kept in sessionStorage too, so pressing Back after logging out
   // (which can reload an earlier page) doesn't remember that page either.

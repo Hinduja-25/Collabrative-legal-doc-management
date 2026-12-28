@@ -42,7 +42,9 @@ function Stat({ label, value, sub, to, kind }) {
 // key details from the review table, team and recent activity.
 export default function DocumentsPanel({ ctx }) {
   const base = `/cases/${ctx.matterId}`;
-  const q = useQuery({ queryKey: ['overview', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/overview`) });
+  // Checked every few seconds while the page is visible, so versions, branches and
+  // reviews by others show up without a refresh.
+  const q = useQuery({ queryKey: ['overview', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/overview`), refetchInterval: 5000 });
   // Same keys as the Files and Review table tabs, so the data is shared with them.
   const tree = useQuery({ queryKey: ['tree', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/tree`) });
   const rt = useQuery({
@@ -50,7 +52,8 @@ export default function DocumentsPanel({ ctx }) {
     queryFn: () => api.get(`/matters/${ctx.matterId}/review-table${qs({})}`),
   });
   if (q.isLoading) return <p className="muted">Loading…</p>;
-  if (q.error) return <div className="banner bad" role="alert">{q.error.message}</div>;
+  // A dropped connection keeps the list; a refusal from the server (access removed) hides it.
+  if (q.error && (q.error.status || !q.data)) return <div className="banner bad" role="alert">{q.error.message}</div>;
   const { documents, reviews, members, activity } = q.data;
 
   const branchCount = documents.reduce((n, d) => n + d.branches.length, 0);

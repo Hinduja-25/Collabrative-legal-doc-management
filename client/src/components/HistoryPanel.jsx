@@ -2,7 +2,7 @@
 // version, or start a branch from a version.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 
@@ -17,6 +17,8 @@ export default function HistoryPanel({ documentId, branchId, canEdit, canBranch,
   const q = useQuery({
     queryKey: ['history', documentId, all, lastSeq],
     queryFn: () => api.get(`/documents/${documentId}/history${qs({ all: all ? 1 : undefined })}`),
+    placeholderData: keepPreviousData, // no "Loading…" flash each time a version is saved
+    refetchInterval: 5000, // versions saved on other branches
   });
   const run = async (fn) => {
     setError(null);

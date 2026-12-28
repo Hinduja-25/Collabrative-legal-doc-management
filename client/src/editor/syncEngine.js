@@ -55,6 +55,7 @@ export class SyncEngine {
     this.serverSeq = head.seq;
     this.lastSavedSeq = head.seq;
     const saved = await readOutbox(this.branchId);
+    if (this.destroyed) return; // the page was closed (or opened again) meanwhile
     if (saved && saved.editor) {
       // Unsent work from before a reload/crash: rebuild it on top of the current head.
       const { blocks, base } = reconcile({ editor: saved.editor, oldServer: saved.server, newServer: this.server, base: saved.base || {} });
@@ -101,6 +102,9 @@ export class SyncEngine {
 
   /** Editor content changed (typing). */
   localChange() {
+    // Not typing: the editor also reports a change while the page opens. Acting on
+    // it would clear the outbox before start() has restored the unsent text.
+    if (!this.started) return;
     if (this.denied) {
       this.emit();
       return;
@@ -131,7 +135,7 @@ export class SyncEngine {
   }
 
   async flush() {
-    if (this.destroyed || this.denied || this.sending) return;
+    if (!this.started || this.destroyed || this.denied || this.sending) return;
     this.waitingSince = null;
     if (!this.inflight) {
       const ops = computeOps(this.getEditorBlocks(), this.server, this.base);
@@ -228,6 +232,7 @@ export class SyncEngine {
       this.server = head.content.blocks;
       this.serverRev = head.id;
       this.serverSeq = head.seq;
+      this.lastSavedSeq = head.seq;
       this.base = base;
       this.setEditorBlocks(blocks);
       this.persist();
@@ -248,6 +253,7 @@ export class SyncEngine {
     this.server = head.content.blocks;
     this.serverRev = head.id;
     this.serverSeq = head.seq;
+    this.lastSavedSeq = head.seq; // also for someone else's edit, a merge or "Save version"
     this.base = base;
     this.setEditorBlocks(blocks);
     this.persist();

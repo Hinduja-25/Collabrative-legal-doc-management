@@ -221,3 +221,80 @@ describe('sync engine: own saves are not conflicts', () => {
     nisha.engine.destroy();
   });
 });
+
+describe('sync engine: the version number shown', () => {
+  it("follows other people's edits and \"Save version\", and never goes back", async () => {
+    const server = fakeServer([p('a', 'One.'), p('b', 'Two.')]);
+    const arjun = client(server, `b-seq-a-${n}`);
+    const nisha = client(server, `b-seq-n-${n}`);
+    await arjun.engine.start(server.head());
+    await nisha.engine.start(server.head());
+    let shown = null;
+    nisha.engine.onState = (s) => { shown = s.lastSavedSeq; };
+    const old = server.head();
+
+    arjun.type('a', 'One, edited.');
+    await arjun.engine.flush();
+    nisha.engine.applyServer(server.head()); // live message about Arjun's edit
+    expect(shown).toBe(2);
+
+    server.seq += 1; // "Save version": a new version with the same text
+    nisha.engine.applyServer(server.head());
+    expect(shown).toBe(3);
+
+    nisha.engine.applyServer(old); // a late, older message
+    expect(shown).toBe(3);
+
+    nisha.type('b', 'Two, edited.');
+    await nisha.engine.flush();
+    expect(shown).toBe(4);
+    arjun.engine.destroy();
+    nisha.engine.destroy();
+  });
+});
+
+describe('sync engine: unsent typing survives a refresh', () => {
+  // The editor reports a "change" and the connection comes up while the page is
+  // still opening, and React may open it twice (development mode).
+  it('is not thrown away by signals that arrive before it is restored', async () => {
+    const server = fakeServer([p('a', 'One.')]);
+    const branch = `b-refresh-${n}`;
+    const before = client(server, branch);
+    await before.engine.start(server.head());
+    before.type('a', 'One, unsent.');
+    await vi.advanceTimersByTimeAsync(100);
+    before.engine.destroy(); // refresh before the pause ends
+    expect(server.seq).toBe(1);
+
+    const tab = client(server, branch);
+    tab.editor = server.blocks;
+    const first = tab.engine.start(server.head());
+    tab.engine.localChange();
+    tab.engine.setOnline(true);
+    await vi.advanceTimersByTimeAsync(0);
+    tab.engine.destroy();
+    await first;
+
+    const again = client(server, branch);
+    again.editor = server.blocks;
+    const second = again.engine.start(server.head());
+    again.engine.localChange();
+    again.engine.setOnline(true);
+    await second;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(text(again.editor, 'a')).toBe('One, unsent.');
+    expect(text(server.blocks, 'a')).toBe('One, unsent.');
+    expect(server.seq).toBe(2); // one version, not one to add it and one to remove it
+    again.engine.destroy();
+  });
+
+  it('a page that was closed while opening does not touch the editor', async () => {
+    const server = fakeServer([p('a', 'One.')]);
+    const tab = client(server, `b-closed-${n}`);
+    tab.editor = [p('a', 'Text of the page opened next.')];
+    const opening = tab.engine.start(server.head());
+    tab.engine.destroy();
+    await opening;
+    expect(text(tab.editor, 'a')).toBe('Text of the page opened next.');
+  });
+});
