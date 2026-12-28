@@ -432,6 +432,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
                 draft={draft}
                 setDraft={setDraft}
                 activeId={activeId}
+                onAdd={startComment}
                 onSelect={(c) => { setActiveId(c.id); if (c.anchorState !== 'unresolved') editorRef.current?.scrollToBlock(c.blockId); }}
                 onChanged={refreshComments}
               />

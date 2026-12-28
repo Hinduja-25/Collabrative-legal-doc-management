@@ -1,43 +1,49 @@
-// Comments for one branch: new comment form (paragraph or passage), open and
-// resolved lists, and comments whose paragraph was deleted ("needs review").
-import { useState } from 'react';
+// Comments on one draft: a new one on a paragraph or some words, the open ones,
+// first those whose paragraph is gone, and the resolved ones folded.
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
-import { fmtDate } from '../lib/format.js';
+import { ago, fmtDate } from '../lib/format.js';
+import { Avatar } from './AppChrome.jsx';
 
+// What happened to the words a comment is about: [badge colour, words].
 export const ANCHOR_LABEL = {
   ok: null,
-  moved: ['info', 'Paragraph moved — comment followed it'],
-  changed: ['warn', 'Quoted words changed — check the comment still applies'],
-  unresolved: ['bad', 'Paragraph deleted or not found — needs review'],
+  moved: ['info', 'The paragraph was moved'],
+  changed: ['warn', 'The words were changed, please check'],
+  unresolved: ['bad', 'The paragraph was deleted'],
 };
 
-export default function CommentsPanel({ branchId, comments, canComment, draft, setDraft, activeId, onSelect, onChanged }) {
+export default function CommentsPanel({ branchId, comments, canComment, draft, setDraft, activeId, onAdd, onSelect, onChanged }) {
   const [showResolved, setShowResolved] = useState(false);
-  const anchored = comments.filter((c) => c.anchorState !== 'unresolved');
-  const orphaned = comments.filter((c) => c.anchorState === 'unresolved');
-  const open = anchored.filter((c) => c.status === 'open');
-  const resolved = anchored.filter((c) => c.status === 'resolved');
+  const open = comments.filter((c) => c.status === 'open' && c.anchorState !== 'unresolved');
+  const lost = comments.filter((c) => c.status === 'open' && c.anchorState === 'unresolved');
+  const resolved = comments.filter((c) => c.status === 'resolved');
+  // A comment opened from the References panel may be a resolved one.
+  const activeResolved = resolved.some((c) => c.id === activeId);
+  useEffect(() => { if (activeResolved) setShowResolved(true); }, [activeId, activeResolved]);
+  const list = (items) => (
+    <ul className="plain comment-list">
+      {items.map((c) => <Comment key={c.id} c={c} canComment={canComment} active={c.id === activeId} onSelect={onSelect} onChanged={onChanged} />)}
+    </ul>
+  );
   return (
     <div className="comments-panel">
+      <div className="history-bar">
+        <h3>Comments</h3>
+        {/* the words selected in the draft must stay selected */}
+        {canComment && !draft && <button type="button" className="btn small" onMouseDown={(e) => e.preventDefault()} onClick={onAdd}>+ Add a comment</button>}
+      </div>
       {draft && <NewComment branchId={branchId} draft={draft} onCancel={() => setDraft(null)} onSaved={(c) => { setDraft(null); onChanged(c); }} />}
-      {!draft && canComment && <p className="muted small">Select words in the draft (or click a paragraph) and press <b>Comment</b>.</p>}
-      {orphaned.length > 0 && (
-        <section>
-          <h4 className="bad-text">Needs review — paragraph deleted ({orphaned.length})</h4>
-          {orphaned.map((c) => <CommentCard key={c.id} c={c} canComment={canComment} active={c.id === activeId} onSelect={onSelect} onChanged={onChanged} />)}
-        </section>
+      {canComment && !draft && <p className="muted small comment-help">Select the words in the draft first, or click a paragraph.</p>}
+      {lost.length > 0 && <><h4>Needs your attention</h4>{list(lost)}</>}
+      {open.length > 0 && <>{lost.length > 0 && <h4>Open</h4>}{list(open)}</>}
+      {!open.length && !lost.length && !draft && <p className="muted comment-none">No open comments.</p>}
+      {resolved.length > 0 && (
+        <details className="fold comment-resolved" open={showResolved} onToggle={(e) => setShowResolved(e.currentTarget.open)}>
+          <summary>{resolved.length} resolved</summary>
+          {list(resolved)}
+        </details>
       )}
-      <section>
-        <h4>Open ({open.length})</h4>
-        {!open.length && <p className="muted small">No open comments.</p>}
-        {open.map((c) => <CommentCard key={c.id} c={c} canComment={canComment} active={c.id === activeId} onSelect={onSelect} onChanged={onChanged} />)}
-      </section>
-      <section>
-        <button type="button" className="link" onClick={() => setShowResolved((v) => !v)}>
-          {showResolved ? '▾' : '▸'} Resolved ({resolved.length})
-        </button>
-        {showResolved && resolved.map((c) => <CommentCard key={c.id} c={c} canComment={canComment} active={c.id === activeId} onSelect={onSelect} onChanged={onChanged} />)}
-      </section>
     </div>
   );
 }
@@ -51,39 +57,41 @@ function NewComment({ branchId, draft, onCancel, onSaved }) {
     setBusy(true);
     setError(null);
     try {
-      const payload = { blockId: draft.blockId, body };
-      if (draft.passage) Object.assign(payload, draft.passage);
-      const r = await api.post(`/branches/${branchId}/comments`, payload);
+      const r = await api.post(`/branches/${branchId}/comments`, { blockId: draft.blockId, body, ...draft.passage });
       onSaved(r.comment);
     } catch (err) {
       setError(err.message);
-    } finally {
       setBusy(false);
     }
   };
   return (
-    <form className="card new-comment" onSubmit={submit}>
-      <div className="small muted">{draft.passage ? 'Comment on the selected words' : 'Comment on the paragraph'}</div>
+    <form className="new-comment" onSubmit={submit}>
       <blockquote className="quote">{draft.passage ? draft.passage.quote : truncate(draft.text, 160)}</blockquote>
-      <textarea autoFocus rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a comment…" aria-label="Comment" />
-      {error && <div className="error small">{error}</div>}
-      <div className="row">
-        <button className="btn primary small" disabled={busy || !body.trim()}>Add comment</button>
-        <button type="button" className="btn small" onClick={onCancel}>Cancel</button>
+      <textarea autoFocus rows={3} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your comment" aria-label="Your comment" />
+      {error && <div className="banner bad" role="alert">{error}</div>}
+      <div className="comment-actions">
+        <button className="btn small primary" disabled={busy || !body.trim()}>Add comment</button>
+        <button type="button" className="btn small" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
 }
 
-function CommentCard({ c, canComment, active, onSelect, onChanged }) {
-  const [reply, setReply] = useState('');
+const DID = { resolved: 'marked this as resolved', reopened: 'opened this again' };
+
+function Comment({ c, canComment, active, onSelect, onChanged }) {
+  const ref = useRef(null);
+  const [reply, setReply] = useState(null); // text being written; null = closed
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const act = async (fn) => {
+  // Only beside the draft: on small screens the panel is below it, and the page would jump away.
+  useEffect(() => { if (active && window.matchMedia('(min-width: 1101px)').matches) ref.current?.scrollIntoView({ block: 'nearest' }); }, [active]);
+  const act = async (path, body) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await fn();
+      const r = await api.post(`/comments/${c.id}/${path}`, body);
+      setReply(null);
       onChanged(r.comment);
     } catch (err) {
       setError(err.message);
@@ -92,42 +100,49 @@ function CommentCard({ c, canComment, active, onSelect, onChanged }) {
     }
   };
   const label = ANCHOR_LABEL[c.anchorState];
-  const replies = c.events.filter((e) => e.action === 'replied');
-  const history = c.events.filter((e) => e.action === 'resolved' || e.action === 'reopened');
+  const gone = c.anchorState === 'unresolved';
+  const thread = c.events.filter((e) => e.action === 'replied' || DID[e.action]);
+  const quote = truncate(c.quote, 160);
   return (
-    <div className={`card comment${active ? ' active' : ''}${c.status === 'resolved' ? ' resolved' : ''}`} onClick={() => onSelect(c)} data-testid="comment">
-      <div className="row space small">
+    <li ref={ref} className={`comment${active ? ' active' : ''}`} data-testid="comment">
+      <div className="comment-who">
+        <Avatar name={c.authorName} />
         <strong>{c.authorName}</strong>
-        <span className="muted">{fmtDate(c.createdAt)} · v{c.revisionSeq}</span>
+        <span className="muted" title={`${fmtDate(c.createdAt)}, on version ${c.revisionSeq}`}>{ago(c.createdAt)}</span>
       </div>
-      <blockquote className="quote">{c.target === 'passage' ? `“${c.quote}”` : `¶ ${truncate(c.quote, 120)}`}</blockquote>
-      <div className="body">{c.body}</div>
-      {label && <div className={`badge ${label[0]}`}>{label[1]}</div>}
-      {c.status === 'resolved' && <div className="badge ok">Resolved</div>}
-      {replies.map((r, i) => (
-        <div key={i} className="reply small"><strong>{r.actorName}:</strong> {r.body} <span className="muted">· {fmtDate(r.at)}</span></div>
-      ))}
-      {history.length > 0 && (
-        <div className="muted small">{history.map((h) => `${h.action} by ${h.actorName} ${fmtDate(h.at)}`).join(' · ')}</div>
+      {gone ? <blockquote className="quote">{quote}</blockquote>
+        : <button type="button" className="quote" title="Show these words in the draft" onClick={() => onSelect(c)}>{quote}</button>}
+      {label && <span className={`badge ${label[0]}`}>{label[1]}</span>}
+      <p className="comment-body">{c.body}</p>
+      {thread.length > 0 && (
+        <ul className="plain comment-thread">
+          {thread.map((e, i) => (
+            <li key={i}>
+              <strong>{e.actorName}</strong> {DID[e.action]} <span className="muted" title={fmtDate(e.at)}>{ago(e.at)}</span>
+              {e.action === 'replied' && <p className="comment-body">{e.body}</p>}
+            </li>
+          ))}
+        </ul>
       )}
-      {error && <div className="error small">{error}</div>}
-      {canComment && (
-        <div className="row" onClick={(e) => e.stopPropagation()}>
+      {error && <div className="banner bad" role="alert">{error}</div>}
+      {canComment && reply === null && (
+        <div className="comment-actions">
+          <button type="button" className="btn small" disabled={busy} onClick={() => setReply('')}>Reply</button>
           {c.status === 'open'
-            ? <button className="btn small" disabled={busy} onClick={() => act(() => api.post(`/comments/${c.id}/resolve`))}>✔ Resolve</button>
-            : <button className="btn small" disabled={busy} onClick={() => act(() => api.post(`/comments/${c.id}/reopen`))}>↺ Reopen</button>}
-          <form
-            className="row grow"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (reply.trim()) act(() => api.post(`/comments/${c.id}/replies`, { body: reply })).then(() => setReply(''));
-            }}
-          >
-            <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply…" aria-label="Reply" />
-          </form>
+            ? <button type="button" className="btn small" disabled={busy} onClick={() => act('resolve')}>Mark as resolved</button>
+            : <button type="button" className="btn small" disabled={busy} onClick={() => act('reopen')}>Open again</button>}
         </div>
       )}
-    </div>
+      {reply !== null && (
+        <form onSubmit={(e) => { e.preventDefault(); act('replies', { body: reply }); }}>
+          <textarea autoFocus rows={2} maxLength={5000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={`Reply to ${c.authorName}`} aria-label="Your reply" />
+          <div className="comment-actions">
+            <button className="btn small primary" disabled={busy || !reply.trim()}>Send reply</button>
+            <button type="button" className="btn small" disabled={busy} onClick={() => setReply(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </li>
   );
 }
 

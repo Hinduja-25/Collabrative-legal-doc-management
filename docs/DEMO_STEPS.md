@@ -42,7 +42,7 @@ button for each test account.
 6. **Comments** (as **Kabir**, the invited reviewer):
    - Click in a paragraph → **Comment** → comment on the whole paragraph.
    - Select a few words → **Comment** → comment on just that passage.
-   - **✔ Resolve** a comment, then **↺ Reopen** it. Each comment shows its version and location.
+   - **Mark as resolved** on a comment, then open **1 resolved** and choose **Open again**. The quoted words lead to the place in the draft; hold the mouse over the time to see the date and version.
 7. **Review table** (on the document page, right-hand tab **Review table**): open **Source files**; 01 and 02 are ticked at the start:
    - Effective date: *15 June 2027* (01) vs *1 July 2027* (02, proposed) → **Different values — needs review**.
    - Liability cap: *INR 3,000,000* vs *INR 5,000,000* (proposed) → different values.
@@ -52,7 +52,7 @@ button for each test account.
 8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
    - Right-hand **Review table** → open **Drafts** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
    - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare two versions** shows the paragraph as *Moved*, not deleted and re-added.
-   - Delete the commented confidentiality paragraph → the comment is kept and marked **unresolved / needs review**. It is not attached to other text.
+   - Delete the commented confidentiality paragraph → the comment is kept under **Needs your attention**, marked *The paragraph was deleted*. It is not attached to other text.
    - Case **Files** → on `01_acquisition_agreement_v1.docx` (in the folder *Agreement drafts*) click **More ▾** → **Upload a newer version** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
 
 ## Task 3 — Real-time editing and recovery  (`realtime.test.js`, `offline.test.js`, `restart.test.js`)

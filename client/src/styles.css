@@ -214,17 +214,31 @@ details summary { cursor: pointer; color: var(--muted); }
 .editor .ProseMirror .has-comment.active { border-left-color: #e07b00; }
 .editor .comment-mark { background: #fff3bf; border-bottom: 2px solid #f2c94c; }
 .editor .comment-mark.active { background: #ffd8a8; }
-.comments-panel h4 { margin: 10px 0 6px; }
-.comments-panel .comment { cursor: pointer; margin-bottom: 10px; padding: 10px 12px; box-shadow: none; transition: border-color 0.15s, box-shadow 0.15s; }
-.comments-panel .comment:hover { border-color: #e9b77a; }
-.comments-panel .comment.active { border-color: #e07b00; box-shadow: 0 0 0 2px #ffe2bf; }
-.comments-panel .new-comment { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.comments-panel .comment.resolved { opacity: 0.75; }
-.comments-panel .quote { margin: 6px 0; padding: 4px 8px; border-left: 3px solid #f2c94c; background: #fffbea; border-radius: 0 4px 4px 0; color: #57606a; font-size: 0.9em; }
-.comments-panel .body { margin: 4px 0; white-space: pre-wrap; }
-.comments-panel .reply { margin: 4px 0 0 8px; }
-.comments-panel textarea, .comments-panel input { width: 100%; box-sizing: border-box; }
-.comments-panel .grow { flex: 1; }
+.comments-panel .btn { min-height: 32px; padding: 4px 11px; font-size: 0.86rem; font-weight: 600; }
+.comments-panel textarea { width: 100%; box-sizing: border-box; margin: 0; }
+.comments-panel .banner { margin: 8px 0 0; }
+.comment-help { margin: 0 0 12px; }
+.comment-none { margin: 20px 0; text-align: center; }
+.comment-list { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; }
+.comment-list > .comment { padding: 13px 14px !important; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.comment-list > .comment:last-child { border-bottom: none; }
+.comment-list > .comment.active { background: #fffaf0; box-shadow: inset 4px 0 0 #e07b00; }
+.comment-who { display: flex; align-items: center; gap: 9px; }
+.comment-who .muted { margin-left: auto; font-size: 0.86rem; white-space: nowrap; }
+.comments-panel .quote { display: block; width: 100%; box-sizing: border-box; margin: 9px 0; padding: 5px 10px; border: none; border-left: 3px solid #f2c94c; border-radius: 0 4px 4px 0; background: #fffbea; color: #57606a; font: inherit; font-family: var(--serif); font-size: 0.95rem; text-align: left; }
+.comments-panel button.quote { cursor: pointer; }
+.comments-panel button.quote:is(:hover, :focus-visible) { background: #fff3bf; }
+.comment .badge { margin: 0 0 6px; font-size: 0.8rem; }
+.comment-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-thread { margin: 10px 0 0 !important; padding-left: 12px !important; border-left: 2px solid var(--border); font-size: 0.93rem; }
+.comment-thread > li { padding: 4px 0 !important; }
+.comment-thread .muted { font-size: 0.86rem; }
+.comment-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.comment form { margin-top: 11px; }
+.new-comment { margin: 4px 0 16px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 8px; background: #fff; }
+.new-comment .quote { margin-top: 0; }
+.comment-resolved { margin-top: 14px; }
+.comment-resolved .comment-list { border-width: 1px 0 0; border-radius: 0; }
 .bad-text { color: #b42318; }
 .source-pane select { width: 100%; margin-bottom: 8px; }
 
@@ -251,7 +265,7 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .history-bar h3 { margin: 0; font-family: var(--serif); font-size: 1.2rem; font-weight: 600; }
 .history-bar.comparing { position: sticky; top: 44px; z-index: 2; margin: 0 -14px 4px; padding: 4px 14px; border-bottom: 1px solid var(--border); background: var(--accent-soft); font-weight: 600; }
 .history .btn { min-height: 32px; padding: 4px 11px; font-size: 0.86rem; font-weight: 600; }
-.side-col .history h4 { margin: 16px 0 8px; font: 600 0.92rem system-ui, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; }
+.side-col :is(.history, .comments-panel) h4 { margin: 16px 0 8px; font: 600 0.92rem system-ui, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; }
 .history-unsaved { margin: 6px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); font-size: 0.92rem; }
 .history-all { display: block; margin: 16px auto 4px; font-size: 0.9rem; }
 .versions { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; }
