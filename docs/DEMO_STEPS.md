@@ -75,7 +75,7 @@ button for each test account.
 
 1. **Versions:**
    - As Arjun, **Save version** with a note ("draft 1"). Change the cap and save "draft 2".
-   - **Working copy:** type a few small changes with pauses, also as Nisha. The number next to **✔ Saved** stays the same, for example *Working copy (v4)*, and **History** shows one *Working copy* row naming both editors. **Save version** turns that row into v4; the next edit starts v5.
+   - **Working copy:** type a few small changes with pauses, also as Nisha. The number next to **✔ Saved** stays the same, for example *Working copy (v4)*, and **History** shows one *Working copy* row naming both editors. **Save version** (or **Ctrl+S**) turns that row into v4; the next edit starts v5.
    - It also becomes a version by itself after 5 minutes without edits, after 30 minutes of editing, or when someone comments, exports, branches, asks the AI or prepares a merge. Tick **Show automatic versions** to see these.
    - Right-hand **History** → **Restore as new version** on draft 1 → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
 2. **Compare:** in **History** tick any two versions → **Compare selected** → changed words, moved, added and removed paragraphs.

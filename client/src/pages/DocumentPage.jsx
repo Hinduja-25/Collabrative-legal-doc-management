@@ -262,6 +262,31 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
     setAiDraft(a);
   };
 
+  // Ctrl+S (Cmd+S on a Mac): send the latest typing now, then "Save version".
+  const saveVersionRef = useRef(null);
+  useEffect(() => {
+    let busy = false;
+    const onKey = async (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 's') return;
+      e.preventDefault(); // not the browser's "Save page"
+      if (busy || e.repeat || !canEdit) return;
+      busy = true;
+      try {
+        const engine = editorRef.current?.engine();
+        const until = Date.now() + 5000;
+        while (engine?.status() === 'saving' && Date.now() < until) {
+          engine.flush(); // does nothing while a save is on its way
+          await new Promise((r) => { setTimeout(r, 50); });
+        }
+        if (!engine || engine.destroyed) return;
+        if (engine.status() === 'saved') await saveVersionRef.current?.();
+        else setHint('Your changes have not reached the server yet. Save the version when you see ✔ Saved.');
+      } finally { busy = false; }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canEdit]);
+
   if (q.isLoading || q.error) {
     return (
       <>
@@ -282,6 +307,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
       openPanel('history');
     } catch (e) { setHint(e.message); }
   };
+  saveVersionRef.current = saveVersion;
   // Keep the words selected in the draft while a tool button is pressed.
   const keepSelection = (e) => e.preventDefault();
   const tools = (
@@ -341,7 +367,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
               <button
                 className="btn small primary"
                 disabled={state?.status !== 'saved'}
-                title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note'}
+                title={state?.status !== 'saved' ? 'Wait until all changes are saved' : 'Save a named version with a change note (Ctrl+S)'}
                 onClick={saveVersion}
               >Save version</button>
             )}
