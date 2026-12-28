@@ -76,7 +76,7 @@ function useDismiss(ref, active, onClose) {
 }
 
 // One compact bar: where you are, which draft, whether it is saved, and the actions.
-function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBranch, status = null, actions = null, menu = null }) {
+function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBranch, branchTool = null, status = null, actions = null, menu = null }) {
   return (
     <header className="doc-head">
       <div className="doc-head-main">
@@ -89,6 +89,7 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
           {branches.map((b) => <option key={b.id} value={b.id}>⎇ {b.name}</option>)}
         </select>
       </label>
+      {branchTool}
       {status && <div className="doc-head-status">{status}</div>}
       <div className="doc-head-actions">
         {actions}
@@ -156,6 +157,15 @@ function SaveStatus({ state }) {
       {state.status !== 'saved' && state.pendingCount ? ` (${state.pendingCount} unsent change${state.pendingCount === 1 ? '' : 's'})` : ''}
     </span>
   );
+}
+
+// Sends the latest typing now and waits (up to 5 s) until the server has it.
+async function sendTyping(engine) {
+  const until = Date.now() + 5000;
+  while (engine?.status() === 'saving' && Date.now() < until) {
+    engine.flush(); // does nothing while a save is on its way
+    await new Promise((r) => { setTimeout(r, 50); });
+  }
 }
 
 function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissions, originFileId, canEdit, canComment, canBranch }) {
@@ -273,11 +283,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
       busy = true;
       try {
         const engine = editorRef.current?.engine();
-        const until = Date.now() + 5000;
-        while (engine?.status() === 'saving' && Date.now() < until) {
-          engine.flush(); // does nothing while a save is on its way
-          await new Promise((r) => { setTimeout(r, 50); });
-        }
+        await sendTyping(engine);
         if (!engine || engine.destroyed) return;
         if (engine.status() === 'saved') await saveVersionRef.current?.();
         else setHint('Your changes have not reached the server yet. Save the version when you see ✔ Saved.');
@@ -346,6 +352,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
     <>
       <DocHeader
         {...headInfo}
+        branchTool={canBranch && <NewBranch documentId={documentId} from={branch.name} getEngine={() => editorRef.current?.engine()} onCreated={headInfo.onPickBranch} />}
         status={(
           <>
             <SaveStatus state={state} />
@@ -548,6 +555,50 @@ function OpenReviews({ documentId, branchId }) {
 }
 
 // "Request review" for the current branch, or why there is nothing to merge.
+// New branch from the draft exactly as it is on the screen, working copy included.
+function NewBranch({ documentId, from, getEngine, onCreated }) {
+  const qc = useQueryClient();
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  useDismiss(ref, open, () => setOpen(false));
+  const create = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const engine = getEngine();
+      await sendTyping(engine);
+      if (engine?.status() !== 'saved') throw new Error('Your changes have not reached the server yet. Try again when you see ✔ Saved.');
+      const r = await api.post(`/revisions/${engine.head.id}/branches`, { name: name.trim() });
+      await qc.invalidateQueries({ queryKey: ['document', documentId] }); // the draft list must have it before it opens
+      onCreated(r.branchId);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="popover-anchor new-branch" ref={ref}>
+      <button type="button" className="btn small" aria-expanded={open} title="Create a separate draft from the current text" onClick={() => { setOpen(!open); setName(''); setError(null); }}>+ New branch</button>
+      {open && (
+        <form className="popover review-form" onSubmit={create}>
+          <strong>New branch from {from}</strong>
+          <p className="muted small">Starts with the text you see now, including edits not yet saved as a version. Changes there do not affect {from} until you merge.</p>
+          <label>Branch name<input autoFocus maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. liability-cap-change" aria-label="Branch name" required /></label>
+          {error && <div className="error small" role="alert">{error}</div>}
+          <div className="row">
+            <button className="btn small primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create branch'}</button>
+            <button type="button" className="btn small" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function ReviewRequest({ documentId, branches, mainBranchId, branchId, canRequest }) {
   const navigate = useNavigate();
   const q = useDocReviews(documentId, branchId);

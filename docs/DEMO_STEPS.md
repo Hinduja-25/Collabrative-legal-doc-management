@@ -81,6 +81,7 @@ button for each test account.
 2. **Compare:** in **History** tick any two versions → **Compare selected** → changed words, moved, added and removed paragraphs.
 3. **Branches:**
    - In **History** on the saved version → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).
+   - Shortcut: **+ New branch** at the top branches from the text on screen, including working copy edits, and opens the new branch.
    - Pick each branch in the branch selector. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **main** is unchanged.
 4. **Review:**
    - On Nisha's branch → **⇢ Request review** → merge into `main` → **Request review** → the review page opens.

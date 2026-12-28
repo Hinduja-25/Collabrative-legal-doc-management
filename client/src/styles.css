@@ -359,6 +359,10 @@ mark.cited { background: #ffe066; padding: 0 2px; }
 .draft-pick:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .popover-anchor { position: relative; }
+.new-branch { flex: none; }
+.new-branch > .btn { height: 32px; padding: 0 12px; font-size: 0.86rem; border-radius: 6px; white-space: nowrap; }
+.new-branch .popover { right: auto; left: 0; }
+.new-branch .popover p { margin: 6px 0 0; }
 .popover { position: absolute; right: 0; top: calc(100% + 8px); z-index: 15; width: 340px; max-width: 88vw; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lift); white-space: normal; }
 .review-form .row { margin: 12px 0 0; }
 .more-menu .more-item { display: block; font-weight: 600; text-decoration: none; }
