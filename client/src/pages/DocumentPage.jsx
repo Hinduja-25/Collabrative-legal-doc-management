@@ -3,11 +3,11 @@
 // closed, and the case's sources, opened on request or by clicking a citation
 // (which shows the exact source version and sentence).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
-import { fmtDate, ROLE_LABEL } from '../lib/format.js';
-import { BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
+import { draftName, fmtDate, ROLE_LABEL } from '../lib/format.js';
+import { BackButton, BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
 import DocEditor from '../editor/DocEditor.jsx';
 import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -22,6 +22,7 @@ import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
 import PanelResizer from '../components/PanelResizer.jsx';
 import CompareView from '../components/CompareView.jsx';
+import { Form, Window } from '../components/Window.jsx';
 import AiPanel from '../components/AiPanel.jsx';
 
 export default function DocumentPage() {
@@ -35,7 +36,8 @@ export default function DocumentPage() {
   const branch = branches.find((b) => b.id === branchId);
   const can = (a) => permissions.includes(a);
   const pickBranch = (id) => setParams({ branch: id });
-  const back = () => pickBranch(branchId);
+  // Back to the panel it was opened from; a citation opens a version from another one.
+  const back = <BackButton to={`/documents/${documentId}${qs({ branch: branchId })}`} state={params.get('block') ? null : { panel: 'history' }}>Back to the draft</BackButton>;
   const head = { doc, matter, role, branches, branchId, originFile, onPickBranch: pickBranch };
   if (branch && !params.get('compare') && !params.get('rev')) {
     return (
@@ -48,10 +50,11 @@ export default function DocumentPage() {
     <div className="doc-page">
       <DocHeader {...head} />
       <div className="doc-scroll">
+        {(params.get('compare') || params.get('rev')) && <div className="version-back">{back}</div>}
         {params.get('compare') ? (
-          <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} onBack={back} />
+          <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} />
         ) : params.get('rev') ? (
-          <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} onBack={back} />
+          <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} />
         ) : <p className="error">This draft is not available.</p>}
       </div>
     </div>
@@ -172,11 +175,12 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const qc = useQueryClient();
   const editorRef = useRef(null);
   const [state, setState] = useState(null);
-  const [side, setSide] = useState('comments');
+  const [side, setSide] = useState(useLocation().state?.panel || 'comments');
   const [draft, setDraft] = useState(null);
   const [aiDraft, setAiDraft] = useState(null); // selection to rewrite with AI
   const [activeId, setActiveId] = useState(null);
   const [hint, setHint] = useState(null);
+  const [naming, setNaming] = useState(false); // the "Save this version" window is open
   const [citeTarget, setCiteTarget] = useState(null); // citation shown in the Sources pane
   const [showSources, setShowSources] = useState(() => localStorage.getItem('lw.doc.sources') === '1');
   useEffect(() => { localStorage.setItem('lw.doc.sources', showSources ? '1' : '0'); }, [showSources]);
@@ -285,7 +289,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         const engine = editorRef.current?.engine();
         await sendTyping(engine);
         if (!engine || engine.destroyed) return;
-        if (engine.status() === 'saved') await saveVersionRef.current?.();
+        if (engine.status() === 'saved') saveVersionRef.current?.();
         else setHint('Your changes have not reached the server yet. Save the version when you see ✔ Saved.');
       } finally { busy = false; }
     };
@@ -304,15 +308,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const { branch, head } = q.data;
   const openCount = comments.filter((c) => c.status === 'open').length;
   const canAi = permissions.includes('ai_request') && canEdit;
-  const saveVersion = async () => {
-    const note = window.prompt('Change note for this saved version:');
-    if (!note) return;
-    try {
-      await api.post(`/branches/${branch.id}/checkpoints`, { note });
-      qc.invalidateQueries({ queryKey: ['history', documentId] });
-      openPanel('history');
-    } catch (e) { setHint(e.message); }
-  };
+  const saveVersion = () => setNaming(true);
   saveVersionRef.current = saveVersion;
   // Keep the words selected in the draft while a tool button is pressed.
   const keepSelection = (e) => e.preventDefault();
@@ -451,7 +447,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
                 onShowBlock={(blockId) => editorRef.current?.scrollToBlock(blockId)}
               />
             )}
-            {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} canEdit={canEdit} canBranch={canBranch} savedKey={savedKey} />}
+            {side === 'history' && <HistoryPanel documentId={documentId} branchId={branch.id} branchName={branch.name} canEdit={canEdit} canBranch={canBranch} savedKey={savedKey} />}
             {side === 'references' && (
               <ReferencesPanel
                 branchId={branch.id}
@@ -463,7 +459,35 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
           </aside>
         </div>
       </CitationOpener.Provider>
+      {naming && (
+        <SaveVersion
+          branchId={branch.id}
+          onClose={() => setNaming(false)}
+          onSaved={() => {
+            setNaming(false);
+            qc.invalidateQueries({ queryKey: ['history', documentId] });
+            openPanel('history');
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function SaveVersion({ branchId, onClose, onSaved }) {
+  const [note, setNote] = useState('');
+  return (
+    <Window title="Save this version" onClose={onClose}>
+      <Form
+        submit="Save version"
+        ready={!!note.trim()}
+        onBack={onClose}
+        onSubmit={async () => { await api.post(`/branches/${branchId}/checkpoints`, { note: note.trim() }); onSaved(); }}
+      >
+        <p>You can open this version, or bring it back, from the History panel at any time.</p>
+        <label className="pop-field">What did you change?<input autoFocus value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Raised the liability cap" /></label>
+      </Form>
+    </Window>
   );
 }
 
@@ -484,21 +508,27 @@ function Presence({ users, me }) {
 }
 
 // One exact saved version, read-only (citations open this, never "the latest").
-function RevisionView({ revisionId, blockId, sentence, onBack }) {
+function RevisionView({ revisionId, blockId, sentence }) {
   const q = useQuery({ queryKey: ['revision', revisionId], queryFn: () => api.get(`/revisions/${revisionId}`) });
   useEffect(() => {
     if (q.data && blockId) setTimeout(() => document.querySelector(`.revision-view [data-block-id="${CSS.escape(blockId)}"]`)?.scrollIntoView({ block: 'center' }), 50);
   }, [q.data, blockId]);
-  if (q.isLoading) return <p>Loading saved version…</p>;
+  if (q.isLoading) return <p className="muted" role="status">Loading the version…</p>;
   if (q.error) return <p className="error">This version is not available.</p>;
   const r = q.data.revision;
   return (
     <div>
-      <div className="banner info">
-        Viewing {r.working ? 'the working copy' : 'saved version'} <strong>v{r.seq}</strong> of “{r.branchName}” by {r.authorName}, {fmtDate(r.createdAt)}
-        {r.working ? ' — it can still change until it is saved as a version' : r.isHead ? ' (this is the current version)' : ' — the draft has changed since; this view shows the exact cited version'}.{' '}
-        <button className="btn small" onClick={onBack}>Back to the live draft</button>
-        <a className="btn small" href={`/revisions/${r.id}/export.docx`}>⬇ Export this version (.docx)</a>
+      <div className="version-head">
+        <div>
+          <h2 className="version-title">Version {r.seq}</h2>
+          <p className="muted">{draftName(r.branchName)}, {r.authorName}, {fmtDate(r.createdAt)}</p>
+          <p>
+            {r.working ? 'These changes are not saved as a version yet, so this text can still change.'
+              : r.isHead ? 'This is the current text of the draft.'
+                : 'This is an earlier text, exactly as it was. The draft has changed since.'}
+          </p>
+        </div>
+        <a className="btn" href={`/revisions/${r.id}/export.docx`}>Download as Word</a>
       </div>
       <div className="card docx-view revision-view">
         <BlocksView

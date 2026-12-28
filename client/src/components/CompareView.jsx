@@ -1,49 +1,74 @@
-// Paragraph-by-paragraph comparison of two saved versions with word changes.
+// What changed between two versions, clause by clause, on its own page.
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
-import { fmtDate } from '../lib/format.js';
+import { blockText, draftName, fmtDate } from '../lib/format.js';
+import WordDiff from './WordDiff.jsx';
 
-const plain = (b) => (b?.runs || []).map((r) => r.text).join('');
 const STATUS = {
-  same: null,
-  changed: ['warn', 'changed'],
-  moved: ['info', 'moved'],
-  moved_changed: ['warn', 'moved + changed'],
-  added: ['ok', 'added'],
-  removed: ['bad', 'removed'],
+  changed: ['warn', 'Changed'],
+  moved: ['info', 'Moved'],
+  moved_changed: ['warn', 'Moved and changed'],
+  added: ['ok', 'Added'],
+  removed: ['bad', 'Deleted'],
 };
 
-export function Diff({ diff }) {
-  return diff.map(([op, t], i) => (op === 0 ? <span key={i}>{t}</span> : op === -1 ? <del key={i}>{t}</del> : <ins key={i}>{t}</ins>));
+// Every paragraph is named after the heading it stands under.
+function withHeadings(rows) {
+  let heading = null;
+  return rows.map((r) => {
+    const b = r.after || r.before;
+    if (b.type === 'title') return { ...r, name: 'Title' };
+    if (b.type !== 'heading') return { ...r, name: heading || 'Start of the document' };
+    heading = blockText(b);
+    return { ...r, name: 'Heading' };
+  });
 }
 
-export default function CompareView({ from, to, onBack }) {
-  const q = useQuery({ queryKey: ['compare', from, to], queryFn: () => api.get(`/compare?from=${from}&to=${to}`) });
-  if (q.isLoading) return <p>Comparing…</p>;
-  if (q.error) return <p className="error">{q.error.message}</p>;
-  const { rows } = q.data;
-  const label = (v) => `v${v.seq} (${v.branchName}) — ${v.note || v.kind}, ${v.authorName}, ${fmtDate(v.createdAt)}`;
-  const changes = rows.filter((r) => r.status !== 'same').length;
+function Side({ label, v }) {
   return (
     <div>
-      <div className="banner info">
-        Comparing <strong>{label(q.data.from)}</strong> → <strong>{label(q.data.to)}</strong> · {changes} change{changes === 1 ? '' : 's'}{' '}
-        <button className="btn small" onClick={onBack}>Back to the draft</button>
-      </div>
-      <div className="card compare">
-        {rows.map((r) => {
-          const st = STATUS[r.status];
-          return (
-            <div key={`${r.status}-${r.blockId}`} className={`cmp-row ${r.status}`}>
-              {st && <span className={`badge ${st[0]}`}>{st[1]}</span>}
-              {r.status === 'removed' && <del>{plain(r.before)}</del>}
-              {r.status === 'added' && <ins>{plain(r.after)}</ins>}
-              {(r.status === 'same' || r.status === 'moved') && <span>{plain(r.after)}</span>}
-              {r.diff && <span>{r.formatOnly ? <>{plain(r.after)} <em className="muted">(formatting changed)</em></> : <Diff diff={r.diff} />}</span>}
-            </div>
-          );
-        })}
-      </div>
+      <h3>{label}{v.note && `: ${v.note}`}</h3>
+      <p>{v.authorName}, {fmtDate(v.createdAt)}</p>
+      <p>{draftName(v.branchName)}, version {v.seq}</p>
+    </div>
+  );
+}
+
+export default function CompareView({ from, to }) {
+  const [everything, setEverything] = useState(false);
+  const q = useQuery({ queryKey: ['compare', from, to], queryFn: () => api.get(`/compare?from=${from}&to=${to}`) });
+  if (q.isLoading) return <p className="muted" role="status">Comparing…</p>;
+  if (q.error) return <div className="banner bad" role="alert">{q.error.message}</div>;
+  const rows = withHeadings(q.data.rows);
+  const changed = rows.filter((r) => r.status !== 'same');
+  return (
+    <div className="review-page">
+      <h2 className="version-title">What changed between two versions</h2>
+      <div className="card compare-sides"><Side label="Before" v={q.data.from} /><Side label="After" v={q.data.to} /></div>
+      <section className="card review-changes">
+        <div className="review-changes-head">
+          <h2>{changed.length ? `${changed.length} change${changed.length === 1 ? '' : 's'}` : 'No changes'}</h2>
+          <label><input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} /> Show the whole document</label>
+        </div>
+        {!changed.length && !everything && <p className="muted">Both versions have the same text.</p>}
+        <ul className="plain">
+          {(everything ? rows : changed).map((r) => {
+            const st = STATUS[r.status];
+            return (
+              <li key={`${r.status}-${r.blockId}`} className={`change${st ? '' : ' same'}`}>
+                {st && <div className="change-head"><strong>{r.name}</strong><span className={`badge ${st[0]}`}>{st[1]}</span></div>}
+                <div className="change-text">
+                  {r.status === 'removed' ? <del>{blockText(r.before)}</del>
+                    : r.status === 'added' ? <ins>{blockText(r.after)}</ins>
+                      : r.diff && !r.formatOnly ? <WordDiff a={blockText(r.before)} b={blockText(r.after)} /> : blockText(r.after)}
+                </div>
+                {r.formatOnly && <p className="change-comments">Only the formatting changed.</p>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </div>
   );
 }

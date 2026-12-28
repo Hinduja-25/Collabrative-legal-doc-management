@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
-import { ago, can } from '../lib/format.js';
+import { ago, can, draftName } from '../lib/format.js';
 import { DocIcon } from './AppChrome.jsx';
 import { Form, Window } from './Window.jsx';
 
@@ -12,7 +12,6 @@ export const STATE_LABEL = {
   draft: 'Not sent yet', in_review: 'In review', changes_requested: 'Changes requested', approved: 'Approved', merged: 'Finished',
 };
 export const isOpen = (state) => state !== 'merged';
-const draftName = (name) => (name === 'main' ? 'Main draft' : name);
 
 // What this person can do now, or undefined when it waits for someone else.
 const TODO = {

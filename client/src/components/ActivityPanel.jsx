@@ -3,20 +3,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
+import { dayLabel } from '../lib/format.js';
 import ActivityList, { CATEGORIES, categoryOf, actorName } from './ActivityList.jsx';
 
 const LIMIT = 200; // the server returns the latest 200 events
 const PAGE = 30; // lines shown at first, and added by "Show earlier activity"
-
-function dayLabel(d) {
-  const day = new Date(d);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (day.toDateString() === today.toDateString()) return 'Today';
-  if (day.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return day.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-}
 
 // The same person doing exactly the same thing again and again is one line.
 const sameThing = (a) => JSON.stringify([dayLabel(a.created_at), actorName(a), a.action, a.target_id, a.document_id, a.branch_id, a.meta]);

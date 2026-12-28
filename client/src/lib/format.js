@@ -11,6 +11,20 @@ export function ago(d) {
   return new Date(d).toLocaleDateString();
 }
 
+// The heading of a day in a list.
+export function dayLabel(d) {
+  const day = new Date(d);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return 'Today';
+  if (day.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return day.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// The document's own draft is stored as “main”.
+export const draftName = (name) => (name === 'main' ? 'Main draft' : name);
+
 export const fmtSize = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export const ROLE_LABEL = {

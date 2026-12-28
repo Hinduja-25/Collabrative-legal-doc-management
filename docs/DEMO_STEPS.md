@@ -51,7 +51,7 @@ button for each test account.
    - **✎ Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
 8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
    - Right-hand **Review table** → open **Drafts** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
-   - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare** shows the paragraph as *moved*, not deleted and re-added.
+   - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** shows its citation as **moved** (still valid); **History → Compare two versions** shows the paragraph as *Moved*, not deleted and re-added.
    - Delete the commented confidentiality paragraph → the comment is kept and marked **unresolved / needs review**. It is not attached to other text.
    - Case **Files** → on `01_acquisition_agreement_v1.docx` (in the folder *Agreement drafts*) click **More ▾** → **Upload a newer version** and choose `sample_data/sources/07_acquisition_agreement_v2.docx`. References to 01 now show **Older version** and still open file 01. They are *not* redirected to 07.
 
@@ -75,12 +75,12 @@ button for each test account.
 
 1. **Versions:**
    - As Arjun, **Save version** with a note ("draft 1"). Change the cap and save "draft 2".
-   - **Working copy:** type a few small changes with pauses, also as Nisha. The number next to **✔ Saved** stays the same, for example *Working copy (v4)*, and **History** shows one *Working copy* row naming both editors. **Save version** (or **Ctrl+S**) turns that row into v4; the next edit starts v5.
-   - It also becomes a version by itself after 5 minutes without edits, after 30 minutes of editing, or when someone comments, exports, branches, asks the AI or prepares a merge. Tick **Show automatic versions** to see these.
-   - Right-hand **History** → **Restore as new version** on draft 1 → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
-2. **Compare:** in **History** tick any two versions → **Compare selected** → changed words, moved, added and removed paragraphs.
+   - **Working copy:** type a few small changes with pauses, also as Nisha. The number next to **✔ Saved** stays the same, for example *Working copy (v4)*, and **History** says *The latest changes are safe, but not in this list yet*; **Show automatic versions and other drafts too** shows one row naming both editors. **Save version** (or **Ctrl+S**) turns that row into v4; the next edit starts v5.
+   - It also becomes a version by itself after 5 minutes without edits, after 30 minutes of editing, or when someone comments, exports, branches, asks the AI or prepares a merge. **Show automatic versions and other drafts too** in **History** lists these.
+   - Right-hand **History** → **More** → **Bring back this version** on draft 1 → **Yes, bring it back** → draft 3 has draft 1's text. Drafts 1 and 2 are unchanged.
+2. **Compare:** in **History** choose **Compare two versions**, tick any two → **Compare** (for versions of two drafts, first choose **Show automatic versions and other drafts too**) → changed words, moved, added and removed paragraphs.
 3. **Branches:**
-   - In **History** on the saved version → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).
+   - In **History** on the saved version → **More** → **New branch from here** (`arjun-cap`). As Nisha, also branch from the same version (`nisha-cap`).
    - Shortcut: **+ New branch** at the top branches from the text on screen, including working copy edits, and opens the new branch.
    - Pick each branch in the branch selector. Arjun sets the cap to 4,000,000, Nisha to 5,000,000. **main** is unchanged.
 4. **Review:**
@@ -93,7 +93,7 @@ button for each test account.
    - Type a reason if you like, then choose **Use this wording** on one side, or **Write new wording**.
 6. **Approval:** as **Maya** → **Approve the changes** (only partners see it; editors can't).
 7. **Change after approval:** as Nisha, edit her branch again → the review page says **The drafts have changed** and that the approval no longer counts. The merge button is gone, and the old approval stays under **Approvals and versions** with the reason.
-8. **Fresh approval:** **Compare again** → decide the conflict again → Maya approves → **Merge into the main draft** → **Yes, merge**. The merged version records both drafts (History shows two parents).
+8. **Fresh approval:** **Compare again** → decide the conflict again → Maya approves → **Merge into the main draft** → **Yes, merge**. The merged version records both drafts (in History, **More** says *made from version … and version …*).
 9. **Export:** on the review page, **Download as Word** exports exactly that version.
 10. **Later merge:** branch again from the new main, change something, review, compare → the *shared starting version used* is the newer one, so old changes are not offered again.
 11. **Crash in the middle of a merge:** covered by `npm run test:connected` (step 5) and `restart.test.js`. The server is started with `FAIL_MERGE_AT=after_head` and dies inside the merge transaction. After restart the review is still *Approved*, main is unchanged, and merging again works once.
