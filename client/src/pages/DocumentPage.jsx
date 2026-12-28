@@ -445,6 +445,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
                 permissions={permissions}
                 draft={aiDraft}
                 setDraft={setAiDraft}
+                onAsk={startAi}
                 onShowBlock={(blockId) => editorRef.current?.scrollToBlock(blockId)}
               />
             )}
