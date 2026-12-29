@@ -30,6 +30,8 @@ const WHY = {
   conflict_delete: 'One draft deleted this clause, the other changed it.',
   deleted_with_comments: 'This clause was deleted, but people still have open comments on it.',
 };
+// Only in the text the changes go into: nobody has to agree with it here.
+const isAlready = (it) => !it.conflict && ['left', 'added_left', 'deleted_left', 'unchanged'].includes(it.kind) && (!it.moved || it.moved === 'left');
 const movedWords = (it, from, into) => (it.moved === 'both' ? 'Moved in both' : `Moved in ${it.moved === 'left' ? into : from}`);
 
 function Words({ before, after, other }) {
@@ -41,6 +43,8 @@ const wordsOf = (it) => <Words before={plain(it.base)} after={plain(it.result)} 
 
 export default function ReviewChanges({ preview, from, into, canDecide, act, whole, onWhole }) {
   const items = preview.items.filter((i) => i.kind !== 'unchanged' || i.moved);
+  const news = items.filter((i) => !isAlready(i));
+  const already = items.filter(isAlready);
   const decisions = items.filter((i) => i.conflict);
   const decided = decisions.filter((i) => i.resolution).length;
   return (
@@ -55,13 +59,23 @@ export default function ReviewChanges({ preview, from, into, canDecide, act, who
           <p className="muted review-whole">{decided < decisions.length ? 'The document as it will be after the merge, once the open decisions are made.' : 'The document as it will be after the merge.'}</p>
           <MarkedSheet items={preview.items.map((it) => sheetItem(it, from, into, onWhole))} />
         </>
-      ) : items.length ? (
-        <ul className="plain compare-list">
-          {items.map((it) => (it.conflict
-            ? <Decision key={it.blockId} it={it} previewId={preview.id} from={from} into={into} canDecide={canDecide} act={act} />
-            : <Change key={it.blockId} it={it} from={from} into={into} />))}
-        </ul>
-      ) : <div className="files-empty"><strong>No wording changes.</strong></div>}
+      ) : (
+        <>
+          {news.length ? (
+            <ul className="plain compare-list">
+              {news.map((it) => (it.conflict
+                ? <Decision key={it.blockId} it={it} previewId={preview.id} from={from} into={into} canDecide={canDecide} act={act} />
+                : <Change key={it.blockId} it={it} from={from} into={into} />))}
+            </ul>
+          ) : <div className="files-empty"><strong>No wording changes.</strong></div>}
+          {already.length > 0 && (
+            <details className="fold review-already">
+              <summary>Already in {into} <span className="muted">{already.length} {already.length === 1 ? 'change' : 'changes'} made there, not part of this request</span></summary>
+              <ul className="plain">{already.map((it) => <Change key={it.blockId} it={it} from={from} into={into} />)}</ul>
+            </details>
+          )}
+        </>
+      )}
     </section>
   );
 }

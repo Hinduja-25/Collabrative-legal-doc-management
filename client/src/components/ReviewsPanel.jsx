@@ -1,11 +1,11 @@
-// The case's Review requests tab: open requests first, with the ones waiting for
-// this person on top. Finished ones are folded away.
+// The case's Review requests tab: first the ones waiting for this person, then the
+// ones waiting for others. Finished ones are folded away.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
-import { ago, can, draftName } from '../lib/format.js';
-import { DocIcon } from './AppChrome.jsx';
+import { ago, can, draftName, fmtDate } from '../lib/format.js';
+import { Avatar } from './AppChrome.jsx';
 import { Form, Window } from './Window.jsx';
 
 export const STATE_LABEL = {
@@ -15,32 +15,37 @@ export const isOpen = (state) => state !== 'merged';
 
 // What this person can do now, or undefined when it waits for someone else.
 const TODO = {
-  partner: { in_review: 'read the changes and approve them', approved: 'merge the approved draft' },
-  editor: { draft: 'send it for review', changes_requested: 'make the requested changes' },
-  invited_reviewer: { in_review: 'read the changes and comment' },
+  partner: { in_review: 'Read the changes and approve them', approved: 'Merge the approved draft' },
+  editor: { draft: 'Send it for review', changes_requested: 'Make the requested changes' },
+  invited_reviewer: { in_review: 'Read the changes and comment' },
+};
+const WAITS = {
+  draft: 'Waiting to be sent for review', in_review: 'Waiting for a partner to approve', changes_requested: 'Waiting for the changes', approved: 'Waiting for a partner to merge',
 };
 
 export default function ReviewsPanel({ ctx }) {
   const [asking, setAsking] = useState(false);
   const q = useQuery({ queryKey: ['overview', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/overview`), refetchInterval: 5000 });
-  if (q.isLoading) return <p className="muted" role="status">Loading the review requests…</p>;
-  if (q.error && (q.error.status || !q.data)) return <div className="banner bad" role="alert">{q.error.message}</div>;
+  if (q.isLoading) return <div className="skeleton files-skeleton" role="status" aria-label="Loading the review requests" />;
+  // A dropped connection keeps the list; a refusal from the server (access removed) hides it.
+  if (q.error && (q.error.status || !q.data)) {
+    return (
+      <div className="banner bad" role="alert">
+        The review requests could not be loaded. {q.error.message} <button type="button" className="btn small" onClick={() => q.refetch()}>Try again</button>
+      </div>
+    );
+  }
   const { documents, reviews } = q.data;
   const canAsk = can(ctx.permissions, 'request_review');
   const todo = (r) => TODO[ctx.role]?.[r.state];
-  const open = reviews.filter((r) => isOpen(r.state)).sort((a, b) => !!todo(b) - !!todo(a));
+  const open = reviews.filter((r) => isOpen(r.state));
+  const mine = open.filter(todo);
+  const others = open.filter((r) => !todo(r));
   const finished = reviews.filter((r) => !isOpen(r.state));
-  const row = (r) => (
-    <li key={r.id}>
-      <span className="item-icon" aria-hidden="true"><DocIcon size={20} /></span>
-      <span className="item-text">
-        <Link className="item-name" to={`/reviews/${r.id}`}>{r.title}</Link>
-        <small>{documents.find((d) => d.id === r.document_id)?.title}, draft “{draftName(r.source_branch)}” by {r.created_by_name}, {ago(r.updated_at)}</small>
-        {todo(r) && <span className="your-turn">Your turn: {todo(r)}</span>}
-      </span>
-      <span className={`badge state-${r.state}`}>{STATE_LABEL[r.state]}</span>
-      <span className="item-actions"><Link className="btn" to={`/reviews/${r.id}`} aria-label={`Open review ${r.title}`}>Open</Link></span>
-    </li>
+  const list = (rows, label) => (
+    <ul className="plain review-list" aria-label={label}>
+      {rows.map((r) => <Row key={r.id} r={r} documentTitle={documents.find((d) => d.id === r.document_id)?.title} todo={todo(r)} />)}
+    </ul>
   );
   return (
     <div className="files">
@@ -48,20 +53,42 @@ export default function ReviewsPanel({ ctx }) {
         <h2 className="people-title">Review requests<span>{open.length} open</span></h2>
         {canAsk && <button type="button" className="btn primary" onClick={() => setAsking(true)}>Request a review</button>}
       </div>
-      {open.length > 0 ? <ul className="files-list">{open.map(row)}</ul> : (
+      {!open.length && (
         <div className="files-empty">
           <strong>There are no open review requests.</strong>
           {canAsk && <p>Choose “Request a review” when a draft is ready to be checked.</p>}
         </div>
       )}
+      {mine.length > 0 && <section><h3 className="review-group">Your turn <span>{mine.length}</span></h3>{list(mine, 'Your turn')}</section>}
+      {others.length > 0 && <section><h3 className="review-group">Waiting for others <span>{others.length}</span></h3>{list(others, 'Waiting for others')}</section>}
       {finished.length > 0 && (
-        <details className="files-older">
+        <details className="review-finished">
           <summary>Finished reviews ({finished.length})</summary>
-          <ul className="files-list">{finished.map(row)}</ul>
+          {list(finished, 'Finished reviews')}
         </details>
       )}
       {asking && <AskWindow ctx={ctx} documents={documents} onClose={() => setAsking(false)} />}
     </div>
+  );
+}
+
+function Row({ r, documentTitle, todo }) {
+  return (
+    <li className="review-row">
+      <div className="review-what">
+        <Link className="item-name" to={`/reviews/${r.id}`}>{r.title}</Link>
+        <small>{documentTitle}: “{draftName(r.source_branch)}” into {r.target_branch === 'main' ? 'the main draft' : `“${r.target_branch}”`}</small>
+      </div>
+      <div className="review-state">
+        <span className={`badge state-${r.state}`}>{STATE_LABEL[r.state]}</span>
+        {isOpen(r.state) && <small className={todo ? 'your-turn' : undefined}>{todo || WAITS[r.state]}</small>}
+      </div>
+      <div className="review-who">
+        <Avatar name={r.created_by_name} />
+        <div><span className="sr-only">Asked by </span>{r.created_by_name}<small>Updated <time dateTime={r.updated_at} title={fmtDate(r.updated_at)}>{ago(r.updated_at)}</time></small></div>
+      </div>
+      <Link className="btn" to={`/reviews/${r.id}`} aria-label={`Open review ${r.title}`}>Open</Link>
+    </li>
   );
 }
 

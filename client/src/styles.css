@@ -54,56 +54,6 @@ mark.hit { background: #fff1a8; color: inherit; padding: 0 1px; border-radius: 2
 .paras li.hl { background: #fff1a8; outline: 2px solid #e0b400; border-radius: 3px; }
 details summary { cursor: pointer; color: var(--muted); }
 
-/* ---- reviews ---- */
-.branch-pill { font-weight: 600; font-size: 0.9rem; padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); }
-
-/* one review: what happens next, the changes, comments */
-.review-head { margin: 4px 0 18px; }
-.review-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.review-title { margin: 0; font-size: clamp(1.7rem, 2.6vw, 2.2rem); line-height: 1.15; }
-.review-title-row .badge { margin: 0; padding: 4px 12px; font-size: 0.88rem; }
-.review-head p { margin: 8px 0 0; }
-.review-head .review-desc { max-width: 900px; padding: 8px 14px; border-left: 3px solid var(--border); background: var(--panel); }
-.review-page :is(.card, .banner) { margin: 0 0 16px; }
-.review-page .card h2 { margin: 0; font-size: 1.25rem; }
-.review-page .btn { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; font-size: 0.95rem; font-weight: 600; }
-.review-main > .files-empty { margin-bottom: 14px; }
-
-.review-page .review-next { padding: 0; border-left: 4px solid var(--accent); overflow: hidden; }
-.review-page .review-next.good { border-left-color: var(--ok); }
-.review-steps { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; padding: 11px 20px; list-style: none; border-bottom: 1px solid var(--border); background: var(--bg); }
-.review-steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
-.review-steps li.done { color: var(--text); }
-.review-steps li.current { color: var(--accent); font-weight: 700; }
-.step-dot { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid currentColor; border-radius: 50%; font-size: var(--size-label); font-weight: 700; }
-.review-steps li.done .step-dot { border-color: var(--ok); background: var(--ok); color: #fff; }
-.review-steps li.current .step-dot { border-color: var(--accent); background: var(--accent); color: #fff; }
-.review-next-body { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; padding: 18px 20px; }
-.review-next-body > div:first-child { flex: 1 1 340px; }
-.review-next-body p { margin: 5px 0 0; }
-.review-next-body blockquote { margin: 8px 0; padding: 6px 14px; border-left: 3px solid var(--warn); background: var(--warn-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
-.review-next-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-
-.review-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
-.review-events { margin: 10px 0 0 !important; }
-.review-events li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0 !important; }
-.review-events li > div { flex: 1; min-width: 0; padding-top: 3px; overflow-wrap: anywhere; }
-.review-events p { margin: 6px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--bg); white-space: pre-wrap; }
-.review-comment { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
-.review-comment .btn { margin-top: 8px; }
-.review-record { background: var(--panel); }
-.review-record > div { padding: 4px 16px 14px; overflow-wrap: anywhere; }
-.review-record .badge { margin: 0 0 0 4px; }
-.review-approval { padding: 8px 0 12px; border-bottom: 1px solid var(--border); }
-.review-record dl { margin: 12px 0 0; font-size: 0.9rem; }
-.review-record dt { color: var(--muted); }
-.review-record dt::first-letter { text-transform: uppercase; }
-.review-record dd { margin: 0 0 8px; }
-@media (max-width: 1100px) { .review-layout { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) {
-  .review-next-actions, .review-next-actions .btn { flex: 1 1 100%; justify-content: center; }
-}
-
 /* Checkboxes and radio buttons sit on the same line as their label text. */
 label input[type="checkbox"], label input[type="radio"] { display: inline-block; width: auto; margin: 0 6px 0 0; vertical-align: middle; }
 
