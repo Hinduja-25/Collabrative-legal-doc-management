@@ -25,6 +25,12 @@ export function dayLabel(d) {
 // The document's own draft is stored as “main”.
 export const draftName = (name) => (name === 'main' ? 'Main draft' : name);
 
+// Does a case contain every word that was typed?
+export function caseMatches(m, typed) {
+  const text = `${m.name} ${m.ext_ref} ${m.client_name} ${m.firm_name}`.toLowerCase();
+  return typed.toLowerCase().split(/\s+/).every((w) => text.includes(w));
+}
+
 export const fmtSize = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 // Least access first: the safest choice is the first one offered.

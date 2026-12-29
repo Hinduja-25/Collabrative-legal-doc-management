@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
-import { ROLES, ROLE_LABEL } from '../lib/format.js';
+import { caseMatches, ROLES, ROLE_LABEL } from '../lib/format.js';
 import { ArrowIcon, BulletsIcon, FolderIcon, MailIcon, SearchIcon } from '../components/AppChrome.jsx';
 import CourtDrawing from '../components/CourtDrawing.jsx';
 
@@ -30,11 +30,7 @@ export default function CaseListPage() {
   const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'folders'));
   const show = (v) => { setView(v); localStorage.setItem(VIEW_KEY, v); };
 
-  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = matters.filter((m) => {
-    const text = `${m.name} ${m.ext_ref} ${m.client_name} ${m.firm_name}`.toLowerCase();
-    return (!role || m.role === role) && words.every((w) => text.includes(w));
-  });
+  const shown = matters.filter((m) => (!role || m.role === role) && caseMatches(m, find));
   const count = `${matters.length} ${matters.length === 1 ? 'case' : 'cases'}`;
 
   return (
