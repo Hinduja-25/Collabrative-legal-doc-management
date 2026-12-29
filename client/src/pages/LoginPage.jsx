@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth, afterLogin } from '../lib/auth.jsx';
 import { MailIcon } from '../components/AppChrome.jsx';
@@ -19,11 +19,19 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState([]); // fields left empty
   const [busy, setBusy] = useState(false);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
 
   async function submit(e, em = email, pw = password) {
     e?.preventDefault();
-    if (!em.trim() || !pw) return setError('Enter your email address and your password.');
+    const empty = [!em.trim() && 'email', !pw && 'password'].filter(Boolean);
+    setMissing(empty);
+    if (empty.length) {
+      (empty[0] === 'email' ? emailRef : passwordRef).current.focus();
+      return setError(empty.length === 2 ? 'Enter your email address and your password.' : empty[0] === 'email' ? 'Enter your email address.' : 'Enter your password.');
+    }
     setBusy(true);
     setError('');
     try {
@@ -36,22 +44,24 @@ export default function LoginPage() {
     }
   }
 
+  const clear = () => { setError(''); setMissing([]); };
   return (
     <AuthLayout title="Log in" subtitle="Access your cases and drafts.">
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         {location.state?.expiredUserId && !error && (
           <div className="banner warn" role="status">Your session ended. Log in again to continue where you were.</div>
         )}
         <label className="auth-field">Email address
-          <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} autoComplete="username" placeholder="you@firm.com" />
+          <input ref={emailRef} type="email" value={email} onChange={(e) => { setEmail(e.target.value); clear(); }} aria-invalid={missing.includes('email')} aria-describedby={error ? 'login-error' : undefined} autoComplete="username" placeholder="you@firm.com" />
         </label>
-        <PasswordField label="Password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} autoComplete="current-password" />
-        {error && <div className="banner bad" role="alert">{error}</div>}
+        <PasswordField label="Password" inputRef={passwordRef} value={password} onChange={(e) => { setPassword(e.target.value); clear(); }} aria-invalid={missing.includes('password')} aria-describedby={error ? 'login-error' : undefined} autoComplete="current-password" />
+        {error && <div className="banner bad" role="alert" id="login-error">{error}</div>}
         <button className="btn primary auth-submit" disabled={busy}>
           {busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
-      <Link className="auth-link auth-invite" to="/invite"><MailIcon size={24} /><span>Use an invitation code</span></Link>
+      <div className="auth-or">Invited to a case?</div>
+      <Link className="auth-link auth-invite" to="/invite"><MailIcon size={20} /><span>Use an invitation code</span></Link>
       <details className="auth-tests">
         <summary>Test accounts</summary>
         <ul>

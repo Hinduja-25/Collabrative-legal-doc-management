@@ -3,7 +3,11 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App.jsx';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/shell.css';
 import './styles.css';
+import './styles/auth.css';
 
 // Private data must not linger in a client cache after access changes:
 // queries are refetched on focus/reconnect and dropped quickly when unused.

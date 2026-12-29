@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth, afterLogin } from './lib/auth.jsx';
 import { getSocket } from './lib/socket.js';
-import { SearchBox, LogoutButton, initials } from './components/AppChrome.jsx';
-import { BrandIcon } from './components/AuthLayout.jsx';
+import { AccountMenu, Brand, SearchBox } from './components/AppChrome.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import CaseListPage from './pages/CaseListPage.jsx';
 import CasePage from './pages/CasePage.jsx';
@@ -35,8 +34,9 @@ function Shell() {
   }
   return (
     <>
-      {user && <Header />}
+      <Header />
       {user && <AccessWatcher />}
+      <main id="main" tabIndex={-1}>
       <Routes>
         {/* A logged-in user on /login goes on (same target as LoginPage uses). */}
         <Route path="/login" element={user ? <Navigate to={afterLogin(location.state, user)} replace /> : <LoginPage />} />
@@ -48,6 +48,7 @@ function Shell() {
         <Route path="/reviews/:reviewId" element={<ReviewPage />} />
         <Route path="*" element={<div className="page"><h2>Not found</h2></div>} />
       </Routes>
+      </main>
     </>
   );
 }
@@ -55,15 +56,19 @@ function Shell() {
 function Header() {
   const { user } = useAuth();
   return (
-    <header className="topbar">
-      <Link to="/" className="brand" aria-label="Legal Workspace, My cases"><BrandIcon size={24} /><span>Legal Workspace</span></Link>
-      <SearchBox />
-      <span className="who">
-        <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
-        <span className="who-text">{user.name}<small>{user.email}</small></span>
-      </span>
-      <LogoutButton />
-    </header>
+    <>
+      <a className="skip-link" href="#main">Skip to main content</a>
+      <header className="topbar">
+        <Brand goesTo={user ? 'My cases' : 'Log in'} />
+        {user && (
+          <>
+            <nav className="topnav" aria-label="Main"><NavLink to="/" end>My cases</NavLink></nav>
+            <SearchBox />
+            <AccountMenu />
+          </>
+        )}
+      </header>
+    </>
   );
 }
 

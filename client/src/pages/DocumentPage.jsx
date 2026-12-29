@@ -11,6 +11,7 @@ import { BackButton, BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } fro
 import DocEditor from '../editor/DocEditor.jsx';
 import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
+import { useDismiss } from '../lib/useDismiss.js';
 import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
 import ConflictsPanel from '../components/ConflictsPanel.jsx';
@@ -61,23 +62,6 @@ export default function DocumentPage() {
       </div>
     </div>
   );
-}
-
-// Closes a menu or popover on Escape or a click outside it.
-function useDismiss(ref, active, onClose) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!active) return undefined;
-    const down = (e) => { if (!ref.current?.contains(e.target)) closeRef.current(); };
-    const key = (e) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('pointerdown', down);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', down);
-      document.removeEventListener('keydown', key);
-    };
-  }, [ref, active]);
 }
 
 // One compact bar: where you are, which draft, whether it is saved, and the actions.
