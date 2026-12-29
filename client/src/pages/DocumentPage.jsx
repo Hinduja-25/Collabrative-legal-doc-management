@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
-import { draftName, fmtDate, ROLE_LABEL } from '../lib/format.js';
+import { draftName, ROLE_LABEL } from '../lib/format.js';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
-import { BackButton, BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
+import { BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
 import DocEditor from '../editor/DocEditor.jsx';
 import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -21,10 +21,9 @@ import { STATE_LABEL, isOpen } from '../components/ReviewsPanel.jsx';
 import SourcesPane from '../components/SourcesPane.jsx';
 import ReviewTablePanel, { CitationOpener } from '../components/ReviewTablePanel.jsx';
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
-import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
 import PanelResizer from '../components/PanelResizer.jsx';
-import CompareView from '../components/CompareView.jsx';
+import VersionPages from '../components/VersionPages.jsx';
 import { NoteWindow, SavedMessage } from '../components/VersionNote.jsx';
 import { Form, Window } from '../components/Window.jsx';
 import AiPanel from '../components/AiPanel.jsx';
@@ -58,8 +57,6 @@ export default function DocumentPage() {
   const branch = branches.find((b) => b.id === branchId);
   const can = (a) => permissions.includes(a);
   const pickBranch = (id) => setParams({ branch: id });
-  // Back to the panel it was opened from; a citation opens a version from another one.
-  const back = <BackButton to={`/documents/${documentId}${qs({ branch: branchId })}`} state={params.get('block') ? null : { panel: 'history' }}>Back to the draft</BackButton>;
   const head = { doc, matter, role, branches, branchId, originFile, onPickBranch: pickBranch };
   if (branch && !params.get('compare') && !params.get('rev')) {
     return (
@@ -71,14 +68,9 @@ export default function DocumentPage() {
   return (
     <div className="doc-page">
       <DocHeader {...head} />
-      <div className="doc-scroll">
-        {(params.get('compare') || params.get('rev')) && <div className="version-back">{back}</div>}
-        {params.get('compare') ? (
-          <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} />
-        ) : params.get('rev') ? (
-          <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} />
-        ) : <p className="error">This draft is not available.</p>}
-      </div>
+      {params.get('compare') || params.get('rev') ? (
+        <VersionPages documentId={documentId} branchId={branchId} compare={params.get('compare')} revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} />
+      ) : <div className="doc-scroll"><p className="error">This draft is not available.</p></div>}
     </div>
   );
 }
@@ -543,40 +535,6 @@ function Presence({ users, me }) {
         return <span key={u.userId} className="peer" style={{ '--peer-color': u.color }} title={`${name} is on this draft`} role="img" aria-label={name}>{initials(u.name)}</span>;
       })}
     </span>
-  );
-}
-
-// One exact saved version, read-only (citations open this, never "the latest").
-function RevisionView({ revisionId, blockId, sentence }) {
-  const q = useQuery({ queryKey: ['revision', revisionId], queryFn: () => api.get(`/revisions/${revisionId}`) });
-  useEffect(() => {
-    if (q.data && blockId) setTimeout(() => document.querySelector(`.revision-view [data-block-id="${CSS.escape(blockId)}"]`)?.scrollIntoView({ block: 'center' }), 50);
-  }, [q.data, blockId]);
-  if (q.isLoading) return <p className="muted" role="status">Loading the version…</p>;
-  if (q.error) return <p className="error">This version is not available.</p>;
-  const r = q.data.revision;
-  return (
-    <div>
-      <div className="version-head">
-        <div>
-          <h2 className="version-title">Version {r.seq}</h2>
-          <p className="muted">{draftName(r.branchName)}, {r.authorName}, {fmtDate(r.createdAt)}</p>
-          <p>
-            {r.working ? 'These changes are not saved as a version yet, so this text can still change.'
-              : r.isHead ? 'This is the current text of the draft.'
-                : 'This is an earlier text, exactly as it was. The draft has changed since.'}
-          </p>
-        </div>
-        <a className="btn" href={`/revisions/${r.id}/export.docx`}>Download as Word</a>
-      </div>
-      <div className="card docx-view revision-view">
-        <BlocksView
-          content={r.content}
-          renderExtra={(b) => (b.blockId === blockId ? <span className="badge info" style={{ marginLeft: 6 }}>cited{sentence ? '' : ' paragraph'}</span> : null)}
-        />
-      </div>
-      <style>{blockId ? `.revision-view [data-block-id="${blockId}"] { background: #fff3bf; }` : ''}</style>
-    </div>
   );
 }
 

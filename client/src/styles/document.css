@@ -117,12 +117,6 @@
 .editor .peer-focus { position: relative; box-shadow: inset 3px 0 0 var(--peer-color, var(--info)); }
 .editor .peer-focus::after { content: attr(data-peers); position: absolute; right: -4px; top: -12px; padding: 0 6px; border-radius: 3px; background: color-mix(in srgb, var(--peer-color, var(--info)) 78%, black); color: var(--panel); font: 600 var(--size-label)/17px var(--sans); pointer-events: none; }
 
-/* ---- one saved version, or two compared, in place of the draft ---- */
-.doc-scroll { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 32px; }
-.doc-scroll > * { max-width: 980px; margin-right: auto; margin-left: auto; }
-.doc-scroll .docx-view { max-height: none; padding: 48px 64px; }
-.doc-scroll .revision-view { max-width: 816px; margin: 0 auto; padding: 72px 80px; }
-
 /* ---- loading ---- */
 .doc-sk-title { width: min(320px, 60vw); height: 40px; border-radius: var(--radius-control); }
 .doc-sk-sheet { width: calc(100% - 48px); max-width: 816px; height: 70vh; margin: 24px auto; border-radius: 2px; }
@@ -194,5 +188,5 @@
   .doc-head-actions .btn:not(.more-btn) { flex: 1; }
   .doc-head .btn, .draft-pick { height: 42px; }
   .doc-head .more-btn { width: 44px; }
-  .doc-scroll .revision-view { padding: 28px 22px; }
+  .doc-head-actions:not(:has(.btn:not(.more-btn))) { flex: none; } /* only the ⋯ button: beside the draft */
 }

@@ -1,5 +1,5 @@
 /* What is inside the panels beside the draft: comments, review table, references, AI, sources. */
-:is(.comments-panel, .ai-panel, .references, .review-table, .sources-pane) .btn { min-height: 34px; padding: 5px 12px; border-radius: var(--radius-control); font-size: var(--size-small); font-weight: 600; }
+:is(.comments-panel, .ai-panel, .references, .history, .review-table, .sources-pane) .btn { min-height: 34px; padding: 5px 12px; border-radius: var(--radius-control); font-size: var(--size-small); font-weight: 600; }
 :is(.comment-help, .ai-help) { margin: 0 0 14px; line-height: 1.5; }
 .comment-none { margin: 24px 0; text-align: center; }
 .bad-text { color: var(--bad); }
@@ -171,4 +171,4 @@ label.pick, .pick label { cursor: pointer; }
 .sources-col :is(.paras, .docx-view) { max-height: none; }
 .sources-col .docx-view { font: 16px/1.55 var(--serif); }
 .sources-sk { height: 50vh; margin-top: 12px; }
-@media (max-width: 800px) { :is(.comments-panel, .ai-panel, .references, .review-table, .sources-pane) .btn { min-height: 42px; } }
+@media (max-width: 800px) { :is(.comments-panel, .ai-panel, .references, .history, .review-table, .sources-pane) .btn { min-height: 42px; } }

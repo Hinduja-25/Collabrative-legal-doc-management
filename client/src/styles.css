@@ -63,43 +63,6 @@ details summary { cursor: pointer; color: var(--muted); }
 .conflicts-panel .wording { padding: 6px 8px; background: var(--bg); border-radius: 4px; white-space: pre-wrap; }
 .conflicts-panel .reason, .conflicts-panel textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }
 
-/* ---- history: versions by day, one version, two compared ---- */
-.history-bar { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-bottom: 4px; }
-.history-bar > :first-child { flex: 1; }
-.history-bar h3 { margin: 0; font: 500 19px var(--serif); }
-.history-bar.comparing { position: sticky; top: 44px; z-index: 2; margin: 0 -14px 4px; padding: 4px 14px; border-bottom: 1px solid var(--border); background: var(--accent-soft); font-weight: 600; }
-:is(.history, .references) .btn { min-height: 32px; padding: 4px 11px; font-size: 0.86rem; font-weight: 600; }
-.side-col :is(.history, .comments-panel, .references) h4 { margin: 16px 0 8px; font: 600 0.92rem var(--sans); letter-spacing: 0; text-transform: none; }
-.history-unsaved { margin: 6px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); font-size: 0.92rem; }
-.history-all { display: block; margin: 16px auto 4px; font-size: 0.9rem; }
-.versions { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; }
-.versions > .version { padding: 12px 14px !important; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.versions > .version:last-child { border-bottom: none; }
-.version.picked { background: var(--accent-soft); }
-.version-row { display: flex; align-items: center; gap: 12px; }
-.version-about { flex: 1; min-width: 0; }
-.version-what, .version-note, .version-meta { display: block; }
-.version-what { font-weight: 600; line-height: 1.4; }
-.version-note, .version-meta { margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
-.version-about .badge { margin: 6px 0 0; font-size: 0.8rem; }
-.version-actions { display: flex; flex: none; gap: 6px; }
-.version-pick { display: flex; align-items: flex-start; gap: 11px; margin: 0; color: var(--text); font-size: inherit; cursor: pointer; }
-.version-pick input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
-.version-more::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 1px 3px 7px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.version-more.open::after { margin-bottom: -1px; transform: rotate(225deg); }
-.version-extra { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); font-size: 0.92rem; }
-.version-extra .link { font-weight: 600; text-decoration: none; }
-.version-extra .link:hover { text-decoration: underline; }
-.version-back { margin-bottom: 16px; }
-.version-title { margin: 0; font-size: 1.7rem; }
-.version-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 18px; }
-.version-head p { margin: 4px 0 0; }
-.review-page .version-title { margin-bottom: 14px; }
-.compare-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
-.compare-sides h3 { margin: 0; font-size: 1.02rem; }
-.compare-sides p { margin: 3px 0 0; color: var(--muted); font-size: 0.92rem; overflow-wrap: anywhere; }
-@media (max-width: 600px) { .compare-sides { grid-template-columns: 1fr; } }
-
 /* ---- reviews ---- */
 .branch-pill { font-weight: 600; font-size: 0.9rem; padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); }
 
@@ -113,9 +76,6 @@ details summary { cursor: pointer; color: var(--muted); }
 .review-page :is(.card, .banner) { margin: 0 0 16px; }
 .review-page .card h2 { margin: 0; font-size: 1.25rem; }
 .review-page .btn { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; font-size: 0.95rem; font-weight: 600; }
-.review-page del { background: #ffe3e3; color: #a61e4d; }
-.review-page ins { background: #d3f9d8; color: #1f6b2e; text-decoration: none; }
-.review-page del + ins { margin-left: 4px; }
 .review-main > .files-empty { margin-bottom: 14px; }
 
 .review-page .review-next { padding: 0; border-left: 4px solid var(--accent); overflow: hidden; }
