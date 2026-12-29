@@ -27,6 +27,8 @@
   --accent-dark: #00544b;
   --accent-soft: #e3f3eb; /* selected */
   --bronze: #925326;
+  --folder: #f6ead3; /* case folders */
+  --folder-edge: #cdbfa5;
 
   /* top bar */
   --bar: #1e1d1b;

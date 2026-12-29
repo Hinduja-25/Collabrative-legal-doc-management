@@ -8,6 +8,7 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles.css';
 import './styles/auth.css';
+import './styles/cases.css';
 
 // Private data must not linger in a client cache after access changes:
 // queries are refetched on focus/reconnect and dropped quickly when unused.

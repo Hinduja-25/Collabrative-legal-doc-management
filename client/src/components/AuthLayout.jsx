@@ -20,7 +20,7 @@ export function PasswordField({ label, inputRef, ...input }) {
 
 export default function AuthLayout({ label = 'Private case workspace', title, subtitle, children }) {
   return (
-    <div className="auth-shell">
+    <div className="auth-shell ruled">
       <div className="auth-main">
         <div className="auth-form">
           <div className="eyebrow">{label}</div>

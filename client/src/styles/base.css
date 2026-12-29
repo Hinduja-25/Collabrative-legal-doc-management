@@ -9,6 +9,17 @@ h3 { font-size: 1rem; margin: 0.4rem 0; }
 .ProseMirror :is(h1, h2, h3), .docx-view :is(h1, h2, h3), .paras :is(h1, h2, h3) { font-family: inherit; letter-spacing: normal; font-weight: bold; }
 code { background: var(--bg); padding: 0 4px; border-radius: 3px; font-size: 0.9em; }
 .eyebrow { font-family: var(--sans); font-size: var(--size-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bronze); }
+/* The faint ruled paper behind Log in, Invitation and My cases. */
+.ruled {
+  background:
+    linear-gradient(rgba(34, 31, 28, 0.04) 1px, transparent 1px) 0 0 / 76px 76px,
+    linear-gradient(90deg, rgba(34, 31, 28, 0.04) 1px, transparent 1px) 0 0 / 76px 76px,
+    linear-gradient(110deg, var(--page) 45%, #edf5f0);
+}
+/* Grey shapes in place of content that is still loading. */
+.skeleton { border-radius: var(--radius); background: #ece7dc; animation: skeleton 1.4s ease-in-out infinite alternate; }
+@keyframes skeleton { to { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 .break { word-break: break-all; }
 
 .page { max-width: 1100px; margin: 0 auto; padding: 20px 24px; }

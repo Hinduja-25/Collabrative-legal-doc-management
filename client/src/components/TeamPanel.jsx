@@ -3,21 +3,12 @@
 import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
-import { can } from '../lib/format.js';
+import { can, fmtUntil, roleOf, ROLES } from '../lib/format.js';
 import { initials } from './AppChrome.jsx';
 import { Form, Window } from './Window.jsx';
 import { useAuth } from '../lib/auth.jsx';
 
-// Least access first: the safest choice is the first one offered.
-const ROLES = [
-  { id: 'invited_reviewer', label: 'Invited reviewer', help: 'Can read everything, comment and ask for changes. Cannot edit documents.' },
-  { id: 'editor', label: 'Editor', help: 'Can read, comment, edit documents, upload files and ask for a review. Cannot approve.' },
-  { id: 'partner', label: 'Partner', help: 'Can do everything, including approving documents and choosing who is on the team.' },
-];
-const roleOf = (id) => ROLES.find((r) => r.id === id) || { label: id };
 const CODE_HOURS = 24; // an invitation code works for 1 day
-// For example “31 December, 12:24”.
-const fmtUntil = (d) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 export default function TeamPanel({ ctx }) {
   const qc = useQueryClient();

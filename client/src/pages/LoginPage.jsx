@@ -16,7 +16,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(location.state?.email || ''); // known when an invitation sent them here
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [missing, setMissing] = useState([]); // fields left empty
@@ -50,6 +50,9 @@ export default function LoginPage() {
       <form onSubmit={submit} noValidate>
         {location.state?.expiredUserId && !error && (
           <div className="banner warn" role="status">Your session ended. Log in again to continue where you were.</div>
+        )}
+        {location.state?.from === '/invite' && !error && (
+          <div className="banner info" role="status">Log in to accept your invitation.</div>
         )}
         <label className="auth-field">Email address
           <input ref={emailRef} type="email" value={email} onChange={(e) => { setEmail(e.target.value); clear(); }} aria-invalid={missing.includes('email')} aria-describedby={error ? 'login-error' : undefined} autoComplete="username" placeholder="you@firm.com" />

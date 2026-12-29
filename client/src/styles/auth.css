@@ -2,14 +2,11 @@
    the Supreme Court of India beside it. The grid is only used here and on My cases. */
 .auth-shell {
   display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 1.35fr); min-height: calc(100vh - var(--bar-height));
-  background:
-    linear-gradient(rgba(34, 31, 28, 0.04) 1px, transparent 1px) 0 0 / 76px 76px,
-    linear-gradient(90deg, rgba(34, 31, 28, 0.04) 1px, transparent 1px) 0 0 / 76px 76px,
-    linear-gradient(110deg, var(--page) 45%, #edf5f0);
 }
 .auth-main { display: flex; flex-direction: column; padding: 40px 32px 40px clamp(32px, 7vw, 120px); }
 .auth-form { width: 100%; max-width: 420px; margin: auto 0; }
-.auth-form h1 { margin: 10px 0 0; font-size: 52px; line-height: 1.1; letter-spacing: -0.03em; }
+.auth-form h1 { margin: 10px 0 0; font-size: 52px; line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: break-word; }
+.auth-form:has(.invite-details) h1 { font-size: var(--size-display); }
 .auth-sub { margin: 10px 0 28px; color: var(--muted); font-size: var(--size-lead); line-height: 1.5; }
 .auth-field, .auth-field label { margin: 0; color: var(--text); font-size: var(--size-text); font-weight: 600; }
 .auth-form .auth-field { margin-bottom: 18px; }
@@ -49,9 +46,11 @@
 .auth-aside p { max-width: 24em; margin: 24px auto 0; font-family: var(--serif); font-size: var(--size-title); line-height: 1.4; text-align: center; }
 
 .code-input { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
-.invite-details { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0 0 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
-.invite-details dt { color: var(--muted); }
-.invite-details dd { margin: 0; overflow-wrap: anywhere; }
+.invite-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0 0 24px; border-bottom: 1px solid var(--border); }
+.invite-details :is(dt, dd) { margin: 0; padding: 11px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.invite-details dt { padding-right: 24px; color: var(--muted); }
+.invite-details dd span { display: block; margin-top: 3px; color: var(--muted); font-size: var(--size-small); line-height: 1.45; }
+.invite-next { margin: 0 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
   .auth-shell { grid-template-columns: minmax(0, 1fr); align-content: start; }
