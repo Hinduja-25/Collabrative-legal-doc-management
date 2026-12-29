@@ -22,7 +22,7 @@ const short = (s, n) => (s && s.length > n ? `${s.slice(0, n)}…` : s || '');
 export default function ReferencesPanel({ branchId, matterId, savedKey, canRead, onShowComment }) {
   const openCitation = useContext(CitationOpener);
   const q = useQuery({ queryKey: ['references', branchId, savedKey], queryFn: () => api.get(`/branches/${branchId}/references`) });
-  if (q.isLoading) return <p className="muted" role="status">Checking the references…</p>;
+  if (q.isLoading) return <div className="skeleton sources-sk" role="status" aria-label="Checking the references" />;
   if (q.error) return <div className="banner bad" role="alert">{q.error.message}</div>;
 
   const comments = q.data.comments.map((c) => ({

@@ -1,4 +1,5 @@
-export const fmtDate = (d) => (d ? new Date(d).toLocaleString() : '');
+// For example “29 December 2026 at 17:25”.
+export const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 // "5 min ago" for recent times, the date otherwise.
 export function ago(d) {

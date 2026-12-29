@@ -94,7 +94,7 @@ function CaseMain({ matterId, listButton }) {
         <Route path="team" element={<TeamPanel ctx={ctx} />} />
         <Route path="activity" element={<ActivityPanel ctx={ctx} />} />
         <Route path="*" element={(
-          <div className="card empty-state">
+          <div className="files-empty">
             <strong>This page does not exist in the case.</strong>
             <p><Link to={base}>Go to the documents of this case</Link></p>
           </div>

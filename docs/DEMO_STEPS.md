@@ -7,8 +7,8 @@ The same behaviours are covered by automated tests; the test file is named for e
 open http://localhost:5173.
 
 **Several users at once:** use one browser window per person (for example Chrome normal
-window = Arjun, Chrome private window = Nisha, Edge = Maya). The login page has a one-click
-button for each test account.
+window = Arjun, Chrome private window = Nisha, Edge = Maya). The log-in page has a **Log in**
+button for each test user under **Test accounts**. To log out, click your name at the top right.
 
 ---
 
@@ -20,15 +20,15 @@ button for each test account.
 
 **Blocked reads (by list, id, preview link and search)**
 3. As **Leena**: *My cases* shows only her firm's case. Search `Sahyadri` or `liability` in the top bar → no Mehta & Rao results.
-4. While logged in as Maya, copy the address of the 08 preview/download (or a Sahyadri document page). Log in as **Leena** (or **Nisha** for 08) and paste it → **"Not found"**, exactly as for an id that doesn't exist.
+4. While logged in as Maya, copy the address of the 08 preview/download (or a Sahyadri document page). Log in as **Leena** (or **Nisha** for 08) and paste it → **"Case not found"** or **"Document not found"**, exactly as for an id that doesn't exist.
 5. As **Nisha**, *My cases* has no *Restricted review*. Searching `Aravali` returns nothing.
 
 **Files**
 6. As **Arjun** → *Sahyadri* → **Files**: **Create folder** (also inside an open folder), **Upload file** (a PDF or DOCX), **Open** a folder, then a file to read it. **More ▾** on a file or folder → **Rename** / **Move to another folder**. Try uploading a `.txt` renamed to `.pdf` → refused: *"Only PDF and Word (.docx) files are accepted"*.
-7. Search inside the case with *Search this case…*.
+7. Search inside the case with *Search names and text* on the **Files** tab. The search box in the top bar looks through all your cases: case names, clients, documents, files and the text of the files.
 
 **Members and live permission changes**
-8. As **Maya** → *Sahyadri* → **Team**: under **Invite someone** type an email address (for example `tara@specialist.example`) → **Invite** → a code like `7KQ4-M2XP-9H3D` appears once (**Copy code**). Log out → **Use an invitation code** → enter the code → the case, role and expiry are shown → enter a name and password → **Accept invitation** → the case opens. Entering the same code again shows *Invitation not available — already used*. **Cancel invitation** next to a waiting invitation stops an unused code.
+8. As **Maya** → *Sahyadri* → **Team**: under **Invite someone** type an email address (for example `tara@specialist.example`) → **Invite** → a code like `7KQ4-M2XP-9H3D` appears once (**Copy code**). Log out → **Use an invitation code** → enter the code → the case, role and expiry are shown → enter a name and password → **Accept invitation** → the case opens. Entering the same code again shows *This code was already used*. **Cancel invitation** next to a waiting invitation stops an unused code.
 9. Keep **Nisha** open on the Sahyadri draft in another window. As Maya, in Nisha's row choose **Change role** → *Invited reviewer* → **Save** → Nisha's tab shows *"Your role in a case was changed…"* and turns read-only at once. Change it back to *Editor*.
 10. As Maya, in Nisha's row choose **Remove access** → **Yes, remove** → Nisha's tab immediately shows *"Your access to a case was removed by a partner…"*, and nothing in the case opens for her any more.
 
@@ -38,7 +38,7 @@ button for each test account.
 2. Use the toolbar: style list (Title, Heading, Sub-heading, Normal text), bullet list, numbered list, **bold**, *italic*. The status shows **… Saving** and then **✔ Saved** (autosave).
 3. **⋯** → **Download as Word** → open in Word: headings, lists, numbering, bold, italic are kept.
 4. Hindi: open *Client instructions (English / Hindi)* → the Devanagari line is intact. Edit something, export, and reopen the .docx → the Hindi line is still exact.
-5. The draft fills the page. **Sources** in the toolbar opens the case files on the left (pick any case document and its version; **⬇ Original** downloads the unchanged file; **Import into draft** makes a new, separate draft from a Word file). The panel on the right has **Comments / Review table / References / AI / History**; the last toolbar button hides or shows it.
+5. The draft fills the page. **Sources** in the toolbar opens the case files on the left (pick any case document and its version; **Download** gives the unchanged file; **Add as document** makes a new, separate document from a Word file). The panel on the right has **Comments / Review table / References / AI / History**; the last toolbar button hides or shows it.
 6. **Comments** (as **Kabir**, the invited reviewer):
    - Click in a paragraph → **Comment** → comment on the whole paragraph.
    - Select a few words → **Comment** → comment on just that passage.
@@ -48,7 +48,7 @@ button for each test account.
    - Liability cap: *INR 3,000,000* vs *INR 5,000,000* (proposed) → different values.
    - Notice period → **Unknown — not 0 days** (02 says *"No notice period has been agreed."*).
    - Click a citation → the exact sentence is highlighted in that exact file version. It opens in the **Sources** column beside the draft (*Cited sentence · v1*).
-   - **✎ Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
+   - **Enter lawyer correction** → cap `INR 4,000,000` with a note → shown as **lawyer correction** (not an approval); the document values and their sources stay visible.
 8. **References after moves, deletes and a new source version** (as Arjun, in the agreement):
    - Right-hand **Review table** → open **Drafts** → **Read values from current version** for the agreement draft. Kabir comments on the confidentiality paragraph.
    - Move the effective-date clause: click in it and press **↓** in the toolbar (twice, below the liability cap). **References** lists its value under *still match*, marked *The clause was moved*; **History → Compare two versions** shows the paragraph as *Moved*, not deleted and re-added.
@@ -62,13 +62,14 @@ button for each test account.
 3. **Same sentence offline, both orders:**
    - Both open **⋯** and tick **Work offline**. It then also shows in the header, where it can be unticked.
    - Arjun changes the cap to `INR 4,000,000` and Nisha to `INR 5,000,000`, in the same sentence. Maya (third window, online) edits a different clause.
-   - Untick **Work offline** for Arjun first, then Nisha. The first saved wording stays; Nisha sees a **conflict** with both texts. Nothing is lost.
-   - Choose **Keep saved version**, use the other wording, or **Use this wording** (custom), with a reason.
+   - Untick **Work offline** for Arjun first, then Nisha. The first saved wording stays; Nisha sees **1 edit conflict on this draft** above the text. Nothing is lost.
+   - **Decide** opens both wordings with the changed words marked. Pick **In the draft**, the other wording, or **Write new wording**, add a reason if you like, and confirm with the button.
+   - Also try: Nisha deletes a paragraph offline while Arjun changes it. His change stays, and Nisha is asked whether to keep it or delete the paragraph.
    - Repeat after `npm run seed`, reconnecting Nisha first.
 4. **Different words of the same sentence** offline (e.g. Arjun changes the date, Nisha the amount in another part) → combined automatically.
 5. **Unsent work survives a reload:** **⋯** → tick **Work offline**, type, reload the tab → the text is still there and is sent when you untick.
 6. **Restart:** after **✔ Saved**, stop the server (`Ctrl+C`) and run `npm run dev` again → the edit is there. The "lost reply + retry" case is covered by `restart.test.js` and `documents.test.js`: the same batch id is saved once.
-7. **Access removed while offline:** Nisha ticks **⋯** → **Work offline** and types. Maya removes Nisha (Team tab). Nisha unticks **Work offline** → *"Not saved — your access to this case was removed"*, her text stays visible, and nothing is saved.
+7. **Access removed while offline:** Nisha ticks **⋯** → **Work offline** and types. Maya removes Nisha (Team tab). Nisha unticks **Work offline** → *"Not saved. Your access to this case was removed."*, her text stays visible, and nothing is saved.
 8. **Latency:** `npm run measure:latency` (with `npm run dev` running) prints median and p95 edit-to-display time.
 
 ## Task 4 — Revisions, review and merge  (`history.test.js`, `workingCopy.test.js`, `merge.test.js`, `restart.test.js`)
@@ -91,7 +92,8 @@ button for each test account.
 5. **Compare the drafts:**
    - **Compare the drafts** → **What changes** lists each changed clause. **Approvals and versions** shows the **shared starting version** used.
    - Non-conflicting changes are combined. The cap shows both wordings with **Decision needed**, and Kabir's open comments.
-   - Type a reason if you like, then choose **Use this wording** on one side, or **Write new wording**.
+   - Pick one of the wordings, or **Write new wording**, add a reason if you like, then **Use this wording**. The heading counts them (*1 of 1 decided*), and **Whole document** shows the text as it will be after the merge.
+   - Changes that are already in the main draft are folded under **Already in the main draft**.
 6. **Approval:** as **Maya** → **Approve the changes** (only partners see it; editors can't).
 7. **Change after approval:** as Nisha, edit her branch again → the review page says **The drafts have changed** and that the approval no longer counts. The merge button is gone, and the old approval stays under **Approvals and versions** with the reason.
 8. **Fresh approval:** **Compare again** → decide the conflict again → Maya approves → **Merge into the main draft** → **Yes, merge**. The merged version records both drafts (in History, **More** says *made from version … and version …*).

@@ -73,7 +73,6 @@ ul.plain > .review-row { position: relative; display: grid; grid-template-column
 .review-approval { padding: 8px 0 12px; border-bottom: 1px solid var(--border); }
 .review-record dl { margin: 12px 0 0; }
 .review-record dt { color: var(--muted); }
-.review-record dt::first-letter { text-transform: uppercase; }
 .review-record dd { margin: 0 0 8px; }
 
 .review-sk-title { width: min(440px, 80%); height: 74px; margin: 8px 0 20px; }

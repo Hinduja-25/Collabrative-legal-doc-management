@@ -1,8 +1,13 @@
 /* What is inside the panels beside the draft: comments, review table, references, AI, sources. */
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.card-head h2 { margin: 0; }
+.card-head .count { font-size: var(--size-small); font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; }
+.inline-label { margin: 0; font-size: var(--size-small); flex: 1 1 180px; min-width: 0; }
+.inline-label select { margin-top: 3px; }
+
 :is(.comments-panel, .ai-panel, .references, .history, .review-table, .sources-pane) .btn { min-height: 34px; padding: 5px 12px; border-radius: var(--radius-control); font-size: var(--size-small); font-weight: 600; }
 :is(.comment-help, .ai-help) { margin: 0 0 14px; line-height: 1.5; }
 .comment-none { margin: 24px 0; text-align: center; }
-.bad-text { color: var(--bad); }
 
 /* words quoted from a document: always in the document's own font */
 :is(.comments-panel, .ai-panel) .quote { display: block; width: 100%; margin: 10px 0; padding: 5px 10px; border: none; border-left: 3px solid var(--mark-edge); background: var(--mark-soft); color: var(--text); font: var(--size-text)/1.45 var(--serif); text-align: left; }

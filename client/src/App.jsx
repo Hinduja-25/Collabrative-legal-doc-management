@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom';
+import { Link, Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth, afterLogin } from './lib/auth.jsx';
 import { getSocket } from './lib/socket.js';
@@ -23,7 +23,7 @@ export default function App() {
 function Shell() {
   const { user, loading, ended } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="page">Loading…</div>;
+  if (loading) return <div className="page muted" role="status">Loading…</div>;
   const isPublic = location.pathname === '/invite' || location.pathname === '/login';
   if (!user && !isPublic) {
     // The page is remembered only when the session ended while someone was working
@@ -46,10 +46,22 @@ function Shell() {
         <Route path="/cases/:matterId/*" element={<CasePage />} />
         <Route path="/documents/:documentId" element={<DocumentPage />} />
         <Route path="/reviews/:reviewId" element={<ReviewPage />} />
-        <Route path="*" element={<div className="page"><h2>Not found</h2></div>} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       </main>
     </>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="page">
+      <div className="case-missing">
+        <h1>Page not found</h1>
+        <p>There is no page at this address.</p>
+        <Link className="btn primary" to="/">Go to My cases</Link>
+      </div>
+    </div>
   );
 }
 
@@ -94,7 +106,7 @@ function AccessWatcher() {
   if (!notice) return null;
   return (
     <div className={`banner ${notice.kind}`} role="alert">
-      {notice.text} <button className="btn small" onClick={() => setNotice(null)}>Dismiss</button>
+      {notice.text} <button type="button" className="btn small" onClick={() => setNotice(null)}>Dismiss</button>
     </div>
   );
 }

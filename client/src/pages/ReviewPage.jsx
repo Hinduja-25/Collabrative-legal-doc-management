@@ -32,6 +32,7 @@ const EVENT = {
 const APPROVAL = { valid: ['ok', 'Counts'], used: ['info', 'Used for the merge'], superseded: ['warn', 'No longer counts'] };
 const idem = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 const draftName = (name) => (name === 'main' ? 'the main draft' : `“${name}”`);
+const capital = (s) => s[0].toUpperCase() + s.slice(1); // “The main draft”; a name in quotes stays as it is
 // The server's messages in the words of this page. The buttons here say "Compare again".
 const words = (s) => s
   .replace(/Create a fresh (merge )?preview/gi, 'Choose “Compare again”')
@@ -357,8 +358,8 @@ function Record({ review, approvals, preview, merged }) {
         })}
         {preview && (
           <dl>
-            <dt>{draftName(review.target.name)}</dt><dd>Version {preview.left.seq}</dd>
-            <dt>{draftName(review.source.name)}</dt><dd>Version {preview.right.seq}</dd>
+            <dt>{capital(draftName(review.target.name))}</dt><dd>Version {preview.left.seq}</dd>
+            <dt>{capital(draftName(review.source.name))}</dt><dd>Version {preview.right.seq}</dd>
             <dt>Shared starting version</dt><dd>Version {preview.base.seq} of {draftName(preview.base.branchName)}, by {preview.base.authorName}, {fmtUntil(preview.base.createdAt)}{preview.base.note && `: “${preview.base.note}”`}</dd>
             <dt>Compared</dt><dd>{fmtUntil(preview.createdAt)}</dd>
             {merged && <><dt>Merged as</dt><dd>Version {merged.resultSeq} of {draftName(review.target.name)}, which records both drafts</dd></>}

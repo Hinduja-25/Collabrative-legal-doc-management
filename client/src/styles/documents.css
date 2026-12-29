@@ -17,7 +17,7 @@ a.doc-title:hover { color: var(--accent); text-decoration: underline; }
 .branch-table > summary { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 34px; padding-right: 6px; border-radius: 4px; color: var(--accent); font-size: var(--size-small); font-weight: 600; list-style: none; cursor: pointer; }
 .branch-table > summary::-webkit-details-marker { display: none; }
 .branch-table > summary:hover { text-decoration: underline; }
-.branch-table > summary .badge { order: 2; margin: 0; }
+.branch-table > summary .badge { order: 2; margin: 0; white-space: nowrap; }
 /* The arrow points down when closed and up when open. */
 .branch-table > summary::after { content: ''; width: 7px; height: 7px; margin-top: -4px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .branch-table[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
@@ -47,7 +47,7 @@ ul.plain > .branch-row { position: relative; min-height: 48px; padding: 6px 12px
   .doc-title-row { flex-wrap: wrap; }
   .doc-name { flex-basis: calc(100% - 60px); }
   .doc-title-row > .btn { flex: 1; justify-content: center; min-height: 44px; margin-bottom: 4px; }
-  .branch-table > summary { min-height: 44px; }
+  .branch-table > summary { flex-wrap: wrap; row-gap: 4px; min-height: 44px; padding: 6px 0; white-space: nowrap; }
   .branch-table, .doc-single { margin-left: 0; }
   .branch-heads, .branch-by { display: none; }
   .branch-table > ul { border-top: 1px solid var(--border); }

@@ -8,7 +8,6 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/window.css';
 import './styles/team.css';
-import './styles.css';
 import './styles/files.css';
 import './styles/documents.css';
 import './styles/document.css';

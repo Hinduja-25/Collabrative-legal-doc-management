@@ -44,6 +44,8 @@
   --warn-soft: #fff4d9;
   --bad: #a32a1e;
   --bad-soft: #fbeae7;
+  --bad-dark: #84190f;
+  --quiet: #eeebe4; /* loading shapes, labels without a colour */
   --info: #22577a;
   --info-soft: #e6eff5;
 
