@@ -81,7 +81,7 @@ historyRouter.post('/revisions/:revisionId/restore', requireAuth, ah(async (req,
   res.status(201).json(out);
 }));
 
-const BranchBody = z.object({ name: z.string().trim().min(1).max(120).regex(/^[\p{L}\p{N} ._\-/]+$/u, 'Use letters, numbers, spaces, . _ - /') });
+const BranchBody = z.object({ name: z.string().trim().min(1).max(120).regex(/^[\p{L}\p{M}\p{N} ._\-/]+$/u, 'Use letters, numbers, spaces, . _ - /') });
 
 historyRouter.post('/revisions/:revisionId/branches', requireAuth, ah(async (req, res) => {
   const { name } = BranchBody.parse(req.body);
