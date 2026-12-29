@@ -108,9 +108,6 @@ export const ChevronIcon = icon(<path d="m6 9.5 6 6 6-6" />);
 export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const DownIcon = icon(<path d="M12 5v14M6 13l6 6 6-6" />);
 
-// The way back, at the top of a page.
-export const BackButton = ({ children, ...link }) => <Link className="back-btn" {...link}><ArrowIcon size={16} />{children}</Link>;
-export const BackToCases = () => <BackButton to="/">Back to My cases</BackButton>;
 
 // A small person badge with initials.
 export function Avatar({ name }) {

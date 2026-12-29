@@ -58,11 +58,6 @@ textarea { width: 100%; min-height: 60px; }
 .btn.danger:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-soft); }
 .btn.small { padding: 3px 9px; font-size: 0.8em; border-radius: 5px; }
 .btn.active { background: var(--accent-soft); border-color: var(--accent); }
-.back-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; }
-.back-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--accent); font-size: 0.95rem; font-weight: 600; text-decoration: none; }
-.back-btn svg { transform: rotate(180deg); transition: translate 0.15s; }
-.back-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
-.back-btn:hover svg { translate: -3px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-align: left; }
 

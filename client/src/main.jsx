@@ -16,6 +16,8 @@ import './styles/panels.css';
 import './styles/history.css';
 import './styles/decisions.css';
 import './styles/reviews.css';
+import './styles/activity.css';
+import './styles/search.css';
 import './styles/auth.css';
 import './styles/cases.css';
 import './styles/case.css';

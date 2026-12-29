@@ -1,7 +1,7 @@
-// The case's Activity tab: who did what, newest first, one box per day, with a
+// The case's Activity tab: who did what, newest first, day by day, with a
 // choice of the kind of action and the person.
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { dayLabel } from '../lib/format.js';
 import ActivityList, { CATEGORIES, categoryOf, actorName } from './ActivityList.jsx';
@@ -22,19 +22,34 @@ function toLines(events) {
 }
 
 export default function ActivityPanel({ ctx }) {
-  const q = useQuery({ queryKey: ['activity', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/activity`) });
+  const q = useQuery({ queryKey: ['activity', ctx.matterId], queryFn: () => api.get(`/matters/${ctx.matterId}/activity`), refetchInterval: 10_000 });
   const [cat, setCat] = useState('');
   const [who, setWho] = useState('');
   const [shown, setShown] = useState(PAGE);
   const all = useMemo(() => q.data?.activity || [], [q.data]);
+  // Something new happened: it can name a review, file or person not looked up yet.
+  const qc = useQueryClient();
+  const newest = all[0]?.id;
+  const seen = useRef(newest);
+  useEffect(() => {
+    if (seen.current && newest !== seen.current) for (const key of ['tree', 'overview', 'members']) qc.invalidateQueries({ queryKey: [key, ctx.matterId] });
+    seen.current = newest;
+  }, [newest, qc, ctx.matterId]);
   const people = useMemo(() => [...new Set(all.map(actorName))].sort(), [all]);
   const kinds = useMemo(() => new Set(all.map((a) => categoryOf(a.action))), [all]);
   const lines = useMemo(
     () => toLines(all.filter((a) => (!cat || categoryOf(a.action) === cat) && (!who || actorName(a) === who))),
     [all, cat, who],
   );
-  if (q.isLoading) return <p className="muted" role="status">Loading the activity…</p>;
-  if (q.error) return <div className="banner bad" role="alert">{q.error.message}</div>;
+  if (q.isLoading) return <div className="skeleton files-skeleton" role="status" aria-label="Loading the activity" />;
+  // A dropped connection keeps the list; a refusal from the server (access removed) hides it.
+  if (q.error && (q.error.status || !q.data)) {
+    return (
+      <div className="banner bad" role="alert">
+        The activity could not be loaded. {q.error.message} <button type="button" className="btn small" onClick={() => q.refetch()}>Try again</button>
+      </div>
+    );
+  }
 
   const days = [];
   for (const line of lines.slice(0, shown)) {
@@ -73,7 +88,7 @@ export default function ActivityPanel({ ctx }) {
         </section>
       ))}
       {lines.length > shown && <button type="button" className="btn activity-more" onClick={() => setShown(shown + PAGE)}>Show earlier activity</button>}
-      {lines.length <= shown && all.length >= LIMIT && <p className="muted small">Only the latest {LIMIT} actions are shown here.</p>}
+      {lines.length <= shown && all.length >= LIMIT && <p className="muted activity-end">Only the latest {LIMIT} actions are shown here.</p>}
     </div>
   );
 }
