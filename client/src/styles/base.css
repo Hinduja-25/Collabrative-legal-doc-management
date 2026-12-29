@@ -7,7 +7,7 @@ h2 { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; margin: 0 0
 h3 { font-size: 1rem; margin: 0.4rem 0; }
 /* Document text keeps its own look: no app heading font inside drafts and previews. */
 .ProseMirror :is(h1, h2, h3), .docx-view :is(h1, h2, h3), .paras :is(h1, h2, h3) { font-family: inherit; letter-spacing: normal; font-weight: bold; }
-code { background: var(--bg); padding: 0 4px; border-radius: 3px; font-size: 0.9em; }
+code { background: var(--bg); padding: 0 4px; border-radius: 3px; font-size: var(--size-label); }
 .eyebrow { font-family: var(--sans); font-size: var(--size-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bronze); }
 /* The faint ruled paper behind Log in, Invitation and My cases. */
 .ruled {
@@ -26,7 +26,7 @@ code { background: var(--bg); padding: 0 4px; border-radius: 3px; font-size: 0.9
 .page.wide { max-width: 1500px; }
 .page.narrow { max-width: 560px; }
 .muted { color: var(--muted); }
-.small { font-size: 0.85em; }
+.small { font-size: var(--size-small); }
 .error { color: var(--bad); }
 .ok { color: var(--ok); }
 .warn { color: var(--warn); }
@@ -66,7 +66,7 @@ textarea { width: 100%; min-height: 60px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-align: left; }
 
-.badge { display: inline-block; font-size: 0.75em; padding: 1px 7px; border-radius: 10px; background: #eeebe4; color: var(--text); margin-left: 4px; vertical-align: middle; }
+.badge { display: inline-block; font-size: var(--size-label); padding: 1px 7px; border-radius: 10px; background: #eeebe4; color: var(--text); margin-left: 4px; vertical-align: middle; }
 .badge.ok { background: var(--ok-soft); color: var(--ok); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.bad { background: var(--bad-soft); color: var(--bad); }

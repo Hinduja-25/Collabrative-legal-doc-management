@@ -47,6 +47,13 @@
   --info: #22577a;
   --info-soft: #e6eff5;
 
+  /* highlighter, for words with a comment or a citation */
+  --mark-soft: #fffaea;
+  --mark: #fff3bf;
+  --mark-strong: #ffe39a;
+  --mark-edge: #e3b632;
+  --mark-active: #b45f06;
+
   /* type */
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Nirmala UI', serif;
   --sans: Inter, 'Segoe UI', 'Nirmala UI', 'Mangal', system-ui, sans-serif;

@@ -77,8 +77,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
       )}
       {f && (
         <p className="muted small preview-meta">
-          {bare && f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}
-          {bare ? 'uploaded' : 'Uploaded'} {fmtDate(f.createdAt)}{bare && <> · SHA-256 <code>{f.sha256.slice(0, 12)}…</code></>}{' '}
+          Uploaded {fmtDate(f.createdAt)}{' '}
           {f.status === 'superseded' && <span className="badge warn">Older version{f.replacedBy ? ` — replaced by v${f.replacedBy.source_revision}` : ''}</span>}
           {f.status === 'archived' && <span className="badge">Archived</span>}
           {onOpenFile && f.replacedBy && <> <button type="button" className="link" onClick={() => onOpenFile(f.replacedBy.id)}>Open the newer version</button></>}
@@ -108,10 +107,10 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
           ))}
         </ol>
       )}
-      {f && (f.importReport || !bare) && (
+      {f && (
         <details className="small preview-report">
-          <summary>{bare ? 'Import report' : 'Technical details'}</summary>
-          {!bare && <p>{f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}SHA-256 <code>{f.sha256}</code></p>}
+          <summary>Technical details</summary>
+          <p>{f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}SHA-256 <code className="break">{f.sha256}</code></p>
           {f.importReport && <p><strong>Kept:</strong> {f.importReport.preserved?.join(', ')}</p>}
           {!!f.importReport?.notImported?.length && <p><strong>Not imported / may differ:</strong> {f.importReport.notImported.join('; ')}</p>}
         </details>
