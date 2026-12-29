@@ -12,6 +12,7 @@ import InvitePage from './pages/InvitePage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import DocumentPage from './pages/DocumentPage.jsx';
 import ReviewPage from './pages/ReviewPage.jsx';
+import AssistantWidget from './assistant/AssistantWidget.jsx';
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ function Shell() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       </main>
+      {user && <AssistantWidget key={user.id} hidden={isPublic} />}
     </>
   );
 }

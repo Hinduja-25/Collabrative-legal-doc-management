@@ -11,21 +11,22 @@ export const mattersRouter = Router();
 mattersRouter.use(requireAuth);
 
 // Only cases the user can currently read. Other firms' cases never appear.
-mattersRouter.get('/', ah(async (req, res) => {
-  const rows = await db('matters as m')
+export async function listCases(userId) {
+  return db('matters as m')
     .join('matter_members as mm', 'mm.matter_id', 'm.id')
     .join('firm_members as fm', function j() {
       this.on('fm.firm_id', '=', 'm.firm_id').andOn('fm.user_id', '=', 'mm.user_id');
     })
     .join('firms as f', 'f.id', 'm.firm_id')
     .join('clients as c', 'c.id', 'm.client_id')
-    .where('mm.user_id', req.user.id)
+    .where('mm.user_id', userId)
     .where('fm.active', true)
     .orderBy('f.name')
     .orderBy('m.name')
     .select('m.id', 'm.name', 'm.ext_ref', 'f.name as firm_name', 'c.name as client_name', 'mm.role');
-  res.json({ matters: rows });
-}));
+}
+
+mattersRouter.get('/', ah(async (req, res) => res.json({ matters: await listCases(req.user.id) })));
 
 mattersRouter.get('/:matterId', ah(async (req, res) => {
   const { matter, role, firmKind } = await requireCaseAccess(req.user.id, req.params.matterId, ACTIONS.READ);
@@ -72,7 +73,7 @@ export async function membersOf(matterId) {
     .select('u.id', 'u.name', 'u.email', 'u.title', 'mm.role', 'fm.kind as firm_kind');
 }
 
-async function recentActivity(matterId, limit) {
+export async function recentActivity(matterId, limit) {
   const rows = await db('activity_log as a').leftJoin('users as u', 'u.id', 'a.actor_id')
     .where('a.matter_id', matterId).orderBy('a.id', 'desc').limit(limit)
     .select('a.id', 'a.action', 'a.target_type', 'a.target_id', 'a.document_id', 'a.branch_id', 'a.revision_id', 'a.meta', 'a.created_at', 'u.name as actor_name');
