@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { blockText, draftName, fmtUntil } from '../lib/format.js';
 import { versionName, versionNote } from '../lib/versions.js';
+import MarkedSheet, { ViewSwitch } from './MarkedSheet.jsx';
 import WordDiff from './WordDiff.jsx';
 
 const STATUS = {
@@ -16,18 +17,15 @@ const STATUS = {
   removed: ['bad', 'Deleted'],
 };
 
-// Every paragraph is named after the heading it stands under, and numbered as in the document.
+// Every paragraph is named after the heading it stands under.
 function describe(rows) {
   let heading = null;
-  let count = 0;
   return rows.map((r) => {
     const b = r.after || r.before;
-    count = b.type !== 'number' ? 0 : r.status === 'removed' ? count : count + 1;
-    const mark = b.type === 'bullet' ? '•' : b.type === 'number' && r.status !== 'removed' ? `${count}.` : null;
-    if (b.type === 'title') return { ...r, mark, name: 'Title' };
-    if (b.type !== 'heading') return { ...r, mark, name: heading || 'Start of the document' };
+    if (b.type === 'title') return { ...r, name: 'Title' };
+    if (b.type !== 'heading') return { ...r, name: heading || 'Start of the document' };
     heading = blockText(b);
-    return { ...r, mark, name: 'Heading' };
+    return { ...r, name: 'Heading' };
   });
 }
 
@@ -68,26 +66,18 @@ export default function CompareView({ from, to, nowId, openLink }) {
       <div className="compare-bar">
         <h3 role="status">{changed.length ? `${changed.length} change${changed.length === 1 ? '' : 's'}` : 'No changes: both versions have the same text'}</h3>
         {changed.length > 0 && <p><del>Removed words</del> <ins>New words</ins></p>}
-        <div className="seg" role="group" aria-label="What to show">
-          <button type="button" className={`seg-btn${whole ? '' : ' active'}`} aria-pressed={!whole} onClick={() => setWhole(false)}>Only the changes</button>
-          <button type="button" className={`seg-btn${whole ? ' active' : ''}`} aria-pressed={whole} onClick={() => setWhole(true)}>Whole document</button>
-        </div>
+        <ViewSwitch whole={whole} onChange={setWhole} />
       </div>
       {whole ? (
-        <div className="revision-view compare-sheet">
-          {rows.map((r) => {
-            const b = r.after || r.before;
-            const st = STATUS[r.status];
-            const Tag = b.type === 'title' ? 'h1' : b.type === 'heading' ? `h${Math.min(b.level || 2, 6)}` : 'p';
-            return (
-              <Tag key={`${r.status}-${r.blockId}`} className={[st && 'is-change', b.type === 'title' && 'doc-title', r.mark && 'item'].filter(Boolean).join(' ') || undefined}>
-                {st && <span className={`compare-tag badge ${st[0]}`}>{r.formatOnly ? 'Formatting changed' : st[1]}</span>}
-                {r.mark && <span className="item-mark">{r.mark}</span>}
-                <Words r={r} />
-              </Tag>
-            );
-          })}
-        </div>
+        <MarkedSheet
+          items={rows.map((r) => ({
+            key: `${r.status}-${r.blockId}`,
+            block: r.after || r.before,
+            removed: r.status === 'removed',
+            tag: r.formatOnly ? ['warn', 'Formatting changed'] : STATUS[r.status] || null,
+            content: <Words r={r} />,
+          }))}
+        />
       ) : changed.length > 0 && (
         <ul className="plain compare-list">
           {changed.map((r) => (

@@ -1,0 +1,56 @@
+/* Changes clause by clause, and choosing between two wordings: in a comparison, a review and a draft. */
+.change-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.change .badge { margin: 0; }
+.change-text { font-family: var(--serif); font-size: var(--size-lead); line-height: 1.6; }
+.change-comments { margin: 8px 0 0; color: var(--muted); font-size: var(--size-small); }
+.change-notes { margin: 10px 0 !important; padding-left: 12px !important; border-left: 3px solid var(--mark-edge); font-size: var(--size-small); }
+.change-notes li { padding: 2px 0 !important; }
+
+.review-changes { margin-bottom: 16px; }
+.review-changes .compare-bar { margin: 6px 0 12px; }
+.review-changes .compare-bar .badge { margin: 0; padding: 3px 10px; font-weight: 600; }
+.review-whole { margin: 0 0 12px; }
+.review-changes .marked-sheet { max-width: none; }
+.marked-sheet .link { font: 600 var(--size-text) var(--sans); text-decoration: underline; }
+
+.compare-list > .decision { box-shadow: inset 3px 0 0 #c48a16; outline: none; scroll-margin-top: calc(var(--bar-height) + 12px); }
+.compare-list > .decision.done { box-shadow: inset 3px 0 0 var(--ok); }
+.compare-list > .decision:first-child { border-top-left-radius: var(--radius); }
+.compare-list > .decision:last-child { border-bottom-left-radius: var(--radius); }
+.compare-list > .decision:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.decision-why { margin: 0; }
+
+/* ---- pick a wording, then confirm it ---- */
+.choice { margin-top: 12px; }
+.choice-before { margin: 0 0 12px; color: var(--muted); font: var(--size-text)/1.5 var(--serif); }
+.choice-before > span { margin-right: 8px; font: 600 var(--size-label) var(--sans); }
+.choice-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; margin: 0; padding: 0; border: none; }
+.choice-option { display: block; min-width: 0; margin: 0; padding: 13px 15px; border: 1px solid var(--field-border); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font-size: inherit; overflow-wrap: anywhere; }
+div.choice-option:not(.choice-own) { border-color: var(--border); }
+label.choice-option, .choice-own label { cursor: pointer; }
+label.choice-option:hover, .choice-own:hover { border-color: var(--accent); }
+.choice-option:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #f6fbf8; }
+.choice-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.choice-who { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; margin: 0; color: var(--text); font-size: var(--size-small); }
+.choice-who input[type='radio'] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.choice-who input:focus { box-shadow: none; outline: none; }
+.choice-text { display: block; margin-top: 7px; font: 16px/1.55 var(--serif); }
+.choice-own { grid-column: 1 / -1; }
+.choice-own textarea { margin-top: 10px; font: 16px/1.5 var(--serif); }
+.choice-end { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 14px; }
+.choice-end label { flex: 1 1 260px; margin: 0; color: var(--text); font-size: var(--size-small); font-weight: 600; }
+.choice-end input { height: 40px; margin-top: 5px; font-weight: 400; }
+.choice-end .btn { justify-content: center; min-height: 40px; text-align: center; font-size: 14px; font-weight: 600; }
+
+/* ---- edit conflicts: a line above the draft, decided in a window ---- */
+.doc-notices .conflicts-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.conflicts-line > p { flex: 1 1 260px; margin: 0; line-height: 1.45; }
+.conflicts-line > .btn { min-height: 34px; padding: 5px 16px; border-color: var(--warn); font-size: var(--size-small); font-weight: 600; }
+.conflict + .conflict { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+.conflict-why { margin: 0; }
+.conflict-why > * { margin-left: 6px; font-size: var(--size-small); }
+
+@media (max-width: 640px) {
+  .choice-options { grid-template-columns: 1fr; }
+  .choice-end .btn { flex: 1 1 100%; min-height: 44px; }
+}

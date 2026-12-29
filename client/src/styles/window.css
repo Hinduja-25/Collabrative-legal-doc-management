@@ -1,6 +1,7 @@
 /* The small window over a page, and the fields and choices inside it. */
 .people .btn, .files .btn, .pop-window .btn { min-height: 38px; padding: 6px 16px; font-size: 14px; font-weight: 600; }
 .pop-window { width: min(480px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 24px 26px 22px; border: none; border-radius: var(--radius); color: var(--text); font-size: var(--size-text); line-height: 1.5; white-space: normal; box-shadow: 0 24px 70px rgba(30, 29, 27, 0.32); }
+.pop-window.wide { width: min(860px, calc(100vw - 28px)); }
 .pop-window::backdrop { background: rgba(30, 29, 27, 0.5); }
 .pop-window h2 { margin: 0 0 12px; font-size: 22px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .pop-window p { overflow-wrap: anywhere; }

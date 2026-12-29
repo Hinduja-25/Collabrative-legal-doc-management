@@ -1,13 +1,13 @@
 // One review request. A box at the top says what happens next and who has to do
 // it; below are the changes, the comments and the record of approvals.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { ago, can, fmtDate } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
 import { Avatar, BackButton } from '../components/AppChrome.jsx';
-import ReviewChanges from '../components/ReviewChanges.jsx';
+import ReviewChanges, { showDecision } from '../components/ReviewChanges.jsx';
 import { STATE_LABEL } from '../components/ReviewsPanel.jsx';
 import { Form, Window } from '../components/Window.jsx';
 
@@ -49,6 +49,9 @@ export default function ReviewPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(null); // open window: 'changes', 'again' or 'merge'
+  const [whole, setWhole] = useState(false); // the whole document instead of only the changes
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [error]);
   useEffect(() => {
     const s = getSocket();
     const h = (m) => { if (m.reviewId === reviewId) qc.invalidateQueries({ queryKey: ['review', reviewId] }); };
@@ -145,11 +148,7 @@ export default function ReviewPage() {
       return {
         title: n === 1 ? 'One place needs a decision' : `${n} places need a decision`,
         text: allowed('prepare_merge') ? 'Choose the wording to use. After that, a partner can approve.' : 'Waiting for an editor or partner to choose the wording.',
-        main: button('Show me where', () => {
-          const el = document.querySelector('.decision[data-open]');
-          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el?.focus({ preventScroll: true });
-        }),
+        main: button('Show me where', () => { setWhole(false); showDecision(); }),
       };
     }
     if (!approval || review.state !== 'approved') {
@@ -180,7 +179,7 @@ export default function ReviewPage() {
         {review.description && <p className="review-desc">{review.description}</p>}
       </header>
 
-      {error && <div className="banner bad" role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="banner bad" role="alert">{error}</div>}
 
       <section className={`card review-next${merged || (current && approval) ? ' good' : ''}`} aria-labelledby="review-next-title">
         <Steps done={[!['draft', 'changes_requested'].includes(review.state), !!merged || !!(current && !preview.unresolved), !!merged || (!!approval && review.state === 'approved'), !!merged]} />
@@ -205,7 +204,7 @@ export default function ReviewPage() {
           {preview ? (
             <>
               {!merged && !current && <div className="banner warn">This is the earlier comparison. {words(preview.staleReasons.join('; '))}{preview.staleReasons.length > 0 && '.'}</div>}
-              <ReviewChanges key={preview.id} preview={preview} from={from} into={into} canDecide={allowed('prepare_merge') && !!current && !merged} act={act} />
+              <ReviewChanges key={preview.id} preview={preview} from={from} into={into} canDecide={allowed('prepare_merge') && !!current && !merged} act={act} whole={whole} onWhole={setWhole} />
             </>
           ) : (
             <div className="files-empty"><strong>The changes appear here after the drafts are compared.</strong></div>

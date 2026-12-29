@@ -1,65 +1,72 @@
-// Edit conflicts on a branch: both wordings are kept until a lawyer decides.
-// The choice and the reason are recorded with the conflict.
+// Edit conflicts on a branch: two people changed the same paragraph while one of
+// them was offline. Both wordings are kept until a lawyer decides. A line above
+// the draft says so; the decision is made in a window, so the draft stays readable.
 import { useState } from 'react';
 import { api } from '../lib/api.js';
-import { fmtDate } from '../lib/format.js';
+import { blockText, fmtUntil } from '../lib/format.js';
+import { Window } from './Window.jsx';
+import WordingChoice from './WordingChoice.jsx';
 
-const plain = (b) => (b ? (b.runs || []).map((r) => r.text).join('') || '(empty)' : null);
-const kindOf = (c) => (!c.current ? 'Edited a paragraph that someone else deleted' : !c.incoming ? 'Deleted a paragraph that someone else edited' : 'Both changed the same words');
+const plain = (b) => (b ? blockText(b) || '(empty)' : null);
+const count = (n) => `${n} edit conflict${n === 1 ? '' : 's'}`;
+const why = (c) => {
+  if (!c.current) return `${c.incomingUserName} changed a paragraph that someone else had deleted.`;
+  if (!c.incoming) return `${c.incomingUserName} deleted a paragraph that someone else had changed.`;
+  return `${c.incomingUserName} and someone else changed the same words.`;
+};
 
-export default function ConflictsPanel({ conflicts, canResolve, onResolved }) {
-  if (!conflicts.length) return null;
+export default function ConflictsPanel({ conflicts, canResolve, onResolved, onShow }) {
+  const [open, setOpen] = useState(false);
+  if (!conflicts.length) return null; // also closes the window after the last decision
   return (
-    <details open className="banner warn conflicts-panel" role="region" aria-label="Edit conflicts">
-      <summary><strong>{conflicts.length} edit conflict{conflicts.length === 1 ? '' : 's'} on this draft</strong> — both versions are kept until someone decides.</summary>
-      {conflicts.map((c) => <Conflict key={c.id} c={c} canResolve={canResolve} onResolved={onResolved} />)}
-    </details>
+    <div className="banner warn conflicts-line" role="region" aria-label="Edit conflicts">
+      <p><strong>{count(conflicts.length)} on this draft.</strong> Nothing is lost: both wordings are kept until {canResolve ? 'you decide' : 'an editor or partner decides'}.</p>
+      <button type="button" className="btn small" onClick={() => setOpen(true)}>{canResolve ? 'Decide' : 'See both wordings'}</button>
+      {open && (
+        <Window title={count(conflicts.length)} wide onClose={() => setOpen(false)}>
+          {conflicts.map((c) => (
+            <Conflict key={c.id} c={c} canResolve={canResolve} onResolved={onResolved} onShow={c.current && onShow ? () => { setOpen(false); onShow(c.blockId); } : null} />
+          ))}
+          <div className="pop-actions"><button type="button" className="btn" onClick={() => setOpen(false)}>{canResolve ? 'Decide later' : 'Close'}</button></div>
+        </Window>
+      )}
+    </div>
   );
 }
 
-function Conflict({ c, canResolve, onResolved }) {
-  const [reason, setReason] = useState('');
-  const [custom, setCustom] = useState(null);
+function Conflict({ c, canResolve, onResolved, onShow }) {
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const resolve = async (choice, text) => {
-    setBusy(true);
+  const current = plain(c.current);
+  const incoming = plain(c.incoming);
+  const resolve = async (choice, text, reason) => {
     setError(null);
     try {
-      await api.post(`/conflicts/${c.id}/resolve`, { choice, text, reason: reason || undefined });
-      onResolved();
+      await api.post(`/conflicts/${c.id}/resolve`, { choice, text, reason });
+      await onResolved();
+      return true;
     } catch (e) {
       setError(e.message);
-    } finally {
-      setBusy(false);
+      onResolved(); // someone else may have decided it
+      return false;
     }
   };
-  const saved = plain(c.current);
-  const other = plain(c.incoming);
   return (
-    <div className="card conflict" data-testid="conflict">
-      <div className="small"><strong>{kindOf(c)}</strong> · not applied: {c.incomingUserName}’s change · {fmtDate(c.createdAt)}</div>
-      <div className="two-col">
-        <div><div className="small muted">Saved now</div><div className="wording">{saved ?? <em>(paragraph deleted)</em>}</div></div>
-        <div><div className="small muted">{c.incomingUserName}’s version (not applied)</div><div className="wording">{other ?? <em>(delete this paragraph)</em>}</div></div>
-      </div>
-      {canResolve ? (
-        <>
-          <input className="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the decision (recorded)" aria-label="Reason" />
-          <div className="row">
-            <button className="btn small" disabled={busy} onClick={() => resolve('keep_saved')}>Keep saved version</button>
-            <button className="btn small" disabled={busy} onClick={() => resolve('use_incoming')}>{other === null ? 'Delete the paragraph' : `Use ${c.incomingUserName}’s version`}</button>
-            <button className="btn small" disabled={busy} onClick={() => setCustom(custom === null ? [saved, other].filter(Boolean).join(' / ') : null)}>Write combined wording…</button>
-          </div>
-          {custom !== null && (
-            <div>
-              <textarea rows={3} value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="Combined wording" />
-              <button className="btn small primary" disabled={busy || !custom.trim()} onClick={() => resolve('custom', custom)}>Save this wording</button>
-            </div>
-          )}
-        </>
-      ) : <div className="small muted">An editor or partner can resolve this.</div>}
-      {error && <div className="error small">{error}</div>}
-    </div>
+    <section className="conflict" data-testid="conflict">
+      <p className="conflict-why">
+        {why(c)} <span className="muted">{fmtUntil(c.createdAt)}</span>
+        {onShow && <button type="button" className="link" onClick={onShow}>Show it in the draft</button>}
+      </p>
+      <WordingChoice
+        before={plain(c.base)}
+        canDecide={canResolve}
+        own={current ?? incoming}
+        onConfirm={resolve}
+        options={[
+          { value: 'keep_saved', who: 'In the draft', text: current, confirm: current === null ? 'Leave it deleted' : 'Keep this wording' },
+          { value: 'use_incoming', who: c.incomingUserName, hint: 'not in the draft yet', text: incoming, confirm: incoming === null ? 'Delete the paragraph' : undefined },
+        ]}
+      />
+      {error && <div className="banner bad" role="alert">{error}</div>}
+    </section>
   );
 }

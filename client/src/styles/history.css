@@ -53,7 +53,7 @@
 .compare-sides a { display: inline-block; margin-top: 8px; font-size: var(--size-small); font-weight: 600; text-decoration: none; }
 .compare-sides a:hover { text-decoration: underline; }
 .compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 12px; }
-.compare-bar h3 { margin: 0; font: 500 var(--size-title) var(--serif); }
+.compare-bar :is(h2, h3) { margin: 0; font: 500 var(--size-title) var(--serif); }
 .compare-bar p { margin: 0; font-size: var(--size-small); }
 .compare-bar .seg { margin: 0 0 0 auto; }
 .compare-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
@@ -62,16 +62,17 @@
 .compare-list .change-text { font-size: var(--size-lead); }
 
 /* Removed words are struck through and new words underlined, so the colour is never the only sign. */
-:is(.review-page, .compare-page) del { background: var(--bad-soft); color: var(--bad); }
-:is(.review-page, .compare-page) ins { background: var(--ok-soft); color: var(--ok); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-:is(.review-page, .compare-page) del + ins { margin-left: 4px; }
+:is(.review-page, .compare-page, .choice) del { background: var(--bad-soft); color: var(--bad); }
+:is(.review-page, .compare-page, .choice) ins { background: var(--ok-soft); color: var(--ok); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+:is(.review-page, .compare-page, .choice) del + ins { margin-left: 4px; }
 
-.compare-sheet > * { position: relative; }
-.compare-sheet .is-change { margin-left: -20px; padding-left: 17px; border-left: 3px solid var(--bronze); }
-.compare-sheet .item { padding-left: 28px; }
-.compare-sheet .item.is-change { padding-left: 45px; }
-.compare-sheet .item-mark { position: absolute; margin-left: -24px; }
-.compare-sheet .compare-tag { display: table; margin: 0 0 4px; }
+.marked-sheet > * { position: relative; }
+.marked-sheet > .text { margin: 0 0 0.85em; }
+.marked-sheet .is-change { margin-left: -20px; padding-left: 17px; border-left: 3px solid var(--bronze); }
+.marked-sheet .item { padding-left: 28px; }
+.marked-sheet .item.is-change { padding-left: 45px; }
+.marked-sheet .item-mark { position: absolute; margin-left: -24px; }
+.marked-sheet .marked-tag { display: table; margin: 0 0 4px; }
 
 @media (max-width: 800px) {
   .version-bar { padding: 8px 16px; }

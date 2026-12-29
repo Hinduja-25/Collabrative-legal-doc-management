@@ -33,7 +33,7 @@ export function Form({ submit, busyText = 'Please wait…', back = 'Cancel', rea
 
 // The browser's own dialog: it keeps the keyboard inside and closes on Escape.
 // keepOpen: only its button closes it, because the code on it is shown once.
-export function Window({ title, onClose, keepOpen = false, children }) {
+export function Window({ title, onClose, keepOpen = false, wide = false, children }) {
   const ref = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -45,7 +45,7 @@ export function Window({ title, onClose, keepOpen = false, children }) {
   return (
     <dialog
       ref={ref}
-      className="pop-window"
+      className={wide ? 'pop-window wide' : 'pop-window'}
       aria-labelledby={titleId}
       onCancel={(e) => { e.preventDefault(); if (!keepOpen) onClose(); }}
       // Browsers close a dialog on a second Escape without asking.

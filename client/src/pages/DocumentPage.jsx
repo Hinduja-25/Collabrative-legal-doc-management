@@ -362,7 +362,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         </div>
       )}
       {state?.error && state.status !== 'denied' && <div className="banner warn">{state.error}</div>}
-      <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} />
+      <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} onShow={(id) => editorRef.current?.scrollToBlock(id)} />
     </div>
   );
   const offlineSwitch = (

@@ -14,6 +14,7 @@ import './styles/documents.css';
 import './styles/document.css';
 import './styles/panels.css';
 import './styles/history.css';
+import './styles/decisions.css';
 import './styles/auth.css';
 import './styles/cases.css';
 import './styles/case.css';
