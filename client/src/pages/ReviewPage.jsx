@@ -62,7 +62,10 @@ export default function ReviewPage() {
     if (!q.data) return undefined;
     const s = getSocket();
     const { source, target } = q.data.review;
-    const join = () => { s.emit('branch:join', { branchId: source.id }, () => {}); s.emit('branch:join', { branchId: target.id }, () => {}); };
+    // Load the review again once we are listening: a change made between loading the page
+    // and joining (or while the connection was lost) would otherwise not be shown.
+    const joined = (r) => { if (r?.ok) qc.invalidateQueries({ queryKey: ['review', reviewId] }); };
+    const join = () => { s.emit('branch:join', { branchId: source.id }, joined); s.emit('branch:join', { branchId: target.id }, joined); };
     join();
     s.on('connect', join);
     return () => s.off('connect', join);
