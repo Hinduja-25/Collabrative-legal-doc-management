@@ -84,7 +84,7 @@ export default function ReviewTablePanel({ ctx, firstFileId }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['review-table', ctx.matterId] });
   const canCorrect = can(ctx.permissions, 'correct_finding');
   if (choices.error) return <div className="banner bad" role="alert">{choices.error.message}</div>;
-  if (!choices.data || q.isLoading) return <p className="muted">Loading…</p>;
+  if (!choices.data || q.isLoading) return <div className="skeleton sources-sk" role="status" aria-label="Loading the review table" />;
   if (q.error) return <div className="banner bad" role="alert">{q.error.message}</div>;
   const { fields, sources, drafts, needsReview } = q.data;
   const flip = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -100,7 +100,7 @@ export default function ReviewTablePanel({ ctx, firstFileId }) {
   const nothingPicked = !selFiles.length && !selBranches.length;
 
   return (
-    <div className="review-table compact">
+    <div className="review-table">
       <section className="card rt-sources">
         <strong>Compare these documents</strong>
         <details className="fold rt-pick-group">
@@ -126,7 +126,7 @@ export default function ReviewTablePanel({ ctx, firstFileId }) {
                   <label>
                     <input type="checkbox" checked={selBranches.includes(d.id)} onChange={() => setPicked({ files: selFiles, branches: flip(selBranches, d.id) })} />
                     <span className="pick-icon" aria-hidden="true"><DocIcon size={15} /></span>
-                    <span className="pick-name">Draft: {d.title} <span className="branch-pill">⎇ {d.name}</span></span>
+                    <span className="pick-name">{d.title}, {d.name === 'main' ? 'main draft' : `draft “${d.name}”`}</span>
                   </label>
                   {canCorrect && (
                     <button
@@ -174,8 +174,8 @@ export default function ReviewTablePanel({ ctx, firstFileId }) {
         </section>
       )}
       <p className="muted small rt-note">
-        Values are found by code in the document text (dates, INR amounts, days). Each value links to the exact file version
-        and sentence; replacing a file never redirects existing links. A missing value is shown as Unknown, never as 0.
+        The values are read from the text of the documents: dates, INR amounts and days. Each one opens the exact version and
+        sentence it came from. A missing value is shown as Unknown, never as 0.
       </p>
     </div>
   );
@@ -269,7 +269,7 @@ function CorrectionBox({ field, matterId, canCorrect, onDone }) {
           {history.map((h) => <div key={h.id}>{h.display} by {h.createdByName} · {fmtDate(h.createdAt)} — withdrawn {fmtDate(h.withdrawnAt)}{h.withdrawnByName ? ` by ${h.withdrawnByName}` : ''}</div>)}
         </details>
       )}
-      {canCorrect && !open && <button type="button" className="btn small correction-open" onClick={() => setOpen(true)}>✎ Enter lawyer correction</button>}
+      {canCorrect && !open && <button type="button" className="btn small correction-open" onClick={() => setOpen(true)}>Enter lawyer correction</button>}
       {open && (
         <form className="correction-form" onSubmit={submit}>
           <label className="inline-label">Corrected value

@@ -6,11 +6,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
-import { draftName, fmtDate, ROLE_LABEL } from '../lib/format.js';
-import { BackButton, BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
+import { draftName, ROLE_LABEL } from '../lib/format.js';
+import Breadcrumbs from '../components/Breadcrumbs.jsx';
+import { BookIcon, CommentIcon, PanelIcon, SparkIcon, initials } from '../components/AppChrome.jsx';
 import DocEditor from '../editor/DocEditor.jsx';
 import { useLiveBranch } from '../editor/useLiveBranch.js';
 import { useAuth } from '../lib/auth.jsx';
+import { useDismiss } from '../lib/useDismiss.js';
 import { selectionAnchor } from '../editor/commentMarks.js';
 import CommentsPanel from '../components/CommentsPanel.jsx';
 import ConflictsPanel from '../components/ConflictsPanel.jsx';
@@ -19,10 +21,9 @@ import { STATE_LABEL, isOpen } from '../components/ReviewsPanel.jsx';
 import SourcesPane from '../components/SourcesPane.jsx';
 import ReviewTablePanel, { CitationOpener } from '../components/ReviewTablePanel.jsx';
 import ReferencesPanel from '../components/ReferencesPanel.jsx';
-import BlocksView from '../components/BlocksView.jsx';
 import HistoryPanel from '../components/HistoryPanel.jsx';
 import PanelResizer from '../components/PanelResizer.jsx';
-import CompareView from '../components/CompareView.jsx';
+import VersionPages from '../components/VersionPages.jsx';
 import { NoteWindow, SavedMessage } from '../components/VersionNote.jsx';
 import { Form, Window } from '../components/Window.jsx';
 import AiPanel from '../components/AiPanel.jsx';
@@ -31,15 +32,31 @@ export default function DocumentPage() {
   const { documentId } = useParams();
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ['document', documentId], queryFn: () => api.get(`/documents/${documentId}`) });
-  if (q.isLoading) return <div className="page">Loading…</div>;
-  if (q.error) return <div className="page"><h2>Not found</h2><p className="muted">This document does not exist or you do not have access to it.</p><UnsentWork documentId={documentId} /></div>;
+  if (q.isLoading) {
+    return (
+      <div className="doc-page" role="status" aria-label="Loading the document">
+        <div className="doc-head"><div className="skeleton doc-sk-title" /></div>
+        <div className="skeleton doc-sk-sheet" />
+      </div>
+    );
+  }
+  if (q.error) {
+    return (
+      <div className="page">
+        <div className="case-missing">
+          <h1>{q.error.status === 404 ? 'Document not found' : 'The document could not be opened'}</h1>
+          <p>{q.error.status === 404 ? 'This document does not exist, or you do not have access to it.' : q.error.message}</p>
+          {q.error.status === 404 ? <Link className="btn primary" to="/">Go to My cases</Link> : <button type="button" className="btn primary" onClick={() => q.refetch()}>Try again</button>}
+        </div>
+        <UnsentWork documentId={documentId} />
+      </div>
+    );
+  }
   const { document: doc, matter, role, permissions, branches, originFile } = q.data;
   const branchId = params.get('branch') || doc.mainBranchId;
   const branch = branches.find((b) => b.id === branchId);
   const can = (a) => permissions.includes(a);
   const pickBranch = (id) => setParams({ branch: id });
-  // Back to the panel it was opened from; a citation opens a version from another one.
-  const back = <BackButton to={`/documents/${documentId}${qs({ branch: branchId })}`} state={params.get('block') ? null : { panel: 'history' }}>Back to the draft</BackButton>;
   const head = { doc, matter, role, branches, branchId, originFile, onPickBranch: pickBranch };
   if (branch && !params.get('compare') && !params.get('rev')) {
     return (
@@ -51,33 +68,11 @@ export default function DocumentPage() {
   return (
     <div className="doc-page">
       <DocHeader {...head} />
-      <div className="doc-scroll">
-        {(params.get('compare') || params.get('rev')) && <div className="version-back">{back}</div>}
-        {params.get('compare') ? (
-          <CompareView from={params.get('compare').split(',')[0]} to={params.get('compare').split(',')[1]} />
-        ) : params.get('rev') ? (
-          <RevisionView revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} />
-        ) : <p className="error">This draft is not available.</p>}
-      </div>
+      {params.get('compare') || params.get('rev') ? (
+        <VersionPages documentId={documentId} branchId={branchId} compare={params.get('compare')} revisionId={params.get('rev')} blockId={params.get('block')} sentence={params.get('s')} />
+      ) : <div className="doc-scroll"><p className="error">This draft is not available.</p></div>}
     </div>
   );
-}
-
-// Closes a menu or popover on Escape or a click outside it.
-function useDismiss(ref, active, onClose) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!active) return undefined;
-    const down = (e) => { if (!ref.current?.contains(e.target)) closeRef.current(); };
-    const key = (e) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('pointerdown', down);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', down);
-      document.removeEventListener('keydown', key);
-    };
-  }, [ref, active]);
 }
 
 // One compact bar: where you are, which draft, whether it is saved, and the actions.
@@ -85,7 +80,7 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
   return (
     <header className="doc-head">
       <div className="doc-head-main">
-        <BackButton to={`/cases/${matter.id}`} title={`${matter.name}, ${matter.client_name}`}>Back to workspace</BackButton>
+        <Breadcrumbs trail={[['My cases', '/'], [matter.name, `/cases/${matter.id}/team`], ['Documents', `/cases/${matter.id}`]]} />
         <h1 className="doc-page-title" title={doc.title}>{doc.title}</h1>
       </div>
       <label className="draft-pick">
@@ -101,7 +96,7 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
         <MoreMenu>
           {menu}
           {originFile && <ImportReport file={originFile} />}
-          <div className="more-note">Your role: <strong>{ROLE_LABEL[role] || role}</strong></div>
+          <div className="more-note">Your role in this case: <strong>{ROLE_LABEL[role] || role}</strong></div>
         </MoreMenu>
       </div>
     </header>
@@ -111,7 +106,10 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
 function MoreMenu({ children }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
-  useDismiss(ref, open, () => setOpen(false));
+  useDismiss(ref, open, () => {
+    setOpen(false);
+    if (ref.current?.contains(document.activeElement)) ref.current.querySelector('.more-btn').focus();
+  });
   return (
     <div className="popover-anchor" ref={ref}>
       <button type="button" className="btn small more-btn" aria-label="More" title="More" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
@@ -126,21 +124,21 @@ function ImportReport({ file }) {
   return (
     <details className="import-report">
       <summary>
-        Imported from <strong>{file.name}</strong> · Word notes
-        {r.notImported?.length ? <span className="badge warn">{r.notImported.length} not kept</span> : null}
+        Made from <strong>{file.name}</strong>
+        {r.notImported?.length ? <span className="badge warn">{r.notImported.length} thing{r.notImported.length === 1 ? '' : 's'} not kept</span> : null}
       </summary>
       <div className="import-report-pop">
         <div className="two-col">
           <div>
-            <h4>Kept</h4>
-            <ul>{(r.preserved || []).map((x) => <li key={x}>✔ {x}</li>)}</ul>
+            <h4>Kept from the Word file</h4>
+            <ul>{(r.preserved || []).map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
           <div>
-            <h4>Not kept / may differ</h4>
-            <ul>{(r.notImported || []).map((x) => <li key={x}>✖ {x}</li>)}</ul>
+            <h4>Not kept, or may look different</h4>
+            <ul>{(r.notImported || []).map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
         </div>
-        <p className="muted small import-report-note">The original Word file is never changed. Export creates a new .docx from this draft.</p>
+        <p className="muted small import-report-note">The original Word file is never changed. Download as Word makes a new file from this draft.</p>
       </div>
     </details>
   );
@@ -192,6 +190,18 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const [showPanel, setShowPanel] = useState(() => localStorage.getItem('lw.doc.panel') !== '0');
   useEffect(() => { localStorage.setItem('lw.doc.panel', showPanel ? '1' : '0'); }, [showPanel]);
   const openPanel = (tab) => { setSide(tab); setShowPanel(true); };
+  // On a small screen the panels are below the draft: go to them instead of only showing them.
+  const workRef = useRef(null);
+  const goTo = (selector) => setTimeout(() => workRef.current?.querySelector(selector)?.scrollIntoView({ behavior: 'smooth' }), 50);
+  const togglePanel = () => {
+    if (!isSmall()) { setShowPanel((v) => !v); return; }
+    setShowPanel(true);
+    goTo('.side-col');
+  };
+  const toggleSources = () => {
+    if (!showSources && isSmall()) goTo('.sources-col');
+    setShowSources((v) => !v);
+  };
   const q = useQuery({
     queryKey: ['branch', branchId],
     queryFn: () => api.get(`/branches/${branchId}`),
@@ -317,7 +327,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
     return (
       <>
         <DocHeader {...headInfo} />
-        <div className="doc-scroll">{q.error ? <p className="error">This draft is not available.</p> : <p>Loading draft…</p>}</div>
+        <div className="doc-scroll">{q.error ? <p className="error">This draft is not available.</p> : <div className="skeleton doc-sk-sheet" role="status" aria-label="Loading the draft" />}</div>
       </>
     );
   }
@@ -337,8 +347,8 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         </div>
       )}
       <div className="tool-group tool-views">
-        <button type="button" className={`tool${showSources ? ' active' : ''}`} title={showSources ? 'Hide sources' : 'Show the case sources beside the draft'} aria-label="Sources" aria-pressed={showSources} onClick={() => setShowSources((v) => !v)}><BookIcon /><span className="tool-label">Sources</span></button>
-        <button type="button" className={`tool${showPanel ? ' active' : ''}`} title={showPanel ? 'Hide the side panel' : 'Show comments, AI and history'} aria-label="Side panel" aria-pressed={showPanel} onClick={() => setShowPanel((v) => !v)}><PanelIcon />{!showPanel && openCount > 0 && <span className="count">{openCount}</span>}</button>
+        <button type="button" className={`tool${showSources ? ' active' : ''}`} title={showSources ? 'Hide sources' : 'Show the case sources beside the draft'} aria-label="Sources" aria-pressed={showSources} onClick={toggleSources}><BookIcon /><span className="tool-label">Sources</span></button>
+        <button type="button" className={`tool to-panel${showPanel ? ' active' : ''}`} title={showPanel ? 'Hide the side panel' : 'Show comments, AI and history'} aria-label="Side panel" aria-pressed={showPanel} onClick={togglePanel}><PanelIcon /><span className="tool-label">Side panel</span>{!showPanel && openCount > 0 && <span className="count">{openCount}</span>}</button>
       </div>
     </>
   );
@@ -352,12 +362,12 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         </div>
       )}
       {state?.error && state.status !== 'denied' && <div className="banner warn">{state.error}</div>}
-      <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} />
+      <ConflictsPanel conflicts={conflicts} canResolve={canEdit && state?.status !== 'denied'} onResolved={onConflicts} onShow={(id) => editorRef.current?.scrollToBlock(id)} />
     </div>
   );
-  const offlineToggle = (label) => (
-    <label className={`toggle-chip${live.forcedOffline ? ' on' : ''}`} title="Demo: disconnect this tab to type offline, then reconnect">
-      <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> {label}
+  const offlineSwitch = (
+    <label className="offline-switch" title="Disconnect this tab to type offline, then connect again">
+      <input type="checkbox" checked={live.forcedOffline} onChange={(e) => live.setOffline(e.target.checked)} /> Work offline
     </label>
   );
   return (
@@ -370,7 +380,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
             <SaveStatus state={state} />
             {state?.working && <span className="doc-version" title="Your edits are safe. Choose Save version to add them to the History, or they are added as an automatic version after a break of 5 minutes.">Not saved as a version yet</span>}
             {!canEdit && <span className="badge">{canComment ? 'Read and comment only' : 'Read only'}</span>}
-            {live.forcedOffline && offlineToggle('Work offline')}
+            {live.forcedOffline && offlineSwitch}
             <Presence users={live.users} me={user?.id} />
           </>
         )}
@@ -393,22 +403,24 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
         )}
         menu={(
           <>
-            <a className="more-item" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>Download as Word</a>
-            <p className="more-hint">Keeps text, headings, lists, bold, italic and Hindi. Fonts, margins and page breaks may differ.</p>
+            <div>
+              <a className="more-item" href={`/branches/${branch.id}/export.docx`} onClick={() => editorRef.current?.flush()}>Download as Word</a>
+              <p className="more-hint">Keeps text, headings, lists, bold, italic and Hindi. Fonts, margins and page breaks may differ.</p>
+            </div>
             {isMain && canRequest && (
-              <>
+              <div>
                 <button type="button" className="link more-item" onClick={() => setRequesting(true)}>Send changes to another draft</button>
                 <p className="more-hint">Asks for a review of the main draft’s changes before they go into that draft.</p>
-              </>
+              </div>
             )}
-            {canEdit && offlineToggle('Work offline')}
-            {live.lastRemote && <div className="more-note">Last update from {live.lastRemote.by}{live.lastRemote.latencyMs != null ? ` (${live.lastRemote.latencyMs} ms)` : ''}</div>}
+            {canEdit && offlineSwitch}
+            {live.lastRemote && <div className="more-note" title={live.lastRemote.latencyMs != null ? `Arrived in ${live.lastRemote.latencyMs} ms` : undefined}>Last change from {live.lastRemote.by}</div>}
           </>
         )}
       />
       <OpenReviews documentId={documentId} branchId={branchId} />
       <CitationOpener.Provider value={openCitation}>
-        <div className="doc-work">
+        <div className="doc-work" ref={workRef}>
           {showSources && (
             <aside className="doc-col sources-col" aria-label="Sources">
               <SourcesPane matterId={matterId} defaultFileId={originFileId} target={citeTarget} onClearTarget={() => setCiteTarget(null)} canImport={canEdit} />
@@ -440,11 +452,7 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
           </div>
           {showPanel && <PanelResizer panel="side" />}
           <aside className="doc-col side-col" aria-label="Side panel" hidden={!showPanel}>
-            <div className="tabs">
-              {[['comments', openCount ? `Comments (${openCount})` : 'Comments'], ['review', 'Review table'], ['references', 'References'], ['ai', 'AI'], ['history', 'History']].map(([key, label]) => (
-                <a key={key} href={`#${key}`} className={side === key ? 'active' : ''} onClick={(e) => { e.preventDefault(); setSide(key); }}>{label}</a>
-              ))}
-            </div>
+            <SideTabs active={side} onPick={setSide} openCount={openCount} />
             {side === 'comments' && (
               <CommentsPanel
                 branchId={branch.id}
@@ -492,6 +500,28 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   );
 }
 
+const isSmall = () => window.matchMedia('(max-width: 1100px)').matches; // as in document.css
+
+// The arrow keys go from tab to tab, as in other programs.
+function SideTabs({ active, onPick, openCount }) {
+  const tabs = [['comments', openCount ? `Comments (${openCount})` : 'Comments'], ['review', 'Review table'], ['references', 'References'], ['ai', 'AI'], ['history', 'History']];
+  const onKeyDown = (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = (tabs.findIndex(([key]) => key === active) + step + tabs.length) % tabs.length;
+    onPick(tabs[i][0]);
+    e.currentTarget.children[i].focus();
+  };
+  return (
+    <div className="tabs" role="tablist" aria-label="Side panel" onKeyDown={onKeyDown}>
+      {tabs.map(([key, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={active === key} tabIndex={active === key ? 0 : -1} onClick={() => onPick(key)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
 // Who else has this branch open.
 function Presence({ users, me }) {
   const seen = new Map();
@@ -505,40 +535,6 @@ function Presence({ users, me }) {
         return <span key={u.userId} className="peer" style={{ '--peer-color': u.color }} title={`${name} is on this draft`} role="img" aria-label={name}>{initials(u.name)}</span>;
       })}
     </span>
-  );
-}
-
-// One exact saved version, read-only (citations open this, never "the latest").
-function RevisionView({ revisionId, blockId, sentence }) {
-  const q = useQuery({ queryKey: ['revision', revisionId], queryFn: () => api.get(`/revisions/${revisionId}`) });
-  useEffect(() => {
-    if (q.data && blockId) setTimeout(() => document.querySelector(`.revision-view [data-block-id="${CSS.escape(blockId)}"]`)?.scrollIntoView({ block: 'center' }), 50);
-  }, [q.data, blockId]);
-  if (q.isLoading) return <p className="muted" role="status">Loading the version…</p>;
-  if (q.error) return <p className="error">This version is not available.</p>;
-  const r = q.data.revision;
-  return (
-    <div>
-      <div className="version-head">
-        <div>
-          <h2 className="version-title">Version {r.seq}</h2>
-          <p className="muted">{draftName(r.branchName)}, {r.authorName}, {fmtDate(r.createdAt)}</p>
-          <p>
-            {r.working ? 'These changes are not saved as a version yet, so this text can still change.'
-              : r.isHead ? 'This is the current text of the draft.'
-                : 'This is an earlier text, exactly as it was. The draft has changed since.'}
-          </p>
-        </div>
-        <a className="btn" href={`/revisions/${r.id}/export.docx`}>Download as Word</a>
-      </div>
-      <div className="card docx-view revision-view">
-        <BlocksView
-          content={r.content}
-          renderExtra={(b) => (b.blockId === blockId ? <span className="badge info" style={{ marginLeft: 6 }}>cited{sentence ? '' : ' paragraph'}</span> : null)}
-        />
-      </div>
-      <style>{blockId ? `.revision-view [data-block-id="${blockId}"] { background: #fff3bf; }` : ''}</style>
-    </div>
   );
 }
 

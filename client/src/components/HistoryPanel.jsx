@@ -6,21 +6,11 @@ import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../lib/api.js';
 import { dayLabel, draftName, fmtDate } from '../lib/format.js';
+import { versionName, versionNote } from '../lib/versions.js';
+import { BranchIcon } from './AppChrome.jsx';
 import { NoteWindow } from './VersionNote.jsx';
 import { Form, Window } from './Window.jsx';
 
-// What happened, in a few words. A saved version is called by its note.
-const WHAT = {
-  import: 'Imported from Word',
-  source_import: 'Imported from a file',
-  restore: 'Brought back an earlier version',
-  merge: 'Merged a draft',
-  ai: 'AI suggestion accepted',
-  ai_undo: 'AI suggestion undone',
-  edit: 'Automatic version',
-};
-const what = (v) => (v.working ? 'Changes not saved as a version yet' : WHAT[v.kind] || v.note || 'Saved version');
-const noteOf = (v) => (WHAT[v.kind] && v.note !== `Restored the text of version ${v.restoredFromSeq}` ? v.note?.replace(/^Imported from /, '') : null);
 const time = (v) => new Date(v.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // The versions this draft grew from, without the automatic ones.
@@ -54,7 +44,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
     placeholderData: keepPreviousData, // no "Loading…" flash each time a version is saved
     refetchInterval: 5000, // versions saved on other branches
   });
-  if (q.isLoading) return <p className="muted" role="status">Loading the history…</p>;
+  if (q.isLoading) return <div className="skeleton sources-sk" role="status" aria-label="Loading the history" />;
   if (q.error && !q.data) return <div className="banner bad" role="alert">{q.error.message}</div>;
   const { versions } = q.data;
   const head = versions.find((v) => v.headOf.includes(branchName));
@@ -67,20 +57,24 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
   const ask = (what, v) => { setText(''); setAsking({ what, v }); };
   const close = () => setAsking(null);
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p.slice(-1), id]));
+  const showChanges = (from, to) => navigate(`/documents/${documentId}${qs({ branch: branchId, compare: `${from},${to}` })}`);
+  // What a version changed: compared with the one listed under it, or in the full list with the one it was made from.
+  const beforeOf = (v) => (everything ? v.parent1Id : own[own.indexOf(v) + 1]?.id);
   const compare = () => {
     const seq = (id) => versions.find((v) => v.id === id).seq;
     const [a, b] = [...picked].sort((x, y) => seq(x) - seq(y));
-    navigate(`/documents/${documentId}${qs({ branch: branchId, compare: `${a},${b}` })}`);
+    showChanges(a, b);
   };
   const row = (v) => (
     <Version
       key={v.id}
       v={v}
       current={v === head}
-      everything={everything}
+      from={v.branchName === branchName ? null : v.branchName}
       picked={picked && picked.includes(v.id)}
       onPick={() => toggle(v.id)}
       onOpen={() => navigate(`/documents/${documentId}${qs({ branch: branchId, rev: v.id })}`)}
+      onChanges={beforeOf(v) ? () => showChanges(beforeOf(v), v.id) : null}
       onRestore={canEdit && !v.working && v !== head ? () => ask('restore', v) : null}
       onBranch={canBranch ? () => ask('branch', v) : null}
       onNote={canEdit && v.kind === 'checkpoint' && !v.note ? () => ask('note', v) : null}
@@ -125,7 +119,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
               close();
             }}
           >
-            <p>The draft goes back to the text of <strong>{what(asking.v)}</strong> ({asking.v.authorName}, {fmtDate(asking.v.createdAt)}). Nothing is lost: the text you have now is kept too.</p>
+            <p>The draft goes back to the text of <strong>{versionName(asking.v)}</strong> ({asking.v.authorName}, {fmtDate(asking.v.createdAt)}). Nothing is lost: the text you have now is kept too.</p>
             <label className="pop-field">Reason (optional)<input autoFocus value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="e.g. The client prefers the earlier wording" /></label>
           </Form>
         </Window>
@@ -143,7 +137,7 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
               navigate(`/documents/${documentId}${qs({ branch: r.branchId })}`);
             }}
           >
-            <p>A separate draft that starts with the text of <strong>{what(asking.v)}</strong>. Changes there do not affect the other drafts until you merge.</p>
+            <p>A separate draft that starts with the text of <strong>{versionName(asking.v)}</strong>. Changes there do not affect the other drafts until you merge.</p>
             <label className="pop-field">Branch name<input autoFocus value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="e.g. Higher liability cap" /></label>
           </Form>
         </Window>
@@ -153,17 +147,18 @@ export default function HistoryPanel({ documentId, branchId, branchName, canEdit
 }
 
 // picked: null when not comparing, otherwise whether this version is ticked.
-function Version({ v, current, everything, picked, onPick, onOpen, onRestore, onBranch, onNote }) {
+function Version({ v, current, from, picked, onPick, onOpen, onChanges, onRestore, onBranch, onNote }) {
   const [more, setMore] = useState(false);
   const people = v.kind === 'edit' ? v.editors.join(', ') || v.authorName : v.authorName;
   const others = v.kind === 'edit' ? [] : v.editors.filter((e) => e !== v.authorName);
   const parents = [v.parent1Seq, v.parent2Seq].filter((s) => s != null);
-  const note = noteOf(v);
+  const note = versionNote(v);
   const about = (
     <span className="version-about">
-      <span className="version-what">{what(v)}</span>
+      <span className="version-what">{versionName(v)}</span>
       {note && <span className="version-note">{note}</span>}
-      <span className="version-meta">{people}, {time(v)}{everything && ` · ${draftName(v.branchName)}`}</span>
+      <span className="version-meta">{people}, {time(v)}</span>
+      {from && <span className="version-meta version-from"><BranchIcon size={14} />{draftName(from)}</span>}
       {current && <span className="badge ok">Current text</span>}
     </span>
   );
@@ -179,12 +174,13 @@ function Version({ v, current, everything, picked, onPick, onOpen, onRestore, on
       <div className="version-row">
         {about}
         <div className="version-actions">
-          <button type="button" className="btn small" aria-label={`Open: ${what(v)}`} onClick={onOpen}>Open</button>
+          <button type="button" className="btn small" aria-label={`Open: ${versionName(v)}`} onClick={onOpen}>Open</button>
           <button type="button" className={`btn small version-more${more ? ' open' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>More</button>
         </div>
       </div>
       {more && (
         <div className="version-extra">
+          {onChanges && <button type="button" className="link" onClick={onChanges}>See what changed</button>}
           {onNote && <button type="button" className="link" onClick={onNote}>Add a note</button>}
           {onRestore && <button type="button" className="link" onClick={onRestore}>Bring back this version</button>}
           {onBranch && <button type="button" className="link" onClick={onBranch}>New branch from here</button>}

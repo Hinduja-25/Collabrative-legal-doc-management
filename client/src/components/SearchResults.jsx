@@ -1,10 +1,10 @@
-// A list of search hits: draft titles, file names and passages of extracted
+// A list of search hits: document titles, file names and passages of extracted
 // file text. The searched words are highlighted. Used by the Search page and
 // by the search box on a case's Files tab (onOpenFile opens the preview there).
 import { Link } from 'react-router-dom';
 import { DocIcon, FileIcon } from './AppChrome.jsx';
 
-export const TYPE_LABEL = { document: 'Draft', file: 'File name', text: 'Text in file' };
+export const TYPE_LABEL = { document: 'Document', file: 'File', text: 'Text in file' };
 const kindOf = (name = '') => (/\.pdf$/i.test(name) ? 'pdf' : /\.docx$/i.test(name) ? 'docx' : 'file');
 
 // Marks every occurrence of q in text (case-insensitive).
@@ -37,7 +37,7 @@ function ResultRow({ r, q, onOpenFile }) {
       <div className="result-body">
         <div className="result-line">
           {title}
-          <span className="result-type">{TYPE_LABEL[r.type]}{r.type === 'text' && r.paragraphIdx != null ? ` · ¶ ${r.paragraphIdx}` : ''}</span>
+          <span className="result-type">{TYPE_LABEL[r.type]}{r.type === 'text' && r.paragraphIdx != null ? `, paragraph ${r.paragraphIdx}` : ''}</span>
           {r.status && r.status !== 'active' && <span className="badge warn">{r.status === 'superseded' ? 'Older version' : r.status}</span>}
         </div>
         {r.snippet && <div className="snippet"><Highlight text={r.snippet} q={q} /></div>}

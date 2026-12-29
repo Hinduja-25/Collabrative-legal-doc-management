@@ -1,0 +1,38 @@
+/* The dark bar at the top of every page, with the account menu. */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 40; padding: 10px 16px; border-radius: var(--radius-control); background: var(--panel); color: var(--accent); font-weight: 600; }
+.skip-link:focus { top: 10px; }
+#main:focus { outline: none; }
+
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 24px; height: var(--bar-height); padding: 0 24px; background: var(--bar); color: var(--bar-text); }
+.topbar :is(a, button):focus-visible { outline: 2px solid var(--bar-bronze); outline-offset: 3px; }
+.brand { display: inline-flex; flex: none; align-items: center; gap: 12px; color: var(--bar-text); text-decoration: none; white-space: nowrap; }
+.brand svg { color: var(--bar-bronze); }
+.brand strong { font-size: var(--size-text); font-weight: 800; letter-spacing: -0.01em; }
+.brand-product { padding-left: 12px; border-left: 1px solid rgba(255, 248, 236, 0.28); font-family: var(--serif); font-size: var(--size-lead); }
+.topnav a { padding: 6px 2px; color: var(--bar-muted); font-size: var(--size-small); font-weight: 600; text-decoration: none; }
+.topnav a:hover, .topnav a.active { color: var(--bar-text); }
+.topnav a.active { box-shadow: 0 2px 0 var(--bar-bronze); }
+
+.topsearch { position: relative; flex: 0 1 380px; min-width: 0; margin-left: auto; color: var(--bar-muted); }
+.topsearch svg { position: absolute; left: 12px; top: 10px; pointer-events: none; }
+.topsearch input { width: 100%; height: 38px; padding: 0 12px 0 38px; border: 1px solid rgba(255, 248, 236, 0.4); background: rgba(255, 248, 236, 0.08); color: var(--bar-text); }
+.topsearch input::placeholder { color: var(--bar-muted); opacity: 1; }
+.topsearch input:focus { border-color: var(--bar-bronze); box-shadow: 0 0 0 3px rgba(221, 163, 99, 0.3); }
+
+.account { position: relative; flex: none; }
+.account-btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border: none; border-radius: var(--radius-control); background: none; color: var(--bar-text); font: inherit; font-size: var(--size-small); font-weight: 600; cursor: pointer; }
+.account-btn > svg { color: var(--bar-muted); transition: transform 0.15s; }
+.account-btn[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.account .avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--bar-bronze); color: var(--bar); font-size: var(--size-small); font-weight: 700; }
+.account-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 250px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text); box-shadow: var(--shadow-lift); }
+.account-who { padding: 10px 12px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; overflow-wrap: anywhere; }
+.account-who strong { display: block; }
+.account-who span { color: var(--muted); font-size: var(--size-small); }
+.account-out { display: block; width: 100%; min-height: 40px; padding: 0 12px; border: none; border-radius: var(--radius-control); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.account-out:hover { background: var(--accent-soft); color: var(--accent); }
+.topbar .account-out:focus-visible { outline-color: var(--accent); outline-offset: -2px; }
+
+@media (max-width: 1000px) { .brand-product, .account-name { display: none; } }
+@media (max-width: 820px) { .topbar { gap: 14px; padding: 0 14px; } .topnav { display: none; } .topsearch { flex: 1 1 0; margin-left: 0; } }
+@media (max-width: 520px) { .topsearch ~ .account .account-btn > svg { display: none; } .topbar:has(.topsearch) .brand strong { display: none; } }
+.topbar:not(:has(.topsearch)) .brand-product { display: inline; }

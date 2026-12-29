@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { Link, Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth, afterLogin } from './lib/auth.jsx';
 import { getSocket } from './lib/socket.js';
-import { SearchBox, LogoutButton, initials } from './components/AppChrome.jsx';
-import { BrandIcon } from './components/AuthLayout.jsx';
+import { AccountMenu, Brand, SearchBox } from './components/AppChrome.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import CaseListPage from './pages/CaseListPage.jsx';
 import CasePage from './pages/CasePage.jsx';
@@ -24,7 +23,7 @@ export default function App() {
 function Shell() {
   const { user, loading, ended } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="page">Loading…</div>;
+  if (loading) return <div className="page muted" role="status">Loading…</div>;
   const isPublic = location.pathname === '/invite' || location.pathname === '/login';
   if (!user && !isPublic) {
     // The page is remembered only when the session ended while someone was working
@@ -35,8 +34,9 @@ function Shell() {
   }
   return (
     <>
-      {user && <Header />}
+      <Header />
       {user && <AccessWatcher />}
+      <main id="main" tabIndex={-1}>
       <Routes>
         {/* A logged-in user on /login goes on (same target as LoginPage uses). */}
         <Route path="/login" element={user ? <Navigate to={afterLogin(location.state, user)} replace /> : <LoginPage />} />
@@ -46,24 +46,41 @@ function Shell() {
         <Route path="/cases/:matterId/*" element={<CasePage />} />
         <Route path="/documents/:documentId" element={<DocumentPage />} />
         <Route path="/reviews/:reviewId" element={<ReviewPage />} />
-        <Route path="*" element={<div className="page"><h2>Not found</h2></div>} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
+      </main>
     </>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="page">
+      <div className="case-missing">
+        <h1>Page not found</h1>
+        <p>There is no page at this address.</p>
+        <Link className="btn primary" to="/">Go to My cases</Link>
+      </div>
+    </div>
   );
 }
 
 function Header() {
   const { user } = useAuth();
   return (
-    <header className="topbar">
-      <Link to="/" className="brand" aria-label="Legal Workspace, My cases"><BrandIcon size={24} /><span>Legal Workspace</span></Link>
-      <SearchBox />
-      <span className="who">
-        <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
-        <span className="who-text">{user.name}<small>{user.email}</small></span>
-      </span>
-      <LogoutButton />
-    </header>
+    <>
+      <a className="skip-link" href="#main">Skip to main content</a>
+      <header className="topbar">
+        <Brand goesTo={user ? 'My cases' : 'Log in'} />
+        {user && (
+          <>
+            <nav className="topnav" aria-label="Main"><NavLink to="/" end>My cases</NavLink></nav>
+            <SearchBox />
+            <AccountMenu />
+          </>
+        )}
+      </header>
+    </>
   );
 }
 
@@ -89,7 +106,7 @@ function AccessWatcher() {
   if (!notice) return null;
   return (
     <div className={`banner ${notice.kind}`} role="alert">
-      {notice.text} <button className="btn small" onClick={() => setNotice(null)}>Dismiss</button>
+      {notice.text} <button type="button" className="btn small" onClick={() => setNotice(null)}>Dismiss</button>
     </div>
   );
 }

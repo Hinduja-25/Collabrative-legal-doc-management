@@ -1,0 +1,77 @@
+/* My cases. The same list is shown as folders or as compact rows. */
+.dash { min-height: calc(100vh - var(--bar-height)); }
+.dash-content { max-width: 1240px; margin: 0 auto; padding: 0 32px 48px; }
+.dash-head { position: relative; padding: 40px 0 32px; border-bottom: 1px solid var(--border); overflow: hidden; }
+.dash-head h1 { margin: 8px 0 6px; font-size: var(--size-display); line-height: 1.1; letter-spacing: -0.03em; }
+.dash-head p { margin: 0; }
+/* The drawing stands on the line under the heading. */
+.dash-head .court-drawing { position: absolute; right: 0; bottom: -14px; width: 300px; opacity: 0.45; pointer-events: none; }
+
+.dash-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0; }
+.dash-tools :is(input, select, .btn) { height: 38px; }
+.dash-find { position: relative; flex: 0 1 320px; color: var(--muted); }
+.dash-find svg { position: absolute; left: 12px; top: 10px; pointer-events: none; }
+.dash-find input { width: 100%; padding-left: 38px; }
+.dash-count { margin-right: auto; color: var(--muted); font-size: var(--size-small); }
+.dash-code { display: inline-flex; align-items: center; gap: 8px; }
+.dash-view { display: inline-flex; border: 1px solid var(--field-border); border-radius: var(--radius-control); background: var(--panel); }
+.dash-view button { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border: none; border-radius: 5px; background: none; color: var(--muted); font: inherit; font-size: var(--size-small); font-weight: 600; cursor: pointer; }
+.dash-view button:hover { color: var(--accent); }
+.dash-view button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); }
+.dash-view button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.dash-grid, .dash-list { margin: 0; padding: 0; list-style: none; }
+.dash-card { color: var(--text); text-decoration: none; }
+.dash-ref { color: var(--bronze); font-size: var(--size-label); font-weight: 700; letter-spacing: 0.08em; }
+.dash-name strong { font-family: var(--serif); font-weight: 500; }
+.dash-name span { color: var(--muted); }
+.dash-role { font-size: var(--size-small); font-weight: 600; }
+.dash-sheet > svg { flex: none; color: var(--accent); transition: transform 0.15s; }
+.dash-card:hover .dash-sheet > svg { transform: translateX(3px); }
+
+/* Folders: the reference is written on the tab. */
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 24px; }
+.dash-grid li { display: flex; }
+.dash-grid .dash-card { display: flex; flex: 1; flex-direction: column; min-width: 0; border-radius: var(--radius); }
+.dash-grid .dash-ref { position: relative; z-index: 1; align-self: flex-start; max-width: 80%; margin-bottom: -1px; padding: 8px 18px 6px; border: 1px solid var(--folder-edge); border-bottom: none; border-radius: 8px 8px 0 0; background: var(--folder); }
+.dash-grid .dash-sheet { display: grid; flex: 1; grid-template-columns: 1fr auto; align-items: center; padding: 20px 20px 14px; border: 1px solid var(--folder-edge); border-top-width: 5px; border-top-color: var(--folder); border-radius: 0 var(--radius) var(--radius) var(--radius); background: var(--panel); box-shadow: 0 -1px 0 var(--folder-edge); transition: border-color 0.15s; }
+.dash-grid .dash-name { grid-column: 1 / -1; align-self: start; min-height: 74px; }
+.dash-grid .dash-name strong { display: block; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; }
+.dash-grid .dash-name span { display: block; margin-top: 6px; }
+.dash-grid .dash-role { padding-top: 12px; }
+.dash-grid .dash-sheet > svg { margin-top: 12px; }
+.dash-grid .dash-card:hover .dash-sheet { border-color: var(--accent); border-top-color: var(--folder); }
+
+/* List: one row for each case. */
+.dash-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.dash-list li + li { border-top: 1px solid var(--border); }
+.dash-list .dash-card { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; min-height: 58px; padding: 8px 18px; }
+.dash-list .dash-card:hover { background: var(--accent-soft); }
+.dash-list .dash-card:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.dash-list .dash-sheet { display: flex; align-items: center; gap: 20px; }
+.dash-list .dash-name { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: baseline; }
+.dash-list .dash-name strong { font-size: var(--size-lead); }
+.dash-list .dash-role { width: 120px; }
+
+.dash-message { max-width: 460px; margin: 40px auto; text-align: center; line-height: 1.5; }
+.dash-message h2 { font-size: var(--size-title); font-weight: 500; }
+.dash-message p { margin: 0 0 18px; color: var(--muted); }
+.dash-skeleton { height: 172px; }
+.dash-content > .dash-grid[role='status'] { margin-top: 24px; }
+
+@media (max-width: 820px) {
+  .dash-content { padding: 0 20px 32px; }
+  .dash-head { padding: 28px 0 24px; }
+  .dash-head .court-drawing { width: 220px; opacity: 0.3; }
+  .dash-list .dash-card { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 12px 16px; }
+  .dash-list .dash-name { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dash-list .dash-role { width: auto; }
+}
+@media (max-width: 520px) {
+  .dash-head .court-drawing { display: none; }
+  .dash-tools :is(input, select, .btn) { height: 44px; }
+  .dash-find { flex: 1 1 100%; }
+  .dash-find svg { top: 13px; }
+  .dash-tools select, .dash-code { flex: 1; justify-content: center; white-space: nowrap; }
+  .dash-view button { height: 42px; }
+}

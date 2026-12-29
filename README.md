@@ -119,13 +119,13 @@ Local test logins (fictional users, local passwords only):
 | Kabir Das | kabir@reviewer.example | `Kabir@2026` | Invited reviewer in Sahyadri (invitation already accepted) |
 | Leena Shah | leena@iyermenon.example | `Leena@2026` | Partner in the Malabar case only (other firm) |
 
-The login page also has one-click buttons for these accounts.
+The log-in page also has a button for each of these accounts, under **Test accounts**.
 
 ## 5. Tests and checks
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automated tests (17 files, 181 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm test` | All automated tests (17 files, 184 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
 | `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
 | `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, …). |
 | `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
@@ -187,7 +187,7 @@ outside the firm (Kabir) is a firm guest limited to the cases he was invited to.
                                   encrypted files on disk (server/storage, AES-256-GCM)
 ```
 
-Code layout: `server/src/{auth,files,docs,evidence,ai,routes}`, `client/src/{pages,components,editor}`,
+Code layout: `server/src/{auth,files,docs,evidence,ai,routes}`, `client/src/{pages,components,editor,lib,styles}`,
 `shared/constants.js` (roles, actions, states), `server/db/migrations` (schema), `server/tests`.
 
 ### 7.2 Why MySQL 8 (InnoDB)

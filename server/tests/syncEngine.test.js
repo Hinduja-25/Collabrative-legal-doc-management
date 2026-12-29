@@ -336,3 +336,46 @@ describe('sync engine: autosaves that share one version number (working copy)', 
     c.engine.destroy();
   });
 });
+
+describe('sync engine: deleting a paragraph while offline', () => {
+  const setup = async (name) => {
+    const server = fakeServer([p('a', 'Intro.'), p('cap', CAP), p('z', 'End.')]);
+    const nisha = client(server, `b-del-${name}-${n}`);
+    await nisha.engine.start(server.head());
+    nisha.online = false;
+    nisha.engine.setOnline(false);
+    nisha.editor = nisha.editor.filter((b) => b.blockId !== 'cap');
+    nisha.engine.localChange();
+    await nisha.engine.flush(); // stays here: offline
+    const arjun = (t) => server.apply({ opId: `arjun-${t}`, ops: [{ type: 'update', blockId: 'cap', base: server.blocks.find((b) => b.blockId === 'cap'), next: p('cap', t) }] });
+    const back = async () => {
+      nisha.online = true;
+      nisha.engine.applyServer(server.head()); // the newest version arrives before the waiting change is sent
+      await nisha.engine.flush();
+      nisha.engine.destroy();
+    };
+    return { server, nisha, arjun, back };
+  };
+
+  it('keeps what someone else wrote in it meanwhile, as a conflict', async () => {
+    const { server, nisha, arjun, back } = await setup('edited');
+    arjun('The cap is INR 4,000,000.');
+    nisha.engine.applyServer(server.head()); // seen by this tab, then changed once more
+    arjun('The cap is INR 4,500,000.');
+    await back();
+    expect(server.conflicts).toHaveLength(1);
+    expect(server.conflicts[0].kind).toBe('delete_vs_edit');
+    expect(text([server.conflicts[0].base], 'cap')).toBe(CAP);
+    expect(text(server.blocks, 'cap')).toBe('The cap is INR 4,500,000.');
+    expect(text(nisha.editor, 'cap')).toBe('The cap is INR 4,500,000.');
+  });
+
+  it('is still deleted when nobody changed it', async () => {
+    const { server, nisha, back } = await setup('same');
+    server.apply({ opId: 'other', ops: [{ type: 'update', blockId: 'z', base: p('z', 'End.'), next: p('z', 'The end.') }] });
+    await back();
+    expect(server.conflicts).toEqual([]);
+    expect(text(server.blocks, 'cap')).toBeUndefined();
+    expect(text(nisha.editor, 'z')).toBe('The end.');
+  });
+});

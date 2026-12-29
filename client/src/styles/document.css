@@ -1,0 +1,192 @@
+/* The document page: one bar, the toolbar, the sheet of paper, and the frame of the
+   panels beside it. The page fills the window; the draft and the panels scroll. */
+.doc-page { display: flex; flex-direction: column; height: calc(100vh - var(--bar-height)); min-height: 480px; }
+
+/* ---- the bar: where you are, which draft, whether it is saved, the actions ---- */
+.doc-head { position: relative; z-index: 6; flex: none; display: flex; align-items: center; gap: 10px 14px; min-height: 60px; padding: 8px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+.doc-head-main { flex: 0 1 auto; min-width: 180px; padding-right: 4px; }
+.doc-head .crumbs ol { flex-wrap: nowrap; font-size: var(--size-label); }
+.doc-head .crumbs li { flex: none; white-space: nowrap; }
+.doc-head .crumbs li:nth-child(2) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.doc-head .crumbs li:nth-child(2) a:focus-visible { outline-offset: -2px; }
+.doc-head .crumbs li + li::before { margin: 0 6px; }
+.doc-page-title { min-width: 0; margin: 1px 0 0; overflow: hidden; font-size: 19px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.doc-head .btn { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 13px; border-radius: var(--radius-control); font-size: var(--size-small); font-weight: 600; white-space: nowrap; }
+.doc-head .more-btn { width: 36px; padding: 0; }
+.draft-pick { display: inline-flex; flex: none; align-items: center; height: 36px; margin: 0; border: 1px solid var(--field-border); border-radius: var(--radius-control); background: var(--panel); }
+.draft-pick > span { padding-left: 11px; font-size: var(--size-label); }
+.draft-pick select { width: auto; max-width: 190px; height: 100%; margin: 0; padding: 0 8px; border: none; background: transparent; color: var(--accent); font-size: var(--size-small); font-weight: 600; cursor: pointer; }
+.draft-pick select:focus { box-shadow: none; }
+.draft-pick:focus-within { border-color: var(--accent); box-shadow: var(--focus); }
+.doc-head-status { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.doc-head .badge { margin: 0; padding: 3px 10px; font-size: var(--size-label); font-weight: 600; }
+.doc-version { color: var(--muted); font-size: var(--size-label); }
+.doc-head-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
+
+/* who else has this draft open; darkened, so the white letters can be read on every colour */
+.presence { display: inline-flex; align-items: center; }
+.presence .peer { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--panel); border-radius: 50%; background: color-mix(in srgb, var(--peer-color, var(--ok)) 78%, black); color: var(--panel); font-size: var(--size-label); font-weight: 700; }
+.presence .peer + .peer { margin-left: -6px; }
+
+.popover-anchor { position: relative; }
+.popover { position: absolute; right: 0; top: calc(100% + 8px); z-index: 15; width: 340px; max-width: calc(100vw - 32px); padding: 6px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow-lift); white-space: normal; }
+.more-menu > * { margin: 0; padding: 12px 0; }
+.more-menu > * + * { border-top: 1px solid var(--border); }
+.more-item { display: block; font-weight: 600; text-decoration: none; }
+.more-item:hover { text-decoration: underline; }
+.more-hint { margin: 3px 0 0; color: var(--muted); font-size: var(--size-label); line-height: 1.45; }
+.more-note { color: var(--muted); font-size: var(--size-small); }
+.offline-switch { display: flex; align-items: center; margin: 0; color: var(--text); font-size: var(--size-small); font-weight: 600; cursor: pointer; }
+.offline-switch input { width: 17px; height: 17px; margin: 0 9px 0 0; accent-color: var(--accent); }
+.doc-head-status .offline-switch { height: 30px; padding: 0 10px; border: 1px solid var(--warn); border-radius: var(--radius-control); background: var(--warn-soft); color: var(--warn); }
+
+.import-report { font-size: var(--size-small); }
+.import-report > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.import-report > summary:hover { color: var(--accent); }
+.import-report > summary strong { color: var(--text); font-weight: 600; }
+.import-report-pop h4 { margin: 12px 0 4px; font-size: var(--size-small); font-weight: 600; }
+.import-report-pop ul { margin: 0; padding-left: 18px; }
+.import-report-pop li { margin: 3px 0; }
+.import-report-pop .two-col { display: block; }
+.import-report-note { margin: 12px 0 0; }
+
+/* open reviews of this document */
+.reviews-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 7px 20px; border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--size-small); }
+.review-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.review-chip:hover { text-decoration: underline; }
+.review-chip .badge { margin: 0; font-size: var(--size-label); font-weight: 500; }
+
+/* ---- the three columns ---- */
+.doc-work { flex: 1; min-height: 0; display: flex; }
+.doc-col { min-width: 0; overflow: auto; background: var(--panel); }
+.doc-col[hidden] { display: none; }
+.sources-col { flex: 0 1 var(--sources-width, 380px); min-width: 320px; }
+.editor-col { flex: 1; min-width: 400px; background: var(--bg); container-type: inline-size; } /* 400: also in PanelResizer */
+.side-col { flex: 0 1 var(--panel-width, 390px); min-width: 320px; padding: 0 16px 20px; }
+.panel-resizer { position: relative; z-index: 4; flex: 0 0 9px; border: solid var(--border); border-width: 0 1px; background: var(--bg); cursor: col-resize; touch-action: none; }
+.panel-resizer::after { content: ''; position: absolute; top: 50%; left: 50%; width: 3px; height: 40px; border-radius: 2px; background: var(--field-border); transform: translate(-50%, -50%); }
+.panel-resizer:is(:hover, :active, :focus-visible) { background: var(--accent-soft); outline: none; }
+.panel-resizer:is(:hover, :active, :focus-visible)::after { background: var(--accent); }
+
+.side-col .tabs { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin: 0 -16px 14px; padding: 0 10px; overflow-x: auto; background: var(--panel); scrollbar-width: none; }
+.side-col .tabs button { flex: none; min-height: 45px; padding: 2px 6px 0; border: none; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 var(--size-small) var(--sans); white-space: nowrap; cursor: pointer; }
+.side-col .tabs button:hover { color: var(--text); border-bottom-color: var(--field-border); }
+.side-col .tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.side-col .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: var(--radius-control); }
+.side-col h4 { margin: 18px 0 8px; font-size: var(--size-small); font-weight: 600; }
+
+/* ---- toolbar ---- */
+.editor-top { position: sticky; top: 0; z-index: 4; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 46px; padding: 5px 14px; border-bottom: 1px solid var(--border); background: var(--panel); }
+.tool-group { display: inline-flex; align-items: center; gap: 2px; }
+.tool-group + .tool-group { padding-left: 10px; border-left: 1px solid var(--border); }
+.tool-group.tool-views { margin-left: auto; border-left: none; }
+.toolbar .sep { width: 1px; height: 20px; margin: 0 6px; background: var(--border); }
+.tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 34px; height: 34px; padding: 0 8px; border: none; border-radius: var(--radius-control); background: transparent; color: var(--text); font: 500 var(--size-small) var(--sans); white-space: nowrap; cursor: pointer; transition: background 0.12s; }
+.tool b, .tool i { font-family: var(--serif); font-size: 16px; }
+.tool:hover:not(:disabled), .tool-style:hover { background: var(--accent-soft); }
+.tool.active { background: var(--accent-soft); color: var(--accent); }
+.tool:disabled { opacity: 0.35; cursor: default; }
+.tool:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.tool .count { padding: 0 6px; border-radius: var(--radius); background: var(--accent); color: var(--panel); font-size: var(--size-label); font-weight: 700; }
+.tool-style { width: 128px; height: 34px; padding: 0 6px; border-color: transparent; background: transparent; font-size: var(--size-small); font-weight: 500; cursor: pointer; }
+
+.doc-notices { max-height: 50vh; overflow: auto; }
+.doc-notices .banner { margin: 0; padding: 9px 20px; border-bottom: 1px solid var(--border); border-radius: 0; }
+
+/* ---- the sheet of paper ---- */
+.editor { width: calc(100% - 48px); max-width: 816px; margin: 24px auto 48px; border: 1px solid var(--border); border-radius: 2px; background: var(--panel); }
+.editor .ProseMirror { min-height: 1000px; padding: 72px 80px 96px; outline: none; }
+.editor .ProseMirror, .revision-view { font-family: var(--serif); font-size: 17px; line-height: 1.65; }
+.editor .ProseMirror p, .revision-view p { margin: 0 0 0.85em; }
+.editor .ProseMirror li p { margin-bottom: 0.35em; }
+.editor .ProseMirror :is(ul, ol) { margin: 0 0 0.85em; padding-left: 1.7em; }
+.editor .ProseMirror h1, .revision-view h1 { margin: 0 0 0.8em; font-size: 1.55em; line-height: 1.25; }
+.editor .ProseMirror h1.doc-title, .revision-view h1.doc-title { margin: 0.4em 0 1em; font-size: 1.7em; text-align: center; }
+.editor .ProseMirror h2, .revision-view h2 { margin: 1.5em 0 0.5em; font-size: 1.2em; line-height: 1.35; }
+.editor .ProseMirror h3, .revision-view h3 { margin: 1.2em 0 0.4em; font-size: 1.05em; line-height: 1.4; }
+.editor .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--muted); pointer-events: none; }
+.editor .ProseMirror .flash { border-radius: 3px; animation: flash-block 1.8s ease-out; }
+@keyframes flash-block { 0%, 30% { background: var(--mark-strong); } 100% { background: transparent; } }
+
+/* words with a comment, and the paragraph someone else is in */
+.editor .ProseMirror .has-comment { margin-left: -14px; padding-left: 11px; border-left: 3px solid var(--mark-edge); }
+.editor .ProseMirror .has-comment.active { border-left-color: var(--mark-active); }
+.editor .comment-mark { border-bottom: 2px solid var(--mark-edge); background: var(--mark); }
+.editor .comment-mark.active { border-bottom-color: var(--mark-active); background: var(--mark-strong); }
+.editor .peer-focus { position: relative; box-shadow: inset 3px 0 0 var(--peer-color, var(--info)); }
+.editor .peer-focus::after { content: attr(data-peers); position: absolute; right: -4px; top: -12px; padding: 0 6px; border-radius: 3px; background: color-mix(in srgb, var(--peer-color, var(--info)) 78%, black); color: var(--panel); font: 600 var(--size-label)/17px var(--sans); pointer-events: none; }
+
+/* ---- loading ---- */
+.doc-sk-title { width: min(320px, 60vw); height: 40px; border-radius: var(--radius-control); }
+.doc-sk-sheet { width: calc(100% - 48px); max-width: 816px; height: 70vh; margin: 24px auto; border-radius: 2px; }
+
+/* "Version saved", at the bottom so the draft does not move. */
+.saved-message { position: fixed; left: 50%; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 16px; border: 1px solid var(--ok); border-radius: var(--radius); background: var(--ok-soft); color: var(--ok); box-shadow: var(--shadow-lift); font-weight: 600; transform: translateX(-50%); }
+.saved-message .btn, .saved-message .link { flex: none; }
+
+/* A narrow draft column: icons without labels, and smaller page margins. */
+@container (max-width: 1020px) {
+  .toolbar { gap: 2px 6px; }
+  .toolbar .sep { margin: 0 2px; }
+  .tool { padding: 0 6px; }
+  .tool-style { width: 118px; }
+  .tool-group + .tool-group { padding-left: 6px; }
+}
+@container (max-width: 860px) {
+  .tool-label { display: none; }
+  .editor .ProseMirror { padding: 48px 52px 72px; }
+}
+@container (max-width: 700px) {
+  .toolbar { gap: 2px 6px; padding: 5px 8px; }
+  .toolbar .sep { display: none; }
+  .tool { min-width: 30px; padding: 0 6px; }
+  .tool-style { width: 112px; }
+  .tool-group + .tool-group { padding-left: 6px; }
+}
+@container (max-width: 560px) {
+  .tool-group.formatting { flex: 1 1 100%; }
+  .formatting .tool { flex: 1 1 0; min-width: 0; padding: 0; }
+  .tool-style { flex: none; width: 104px; padding: 0 2px; }
+  .tool-group + .tool-group { padding-left: 0; border-left: none; }
+  .tool { height: 40px; min-width: 44px; }
+  .tool-group:not(.tool-views) .tool-label { display: inline; }
+  .editor { width: calc(100% - 20px); margin-top: 10px; }
+  .editor .ProseMirror { padding: 28px 24px 48px; font-size: 16px; }
+}
+@container (max-width: 345px) { .tool-group:not(.tool-views) .tool-label { display: none; } }
+
+@media (max-width: 1280px) {
+  .sources-col { flex-basis: var(--sources-width, 320px); }
+  .side-col { flex-basis: var(--panel-width, 350px); }
+  .doc-version { display: none; }
+}
+@media (max-width: 1240px) { .doc-head { flex-wrap: wrap; } }
+/* No room for columns: the panels come below the draft. */
+@media (max-width: 1100px) {
+  .doc-page { height: auto; }
+  .doc-work { flex-direction: column; }
+  .doc-col { min-width: 0; overflow: visible; }
+  .panel-resizer { display: none; }
+  .editor-col { order: -1; flex: none; }
+  .editor .ProseMirror { min-height: 60vh; }
+  .editor-top { top: var(--bar-height); }
+  .sources-col, .side-col { flex: none; border-top: 1px solid var(--border); scroll-margin-top: var(--bar-height); }
+  .tool.to-panel.active { background: none; color: var(--text); } /* here it goes to the panel instead of hiding it */
+  .side-col .tabs { position: static; justify-content: flex-start; }
+  .side-col .tabs button { padding: 2px 11px 0; }
+}
+@media (max-width: 800px) {
+  .doc-head { gap: 8px 10px; padding: 10px 16px; }
+  .doc-head-main { flex: 1 1 170px; order: -2; }
+  .doc-head .crumbs li:not(:nth-child(2)) { display: none; } /* one step back is enough here */
+  .doc-head .crumbs li:nth-child(2)::before { content: '‹'; margin: 0 6px 0 0; }
+  .doc-head-status { order: -1; }
+  .draft-pick { flex: 1 1 200px; }
+  .draft-pick select { flex: 1; min-width: 0; max-width: none; }
+  .doc-head-actions { flex: 1 1 100%; margin-left: 0; }
+  .doc-head-actions .btn:not(.more-btn) { flex: 1; }
+  .doc-head .btn, .draft-pick { height: 42px; }
+  .doc-head .more-btn { width: 44px; }
+  .doc-head-actions:not(:has(.btn:not(.more-btn))) { flex: none; } /* only the ⋯ button: beside the draft */
+}

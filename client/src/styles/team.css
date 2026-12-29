@@ -1,0 +1,49 @@
+/* The Team tab: one row for each person, one line to invite, then who has not joined yet. */
+.people { position: relative; padding: 0 0 32px; }
+.people > .people-title:first-child { margin-top: 0; }
+.people-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.people-list li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 16px; }
+.people-list li + li { border-top: 1px solid var(--border); }
+.people-list strong { display: block; font-weight: 600; }
+.people-list small { display: block; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
+.person-face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: var(--size-small); font-weight: 700; }
+.person-face.waiting { background: var(--folder); color: var(--bronze); }
+.person-name { flex: 1; min-width: 0; }
+.person-role { flex: 0 0 150px; }
+.person-actions { flex: 0 0 270px; display: flex; justify-content: flex-end; gap: 8px; }
+.person-actions .btn { white-space: nowrap; }
+.person-note { color: var(--muted); font-size: var(--size-small); line-height: 1.4; text-align: right; }
+.people-skeleton { height: 242px; }
+
+/* Folded beside the heading; its text opens under it, above the list. */
+.people-roles { margin: -4px 0 14px; }
+.people-roles summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; border-radius: 4px; color: var(--accent); font-size: var(--size-small); font-weight: 600; list-style: none; cursor: pointer; }
+.people-roles summary::-webkit-details-marker { display: none; }
+.people-roles summary::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.people-roles[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+.people-roles summary:hover { text-decoration: underline; }
+.people-roles dl { margin: 6px 0 4px; padding: 4px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.people-roles dl div { display: flex; gap: 14px; padding: 7px 0; font-size: 14px; }
+.people-roles dt { flex: 0 0 140px; font-weight: 600; }
+.people-roles dd { margin: 0; color: var(--muted); }
+
+.people-invite form { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.invite-line { display: flex; align-items: flex-end; gap: 14px; }
+.invite-line .pop-field { flex: 0 0 180px; margin: 0; font-size: var(--size-small); }
+.invite-line .pop-field.grow { flex: 1; min-width: 0; }
+.invite-line .pop-field :is(input, select) { min-height: 42px; margin-top: 5px; font-size: var(--size-text); }
+.invite-line .btn { flex: none; min-width: 120px; min-height: 42px; }
+.invite-help { margin: 10px 0 0; color: var(--muted); font-size: var(--size-small); }
+.people-invite .banner { margin: 12px 0 0; font-weight: 500; }
+
+.people-code { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--folder-edge); border-radius: var(--radius); background: var(--folder); }
+.people-code code { padding: 0; background: none; font-size: 24px; font-weight: 600; letter-spacing: 0.06em; }
+
+@media (max-width: 640px) {
+  .invite-line { flex-wrap: wrap; }
+  .invite-line :is(.pop-field, .pop-field.grow, .btn) { flex: 1 1 100%; }
+  .people-list li { flex-wrap: wrap; gap: 6px 14px; }
+  .people-list .person-role, .people-list .person-actions { flex: 1 1 100%; justify-content: flex-start; padding-left: 50px; text-align: left; }
+  .person-actions .btn { min-height: 44px; }
+  .people-roles dl div { display: block; }
+}

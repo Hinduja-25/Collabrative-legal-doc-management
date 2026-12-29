@@ -10,7 +10,7 @@ import { FileIcon } from './AppChrome.jsx';
 // citations. `highlight` = paragraph index to highlight (sentence link target).
 // `bare`: inside the Sources pane, which already shows the file name and the
 // download link, so only the content is rendered.
-export default function FilePreview({ fileId, highlight = null, sentence = null, onClose, compact = false, bare = false }) {
+export default function FilePreview({ fileId, highlight = null, sentence = null, onClose, onOpenFile, compact = false, bare = false }) {
   const meta = useQuery({ queryKey: ['file', fileId], queryFn: () => api.get(`/files/${fileId}`), retry: false });
   const paras = useQuery({ queryKey: ['paras', fileId], queryFn: () => api.get(`/files/${fileId}/paragraphs`), retry: false });
   const [preview, setPreview] = useState({ state: 'loading' });
@@ -66,7 +66,7 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
         <div className="preview-head">
           <span className={`preview-icon ${f?.kind || ''}`} aria-hidden="true"><FileIcon size={22} /></span>
           <div className="preview-title">
-            <h3>{f ? f.name : 'Loading…'}</h3>
+            <h3>{f ? f.name : <span className="skeleton preview-sk-name" />}</h3>
             {f && <div className="muted small">{f.kind === 'pdf' ? 'PDF' : 'Word document'}{f.sourceId && <> · version {f.sourceRevision}</>}</div>}
           </div>
           <div className="preview-actions">
@@ -77,38 +77,40 @@ export default function FilePreview({ fileId, highlight = null, sentence = null,
       )}
       {f && (
         <p className="muted small preview-meta">
-          {bare && f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}
-          {bare ? 'uploaded' : 'Uploaded'} {fmtDate(f.createdAt)}{bare && <> · SHA-256 <code>{f.sha256.slice(0, 12)}…</code></>}{' '}
+          Uploaded {fmtDate(f.createdAt)}{' '}
           {f.status === 'superseded' && <span className="badge warn">Older version{f.replacedBy ? ` — replaced by v${f.replacedBy.source_revision}` : ''}</span>}
           {f.status === 'archived' && <span className="badge">Archived</span>}
+          {onOpenFile && f.replacedBy && <> <button type="button" className="link" onClick={() => onOpenFile(f.replacedBy.id)}>Open the newer version</button></>}
         </p>
       )}
       <div className="seg" role="group" aria-label="View">
         <button type="button" className={`seg-btn${view === 'original' ? ' active' : ''}`} aria-pressed={view === 'original'} onClick={() => setView('original')}>Original</button>
-        <button type="button" className={`seg-btn${view === 'text' ? ' active' : ''}`} aria-pressed={view === 'text'} onClick={() => setView('text')}>Extracted text (citations)</button>
+        <button type="button" className={`seg-btn${view === 'text' ? ' active' : ''}`} aria-pressed={view === 'text'} onClick={() => setView('text')}>Numbered paragraphs</button>
       </div>
       {view === 'original' && (
         <div className="preview-body">
-          {preview.state === 'loading' && <p>Loading…</p>}
+          {preview.state === 'loading' && <div className="skeleton preview-sk" role="status" aria-label="Loading the file" />}
           {preview.state === 'unavailable' && <p className="error">Source unavailable — the stored original could not be opened.</p>}
           {preview.state === 'error' && <p className="error">{preview.status === 404 ? 'Not found' : preview.message}</p>}
           {preview.state === 'pdf' && <iframe title="PDF preview" src={preview.url} className="pdf-frame" />}
           {preview.state === 'docx' && <div className="docx-view"><BlocksView content={preview.content} /></div>}
         </div>
       )}
-      {view === 'text' && (
+      {view === 'text' && paras.isLoading && <div className="skeleton preview-sk" role="status" aria-label="Loading the text" />}
+      {view === 'text' && paras.error && <p className="error" role="alert">{paras.error.message}</p>}
+      {view === 'text' && paras.data && (
         <ol className="paras" start={0}>
-          {paras.data?.paragraphs.map((p) => (
+          {paras.data.paragraphs.map((p) => (
             <li key={p.idx} id={`para-${fileId}-${p.idx}`} className={`${p.kind} ${highlight === p.idx ? 'hl' : ''}`}>
               {highlight === p.idx && sentence ? <MarkSentence text={p.text} sentence={sentence} /> : p.text}
             </li>
           ))}
         </ol>
       )}
-      {f && (f.importReport || !bare) && (
+      {f && (
         <details className="small preview-report">
-          <summary>{bare ? 'Import report' : 'Technical details'}</summary>
-          {!bare && <p>{f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}SHA-256 <code>{f.sha256}</code></p>}
+          <summary>Technical details</summary>
+          <p>{f.sourceId && <>Source {f.sourceId}, version {f.sourceRevision} · </>}SHA-256 <code className="break">{f.sha256}</code></p>
           {f.importReport && <p><strong>Kept:</strong> {f.importReport.preserved?.join(', ')}</p>}
           {!!f.importReport?.notImported?.length && <p><strong>Not imported / may differ:</strong> {f.importReport.notImported.join('; ')}</p>}
         </details>

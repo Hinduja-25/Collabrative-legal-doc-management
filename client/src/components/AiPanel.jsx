@@ -354,7 +354,7 @@ function CaseInstructions({ matterId, items, canManage }) {
       )}
       {asking?.what === 'delete' && (
         <Window title={`Delete “${asking.item.title}”?`} onClose={close}>
-          <Form submit="Yes, delete" back="Keep it" focusBack onBack={close} onSubmit={() => save(() => api.del(`/ai-context/${asking.item.id}`))}>
+          <Form submit="Yes, delete" back="Keep it" focusBack danger onBack={close} onSubmit={() => save(() => api.del(`/ai-context/${asking.item.id}`))}>
             <p>The AI will no longer get this instruction. Waiting suggestions that used it can no longer be accepted.</p>
           </Form>
         </Window>

@@ -47,7 +47,7 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
   const family = current ? families.find((fam) => fam.key === familyKey(current)) : null;
   const showTarget = target && current && target.fileId === current.id;
 
-  if (tree.isLoading) return <div className="sources-pane"><p className="muted">Loading sources…</p></div>;
+  if (tree.isLoading) return <div className="sources-pane"><h3 className="pane-title">Sources</h3><div className="skeleton sources-sk" role="status" aria-label="Loading the sources" /></div>;
   if (!files.length) return <div className="sources-pane"><h3 className="pane-title">Sources</h3><p className="muted">This case has no source files yet.</p></div>;
 
   return (
@@ -61,18 +61,18 @@ export default function SourcesPane({ matterId, defaultFileId, target, onClearTa
               className="btn small"
               disabled={current.kind !== 'docx'}
               aria-expanded={importing === current.id}
-              title={current.kind === 'docx' ? 'Create a new draft in this case from this file' : 'Only Word (.docx) files can become a draft'}
+              title={current.kind === 'docx' ? 'Make a new document in this case from this file' : 'Only Word files can become a document'}
               onClick={() => setImporting(importing === current.id ? null : current.id)}
             >
-              Import into draft
+              Add as document
             </button>
           )}
-          <a className="small" href={`/files/${current.id}/download`} title="Download the original file, unchanged">⬇ Original</a>
+          <a className="small" href={`/files/${current.id}/download`} title="Download the original file, unchanged">Download</a>
         </div>
       </div>
       {canImport && importing === current.id && <ImportForm key={current.id} matterId={matterId} file={current} onClose={() => setImporting(null)} />}
       <div className="sources-head">
-        <label>Document
+        <label>File
           <select
             value={family?.key || ''}
             onChange={(e) => { const fam = families.find((x) => x.key === e.target.value); setFileId(fam.latest.id); onClearTarget?.(); }}
@@ -143,10 +143,10 @@ function ImportForm({ matterId, file, onClose }) {
 
   return (
     <form className="import-form" onSubmit={submit}>
-      <label>Name of the new draft
+      <label>Name of the document
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} autoFocus onFocus={(e) => e.target.select()} />
       </label>
-      <p className="muted small">Creates a separate draft from {file.name} and opens it. The draft you have open does not change.</p>
+      <p className="muted small">Makes a new, separate document from {file.name} and opens it. The document you have open does not change.</p>
       {existing.length > 0 && (
         <p className="small">
           Already made from this file:{' '}
@@ -155,7 +155,7 @@ function ImportForm({ matterId, file, onClose }) {
       )}
       {error && <p className="error small" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn small primary" disabled={busy || !title.trim()}>{busy ? 'Creating…' : 'Create draft'}</button>
+        <button className="btn small primary" disabled={busy || !title.trim()}>{busy ? 'Reading the Word file…' : 'Add document'}</button>
         <button type="button" className="btn small" onClick={onClose}>Cancel</button>
       </div>
     </form>

@@ -119,7 +119,8 @@ export function reconcile({ editor, oldServer, newServer, base = {}, conflictIds
     const e = E.get(id);
     const s = S.get(id);
     if (!e) {
-      if (s && !conflictIds.has(id)) { if (base[id]) nextBase[id] = base[id]; continue; } // deleted here, delete still pending
+      // Deleted here, not sent yet. Remember the text that was deleted, so a newer edit by someone else becomes a conflict.
+      if (s && !conflictIds.has(id)) { nextBase[id] = base[id] || s; continue; }
       out.push(n); nextBase[id] = n; continue; // new from someone else (or restored after conflict)
     }
     if (conflictIds.has(id) || sameBlock(e, n)) { out.push(n); nextBase[id] = n; continue; }

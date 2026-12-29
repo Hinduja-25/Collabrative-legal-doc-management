@@ -1,0 +1,30 @@
+/* The small window over a page, and the fields and choices inside it. */
+.people .btn, .files .btn, .pop-window .btn { min-height: 38px; padding: 6px 16px; font-size: 14px; font-weight: 600; }
+.pop-window { width: min(480px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 24px 26px 22px; border: none; border-radius: var(--radius); color: var(--text); font-size: var(--size-text); line-height: 1.5; white-space: normal; box-shadow: 0 24px 70px rgba(30, 29, 27, 0.32); }
+.pop-window.wide { width: min(860px, calc(100vw - 28px)); }
+.pop-window::backdrop { background: rgba(30, 29, 27, 0.5); }
+.pop-window h2 { margin: 0 0 12px; font-size: 22px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.pop-window p { overflow-wrap: anywhere; }
+.pop-field { margin: 0 0 20px; color: var(--text); font-size: var(--size-text); font-weight: 600; }
+.pop-field textarea { margin-top: 7px; padding: 10px 14px; font-weight: 400; }
+.pop-field :is(input, select) { min-height: 44px; margin-top: 7px; padding: 0 12px; font-weight: 400; }
+.pop-field [aria-invalid='true'] { border-color: var(--bad); }
+.pop-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+.role-choice { margin: 0 0 16px; padding: 0; border: none; }
+.role-choice legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.role-choice label { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 14px; border: 1px solid var(--border); color: var(--muted); font-size: var(--size-small); cursor: pointer; }
+.role-choice label + label { border-top: none; }
+.role-choice label:first-of-type { border-radius: var(--radius-control) var(--radius-control) 0 0; }
+.role-choice label:last-of-type { border-radius: 0 0 var(--radius-control) var(--radius-control); }
+.role-choice label:hover { background: var(--bg); }
+.role-choice label:has(:checked) { background: var(--accent-soft); color: var(--text); }
+.role-choice label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.role-choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.role-choice input:focus { box-shadow: none; outline: none; }
+.role-choice strong { display: block; color: var(--text); font-size: var(--size-text); }
+
+@media (max-width: 640px) {
+  .pop-window { padding: 22px 20px 20px; }
+  .pop-actions .btn { flex: 1 1 100%; min-height: 44px; }
+}

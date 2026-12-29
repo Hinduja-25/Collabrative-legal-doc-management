@@ -54,6 +54,7 @@ const DocEditor = forwardRef(function DocEditor({ branchId, head, canEdit, send,
   const editor = useEditor({
     extensions,
     editable: false,
+    editorProps: { attributes: { 'aria-label': 'Text of the draft' } },
     content: blocksToDoc(head.content.blocks),
     onUpdate: ({ editor: ed }) => {
       if (applyingRef.current) return;

@@ -1,9 +1,29 @@
 // Pieces of the top bar, and small icons used by the dashboard.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
+import { useDismiss } from '../lib/useDismiss.js';
 
 export const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+function CourtIcon({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 11 16 4l12 7" />
+      <path d="M5 11h22" />
+      <path d="M8 14v10M13 14v10M19 14v10M24 14v10" />
+      <path d="M5 27h22" />
+    </svg>
+  );
+}
+
+export function Brand({ goesTo }) {
+  return (
+    <Link to="/" className="brand" aria-label={`VAIDH-AI Legal Workspace, ${goesTo}`}>
+      <CourtIcon /><strong>VAIDH-AI</strong><span className="brand-product">Legal Workspace</span>
+    </Link>
+  );
+}
 
 export function SearchBox({ className = 'topsearch' }) {
   const navigate = useNavigate();
@@ -20,23 +40,43 @@ export function SearchBox({ className = 'topsearch' }) {
         }
       }}
     >
+      <SearchIcon />
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search my cases…" aria-label="Search my cases" />
     </form>
   );
 }
 
-export function LogoutButton({ className = 'btn small topbar-btn', children = 'Log out' }) {
-  const { logout } = useAuth();
+// Who is logged in, and the way out.
+export function AccountMenu() {
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  useDismiss(ref, open, () => {
+    setOpen(false);
+    if (ref.current?.contains(document.activeElement)) ref.current.querySelector('.account-btn').focus();
+  });
   return (
-    <button
-      type="button"
-      className={className}
-      onClick={async () => {
-        await logout();
-        navigate('/login', { replace: true });
-      }}
-    >{children}</button>
+    <div className="account" ref={ref}>
+      <button type="button" className="account-btn" aria-label={`Account of ${user.name}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+        <span className="account-name">{user.name}</span>
+        <ChevronIcon size={16} />
+      </button>
+      {open && (
+        <div className="account-menu">
+          <div className="account-who"><strong>{user.name}</strong><span>{user.email}</span></div>
+          <button
+            type="button"
+            className="account-out"
+            onClick={async () => {
+              await logout();
+              navigate('/login', { replace: true });
+            }}
+          >Log out</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -64,12 +104,10 @@ export const NumbersIcon = icon(<><path d="M10 6.5h10M10 12h10M10 17.5h10" /><pa
 export const UndoIcon = icon(<><path d="M8.5 5 4 9.500l4.500 4.500" /><path d="M4 9.500h10a5 5 0 0 1 0 10h-3" /></>);
 export const RedoIcon = icon(<><path d="M15.500 5 20 9.500 15.500 14" /><path d="M20 9.500H10a5 5 0 0 0 0 10h3" /></>);
 export const MailIcon = icon(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7.500 8 6 8-6" /></>);
+export const ChevronIcon = icon(<path d="m6 9.5 6 6 6-6" />);
 export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const DownIcon = icon(<path d="M12 5v14M6 13l6 6 6-6" />);
 
-// The way back, at the top of a page.
-export const BackButton = ({ children, ...link }) => <Link className="back-btn" {...link}><ArrowIcon size={16} />{children}</Link>;
-export const BackToCases = () => <BackButton to="/">Back to My cases</BackButton>;
 
 // A small person badge with initials.
 export function Avatar({ name }) {

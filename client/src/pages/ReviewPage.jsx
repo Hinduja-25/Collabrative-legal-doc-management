@@ -1,13 +1,14 @@
 // One review request. A box at the top says what happens next and who has to do
 // it; below are the changes, the comments and the record of approvals.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
-import { ago, can, fmtDate } from '../lib/format.js';
+import { ago, can, fmtDate, fmtUntil } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
-import { Avatar, BackButton } from '../components/AppChrome.jsx';
-import ReviewChanges from '../components/ReviewChanges.jsx';
+import { Avatar } from '../components/AppChrome.jsx';
+import Breadcrumbs from '../components/Breadcrumbs.jsx';
+import ReviewChanges, { showDecision } from '../components/ReviewChanges.jsx';
 import { STATE_LABEL } from '../components/ReviewsPanel.jsx';
 import { Form, Window } from '../components/Window.jsx';
 
@@ -31,6 +32,7 @@ const EVENT = {
 const APPROVAL = { valid: ['ok', 'Counts'], used: ['info', 'Used for the merge'], superseded: ['warn', 'No longer counts'] };
 const idem = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 const draftName = (name) => (name === 'main' ? 'the main draft' : `“${name}”`);
+const capital = (s) => s[0].toUpperCase() + s.slice(1); // “The main draft”; a name in quotes stays as it is
 // The server's messages in the words of this page. The buttons here say "Compare again".
 const words = (s) => s
   .replace(/Create a fresh (merge )?preview/gi, 'Choose “Compare again”')
@@ -46,9 +48,15 @@ export default function ReviewPage() {
   const { reviewId } = useParams();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['review', reviewId], queryFn: () => api.get(`/reviews/${reviewId}`) });
+  const matterId = q.data?.review.matterId;
+  // Only for the name of the case in the path on top.
+  const info = useQuery({ queryKey: ['matter', matterId], queryFn: () => api.get(`/matters/${matterId}`), enabled: !!matterId, retry: false });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(null); // open window: 'changes', 'again' or 'merge'
+  const [whole, setWhole] = useState(false); // the whole document instead of only the changes
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [error]);
   useEffect(() => {
     const s = getSocket();
     const h = (m) => { if (m.reviewId === reviewId) qc.invalidateQueries({ queryKey: ['review', reviewId] }); };
@@ -62,14 +70,40 @@ export default function ReviewPage() {
     if (!q.data) return undefined;
     const s = getSocket();
     const { source, target } = q.data.review;
-    const join = () => { s.emit('branch:join', { branchId: source.id }, () => {}); s.emit('branch:join', { branchId: target.id }, () => {}); };
+    // Load the review again once we are listening: a change made between loading the page
+    // and joining (or while the connection was lost) would otherwise not be shown.
+    const joined = (r) => { if (r?.ok) qc.invalidateQueries({ queryKey: ['review', reviewId] }); };
+    const join = () => { s.emit('branch:join', { branchId: source.id }, joined); s.emit('branch:join', { branchId: target.id }, joined); };
     join();
     s.on('connect', join);
     return () => s.off('connect', join);
   }, [q.data?.review.source.id, q.data?.review.target.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (q.isLoading) return <div className="page" role="status">Loading the review…</div>;
-  if (q.error) return <div className="page"><h2>Not found</h2><p className="muted">This review does not exist or you do not have access to it.</p></div>;
+  if (q.isLoading) {
+    return (
+      <div className="page wide review-page" role="status" aria-label="Loading the review">
+        <div className="skeleton review-sk-title" />
+        <div className="skeleton review-sk-next" />
+        <div className="skeleton review-sk-body" />
+      </div>
+    );
+  }
+  // A dropped connection keeps the page; a refusal from the server (access removed) hides it.
+  if (q.error && (q.error.status || !q.data)) {
+    const missing = q.error.status === 404;
+    return (
+      <div className="page wide review-page">
+        <Breadcrumbs trail={[['My cases', '/'], [missing ? 'Not found' : 'Not loaded']]} />
+        <div className="case-missing" role="alert">
+          <h1>{missing ? 'Review not found' : 'The review could not be loaded'}</h1>
+          <p>{missing ? 'This review does not exist or you do not have access to it.' : q.error.message}</p>
+          {missing
+            ? <Link className="btn primary" to="/">Go to My cases</Link>
+            : <button type="button" className="btn" onClick={() => q.refetch()}>Try again</button>}
+        </div>
+      </div>
+    );
+  }
   const { review, events, approvals, merges, preview, role } = q.data;
   const allowed = (a) => can(PERMISSIONS[role] || [], a);
 
@@ -114,7 +148,7 @@ export default function ReviewPage() {
     if (merged) {
       return {
         title: 'Finished',
-        text: `${merged.mergedByName} merged the changes into ${into} on ${fmtDate(merged.at)}.`,
+        text: `${merged.mergedByName} merged the changes into ${into}, ${fmtUntil(merged.at)}.`,
         main: <Link className="btn primary" to={openTarget}>Open {into}</Link>,
       };
     }
@@ -142,11 +176,7 @@ export default function ReviewPage() {
       return {
         title: n === 1 ? 'One place needs a decision' : `${n} places need a decision`,
         text: allowed('prepare_merge') ? 'Choose the wording to use. After that, a partner can approve.' : 'Waiting for an editor or partner to choose the wording.',
-        main: button('Show me where', () => {
-          const el = document.querySelector('.decision[data-open]');
-          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el?.focus({ preventScroll: true });
-        }),
+        main: button('Show me where', () => { setWhole(false); showDecision(); }),
       };
     }
     if (!approval || review.state !== 'approved') {
@@ -166,7 +196,7 @@ export default function ReviewPage() {
   return (
     <div className="page wide review-page">
       <header className="review-head">
-        <div className="back-row"><BackButton to={`/cases/${review.matterId}/reviews`}>Back to Review requests</BackButton></div>
+        <Breadcrumbs trail={[['My cases', '/'], [info.data?.matter.name || 'Case', `/cases/${review.matterId}/team`], ['Review requests', `/cases/${review.matterId}/reviews`], [review.title]]} />
         <div className="review-title-row">
           <h1 className="review-title">{review.title}</h1>
           <span className={`badge state-${review.state}`}>{STATE_LABEL[review.state]}</span>
@@ -177,9 +207,9 @@ export default function ReviewPage() {
         {review.description && <p className="review-desc">{review.description}</p>}
       </header>
 
-      {error && <div className="banner bad" role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="banner bad" role="alert">{error}</div>}
 
-      <section className={`card review-next${merged || (current && approval) ? ' good' : ''}`} aria-labelledby="review-next-title">
+      <section className={`review-next${merged || (current && approval) ? ' good' : ''}`} aria-labelledby="review-next-title">
         <Steps done={[!['draft', 'changes_requested'].includes(review.state), !!merged || !!(current && !preview.unresolved), !!merged || (!!approval && review.state === 'approved'), !!merged]} />
         <div className="review-next-body" aria-live="polite">
           <div>
@@ -202,7 +232,7 @@ export default function ReviewPage() {
           {preview ? (
             <>
               {!merged && !current && <div className="banner warn">This is the earlier comparison. {words(preview.staleReasons.join('; '))}{preview.staleReasons.length > 0 && '.'}</div>}
-              <ReviewChanges key={preview.id} preview={preview} from={from} into={into} canDecide={allowed('prepare_merge') && !!current && !merged} act={act} />
+              <ReviewChanges key={preview.id} preview={preview} from={from} into={into} canDecide={allowed('prepare_merge') && !!current && !merged} act={act} whole={whole} onWhole={setWhole} />
             </>
           ) : (
             <div className="files-empty"><strong>The changes appear here after the drafts are compared.</strong></div>
@@ -282,7 +312,7 @@ function Comments({ events, canComment, onSend }) {
     try { await onSend(body.trim()); setBody(''); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return (
-    <section className="card">
+    <section className="review-talk">
       <h2>Comments and history</h2>
       <ul className="plain review-events">
         {shown.map((e) => (
@@ -290,7 +320,7 @@ function Comments({ events, canComment, onSend }) {
             <Avatar name={e.actorName} />
             <div>
               <strong>{e.actorName}</strong> {EVENT[e.action] || e.action.replace(/_/g, ' ')}{' '}
-              <time className="muted small" dateTime={e.at} title={fmtDate(e.at)}>{ago(e.at)}</time>
+              <time dateTime={e.at} title={fmtDate(e.at)}>{ago(e.at)}</time>
               {e.body && <p>{['merge_rejected', 'approval_superseded'].includes(e.action) ? words(e.body) : e.body}</p>}
             </div>
           </li>
@@ -320,7 +350,7 @@ function Record({ review, approvals, preview, merged }) {
           return (
             <div key={a.id} className="review-approval">
               <strong>{a.approverName}</strong> <span className={`badge ${colour}`}>{label}</span>
-              <div className="muted small">{fmtDate(a.at)}</div>
+              <div className="muted small">{fmtUntil(a.at)}</div>
               {a.reason && <div className="small">{words(a.reason)}</div>}
               <div className="muted small">Approved {draftName(review.target.name)} version {a.leftSeq} with {draftName(review.source.name)} version {a.rightSeq}, both started from version {a.baseSeq}. Text code <code>{a.combinedHash.slice(0, 12)}</code></div>
             </div>
@@ -328,10 +358,10 @@ function Record({ review, approvals, preview, merged }) {
         })}
         {preview && (
           <dl>
-            <dt>{draftName(review.target.name)}</dt><dd>Version {preview.left.seq}</dd>
-            <dt>{draftName(review.source.name)}</dt><dd>Version {preview.right.seq}</dd>
-            <dt>Shared starting version</dt><dd>Version {preview.base.seq} of {draftName(preview.base.branchName)}, by {preview.base.authorName}, {fmtDate(preview.base.createdAt)}{preview.base.note && `: “${preview.base.note}”`}</dd>
-            <dt>Compared</dt><dd>{fmtDate(preview.createdAt)}</dd>
+            <dt>{capital(draftName(review.target.name))}</dt><dd>Version {preview.left.seq}</dd>
+            <dt>{capital(draftName(review.source.name))}</dt><dd>Version {preview.right.seq}</dd>
+            <dt>Shared starting version</dt><dd>Version {preview.base.seq} of {draftName(preview.base.branchName)}, by {preview.base.authorName}, {fmtUntil(preview.base.createdAt)}{preview.base.note && `: “${preview.base.note}”`}</dd>
+            <dt>Compared</dt><dd>{fmtUntil(preview.createdAt)}</dd>
             {merged && <><dt>Merged as</dt><dd>Version {merged.resultSeq} of {draftName(review.target.name)}, which records both drafts</dd></>}
           </dl>
         )}

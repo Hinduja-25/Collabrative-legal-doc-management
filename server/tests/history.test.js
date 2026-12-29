@@ -160,6 +160,17 @@ describe('branches', () => {
     expect((await u.nisha.post(`/revisions/${draft1.revisionId}/branches`).send({ name: 'nisha-notice' })).status).toBe(409);
   });
 
+  it('a branch can have a Hindi name, vowel signs included', async () => {
+    const make = (name) => u.nisha.post(`/revisions/${draft1.revisionId}/branches`).send({ name });
+    const r = await make('किराया संशोधन');
+    expect(r.status).toBe(201);
+    const names = (await u.nisha.get(`/documents/${docId()}`)).body.branches.map((b) => b.name);
+    expect(names).toContain('किराया संशोधन');
+    expect((await make('किराये संशोधन')).status).toBe(201); // one vowel sign differs: another name
+    expect((await make('किराया संशोधन')).status).toBe(409);
+    expect((await make('<b>किराया</b>')).status).toBe(400);
+  });
+
   it('reviewers cannot branch, restore or save versions; other firms see nothing', async () => {
     expect((await u.kabir.post(`/revisions/${draft1.revisionId}/branches`).send({ name: 'kabir' })).status).toBe(404);
     expect((await u.kabir.post(`/revisions/${draft1.revisionId}/restore`).send({})).status).toBe(404);

@@ -1,0 +1,63 @@
+/* Log in and Invitation. The form stands directly on the page, with a line drawing of
+   the Supreme Court of India beside it. The grid is only used here and on My cases. */
+.auth-shell {
+  display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 1.35fr); min-height: calc(100vh - var(--bar-height));
+}
+.auth-main { display: flex; flex-direction: column; padding: 40px 32px 40px clamp(32px, 7vw, 120px); }
+.auth-form { width: 100%; max-width: 420px; margin: auto 0; }
+.auth-form h1 { margin: 10px 0 0; font-size: 52px; line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: break-word; }
+.auth-form:has(.invite-details) h1 { font-size: var(--size-display); }
+.auth-sub { margin: 10px 0 28px; color: var(--muted); font-size: var(--size-lead); line-height: 1.5; }
+.auth-field, .auth-field label { margin: 0; color: var(--text); font-size: var(--size-text); font-weight: 600; }
+.auth-form .auth-field { margin-bottom: 18px; }
+.auth-field input { width: 100%; height: 48px; margin-top: 7px; padding: 0 14px; font-size: 16px; font-weight: 400; }
+.auth-field input::placeholder { color: #77736b; opacity: 1; }
+.auth-field input[aria-invalid='true'] { border-color: var(--bad); }
+.auth-password { position: relative; display: block; }
+.auth-password input { padding-right: 76px; }
+.auth-password button { position: absolute; right: 4px; bottom: 4px; height: 40px; padding: 0 12px; border: none; border-radius: 4px; background: none; color: var(--accent); font: inherit; font-size: var(--size-small); font-weight: 600; cursor: pointer; }
+.auth-password button:hover { background: var(--accent-soft); }
+.auth-password button:focus-visible { outline: 2px solid var(--accent); }
+.auth-form .banner { margin: 0 0 16px; font-weight: 500; line-height: 1.45; }
+.btn.auth-submit { width: 100%; min-height: 48px; margin: 4px 0 0; font-size: 16px; font-weight: 600; }
+.auth-link { display: inline-block; margin-top: 20px; font-weight: 600; text-underline-offset: 4px; }
+.auth-invite { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border: 1px solid var(--field-border); border-radius: var(--radius-control); background: var(--panel); text-decoration: none; }
+.auth-invite:hover { border-color: var(--accent); background: var(--accent-soft); }
+.auth-or { display: flex; align-items: center; gap: 14px; margin: 22px 0 0; color: var(--muted); font-size: var(--size-small); }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.auth-or + .auth-link { margin-top: 14px; }
+
+.auth-tests { margin-top: 20px; font-size: var(--size-small); }
+.auth-tests > summary { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 4px; color: var(--muted); list-style: none; cursor: pointer; }
+.auth-tests > summary:hover { color: var(--accent); }
+.auth-tests > summary::-webkit-details-marker { display: none; }
+.auth-tests > summary::after { content: ''; width: 7px; height: 7px; margin-top: -4px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.auth-tests[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.auth-tests ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.auth-tests li { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--border); }
+.auth-tests li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.auth-tests strong { margin-right: 4px; }
+.auth-tests small { display: block; color: var(--muted); font-size: var(--size-label); }
+.auth-tests .btn { flex: none; }
+.auth-tests > p { margin: 0; padding: 10px 0 0; border-top: 1px solid var(--border); }
+
+.auth-aside { position: sticky; top: var(--bar-height); display: flex; flex-direction: column; justify-content: center; height: calc(100vh - var(--bar-height)); min-height: 420px; padding: 32px clamp(24px, 4vw, 72px) 32px 24px; }
+.court-drawing { display: block; width: 100%; max-height: 66vh; color: var(--bronze); }
+.auth-aside p { max-width: 24em; margin: 24px auto 0; font-family: var(--serif); font-size: var(--size-title); line-height: 1.4; text-align: center; }
+
+.code-input { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.invite-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0 0 24px; border-bottom: 1px solid var(--border); }
+.invite-details :is(dt, dd) { margin: 0; padding: 11px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.invite-details dt { padding-right: 24px; color: var(--muted); }
+.invite-details dd span { display: block; margin-top: 3px; color: var(--muted); font-size: var(--size-small); line-height: 1.45; }
+.invite-next { margin: 0 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .auth-shell { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .auth-main { padding: 36px 20px 12px; }
+  .auth-form { margin: 0 auto; }
+  .auth-form h1 { font-size: var(--size-display); }
+  .auth-aside { position: static; height: auto; min-height: 0; padding: 12px 20px 32px; }
+  .auth-aside p { display: none; }
+  .court-drawing { max-width: 520px; margin: 0 auto; }
+}
