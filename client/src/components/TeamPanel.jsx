@@ -1,10 +1,10 @@
 // The case's Team tab: one row per person, then one line to invite someone.
 // Changing a role or removing a person opens a small window to confirm it.
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { can, fmtUntil, roleOf, ROLES } from '../lib/format.js';
-import { initials } from './AppChrome.jsx';
+import { initials, MailIcon } from './AppChrome.jsx';
 import { Form, Window } from './Window.jsx';
 import { useAuth } from '../lib/auth.jsx';
 
@@ -25,14 +25,23 @@ export default function TeamPanel({ ctx }) {
 
   // A dropped connection keeps the list; a refusal (access removed) hides it.
   const list = (!members.error?.status && members.data?.members) || [];
+  const partners = list.filter((m) => m.role === 'partner').length;
   const waiting = (invites.data?.invitations || []).filter((i) => !i.revoked_at && !i.used_at && new Date(i.expires_at) > new Date());
 
   return (
     <div className="people">
       <h2 className="people-title">Team{list.length > 0 && <span> {list.length} {list.length === 1 ? 'person' : 'people'} can open this case</span>}</h2>
+      <details className="people-roles">
+        <summary>What each role can do</summary>
+        <dl>{ROLES.map((r) => <div key={r.id}><dt>{r.label}</dt><dd>{r.help}</dd></div>)}</dl>
+      </details>
       {done && <p className="people-done" role="status">✓ {done}</p>}
-      {members.isLoading && <p className="muted" role="status">Loading the team…</p>}
-      {members.error && <div className="banner bad" role="alert">{members.error.message}</div>}
+      {members.isLoading && <div className="skeleton people-skeleton" role="status" aria-label="Loading the team" />}
+      {members.error && (
+        <div className="banner bad" role="alert">
+          The team could not be loaded. {members.error.message} <button type="button" className="btn small" onClick={() => members.refetch()}>Try again</button>
+        </div>
+      )}
       {list.length > 0 && (
         <ul className="people-list">
           {list.map((m) => (
@@ -40,7 +49,9 @@ export default function TeamPanel({ ctx }) {
               <span className="person-face" aria-hidden="true">{initials(m.name)}</span>
               <span className="person-name"><strong>{m.name}{m.id === user?.id && ' (you)'}</strong><small>{m.email}</small></span>
               <span className="person-role">{roleOf(m.role).label}</span>
-              {manage && (
+              {/* A case must keep a partner, so the only one cannot be changed or removed. */}
+              {manage && m.role === 'partner' && partners === 1 && <span className="person-actions person-note">The only partner. Make someone else a partner to change this.</span>}
+              {manage && !(m.role === 'partner' && partners === 1) && (
                 <span className="person-actions">
                   <button type="button" className="btn" aria-label={`Change role of ${m.name}`} onClick={() => { setDone(''); setPerson(m); }}>Change role</button>
                   <button type="button" className="btn danger" aria-label={`Remove access of ${m.name}`} onClick={() => { setDone(''); setRemoving(m); }}>Remove access</button>
@@ -51,7 +62,7 @@ export default function TeamPanel({ ctx }) {
         </ul>
       )}
 
-      {manage && <InviteLine ctx={ctx} refresh={refresh} onStart={() => setDone('')} />}
+      {manage && <InviteLine ctx={ctx} members={list} refresh={refresh} onStart={() => setDone('')} />}
       {invites.error && <div className="banner bad" role="alert">The invitations could not be loaded. {invites.error.message}</div>}
       {waiting.length > 0 && (
         <section aria-labelledby="waiting-title">
@@ -59,6 +70,7 @@ export default function TeamPanel({ ctx }) {
           <ul className="people-list">
             {waiting.map((i) => (
               <li key={i.id}>
+                <span className="person-face waiting" aria-hidden="true"><MailIcon size={18} /></span>
                 <span className="person-name"><strong>{i.email}</strong><small>The code works until {fmtUntil(i.expires_at)}</small></span>
                 <span className="person-role">{roleOf(i.role).label}</span>
                 <span className="person-actions">
@@ -75,6 +87,7 @@ export default function TeamPanel({ ctx }) {
         <Window title="Cancel this invitation?" onClose={() => setCancelling(null)}>
           <Form
             focusBack
+            danger
             submit="Yes, cancel it"
             back="Keep it"
             onBack={() => setCancelling(null)}
@@ -92,7 +105,8 @@ export default function TeamPanel({ ctx }) {
   );
 }
 
-function InviteLine({ ctx, refresh, onStart }) {
+function InviteLine({ ctx, members, refresh, onStart }) {
+  const emailRef = useRef(null);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState(ROLES[0].id);
   const [busy, setBusy] = useState(false);
@@ -102,9 +116,19 @@ function InviteLine({ ctx, refresh, onStart }) {
     <section className="people-invite" aria-labelledby="invite-title">
       <h2 id="invite-title" className="people-title">Invite someone</h2>
       <form
+        noValidate
         onSubmit={async (e) => {
           e.preventDefault();
           onStart();
+          const already = members.find((m) => m.email.toLowerCase() === email.trim().toLowerCase());
+          const wrong = (!email.trim() && 'Enter the email address of the person to invite.')
+            || (!emailRef.current.checkValidity() && 'This does not look like an email address. Check it and try again.')
+            || (already && `${already.name} is already in this team. Use “Change role” in the list above.`);
+          if (wrong) {
+            setError(wrong);
+            emailRef.current.focus();
+            return;
+          }
           setBusy(true);
           setError('');
           try {
@@ -119,12 +143,12 @@ function InviteLine({ ctx, refresh, onStart }) {
         }}
       >
         <div className="invite-line">
-          <label className="pop-field grow">Email address<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+          <label className="pop-field grow">Email address<input ref={emailRef} type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="name@example.com" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? 'invite-line-error' : undefined} /></label>
           <label className="pop-field">Role<select value={role} aria-describedby="invite-role-help" onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
           <button className="btn primary" disabled={busy}>{busy ? 'Please wait…' : 'Invite'}</button>
         </div>
         <p id="invite-role-help" className="invite-help">{roleOf(role).label}: {roleOf(role).help}</p>
-        {error && <div className="banner bad" role="alert">{error}</div>}
+        {error && <div className="banner bad" role="alert" id="invite-line-error">{error}</div>}
       </form>
       {created && <CodeWindow {...created} onClose={() => setCreated(null)} />}
     </section>
@@ -186,6 +210,7 @@ function RemoveWindow({ ctx, person, me, finished, onClose }) {
     <Window title={me ? 'Remove your own access?' : `Remove ${person.name}?`} onClose={onClose}>
       <Form
         focusBack
+        danger
         submit="Yes, remove"
         onBack={onClose}
         onSubmit={async () => {

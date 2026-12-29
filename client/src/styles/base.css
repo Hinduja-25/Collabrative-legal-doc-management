@@ -95,3 +95,11 @@ ul.plain li { padding: 4px 0; }
 
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+
+/* The heading of a part of a page, with a quiet count beside it, and the note after an action worked. */
+.people-title { margin: 28px 0 12px; font-size: var(--size-title); font-weight: 500; }
+.people-title span { margin-left: 8px; color: var(--muted); font: 400 var(--size-small) var(--sans); }
+.people-done { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-control); background: var(--ok-soft); color: var(--ok); font-weight: 500; }
+.people-warning { margin: 0 0 14px; padding: 12px 14px; border-radius: var(--radius-control); background: var(--warn-soft); line-height: 1.5; }
+.btn.primary.danger { border-color: var(--bad); background: var(--bad); color: var(--panel); }
+.btn.primary.danger:hover:not(:disabled) { border-color: #84190f; background: #84190f; }

@@ -6,6 +6,8 @@ import App from './App.jsx';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/shell.css';
+import './styles/window.css';
+import './styles/team.css';
 import './styles.css';
 import './styles/auth.css';
 import './styles/cases.css';
