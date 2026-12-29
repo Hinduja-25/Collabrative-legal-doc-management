@@ -10,6 +10,7 @@ import './styles/window.css';
 import './styles/team.css';
 import './styles.css';
 import './styles/files.css';
+import './styles/documents.css';
 import './styles/auth.css';
 import './styles/cases.css';
 import './styles/case.css';

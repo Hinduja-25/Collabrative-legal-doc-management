@@ -1,0 +1,58 @@
+/* The Documents tab: one block for each document, its drafts folded below it. */
+.doc-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+ul.plain > .doc-item { padding: 14px 16px 8px; }
+.doc-item + .doc-item { border-top: 1px solid var(--border); }
+.doc-title-row { display: flex; align-items: center; gap: 14px; }
+.doc-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.doc-name small { font-size: var(--size-small); }
+.doc-name small a { color: var(--muted); }
+.doc-name small a:hover { color: var(--accent); }
+a.doc-title { width: fit-content; max-width: 100%; color: var(--text); font-family: var(--serif); font-size: 19px; line-height: 1.3; text-decoration: none; }
+a.doc-title:hover { color: var(--accent); text-decoration: underline; }
+.doc-open { flex: none; }
+.doc-single { display: flex; align-items: center; min-height: 34px; margin: 2px 0 0 52px; color: var(--muted); font-size: var(--size-small); }
+
+.branch-table { margin: 2px 0 0 52px; }
+.branch-table[open] { padding-bottom: 8px; }
+.branch-table > summary { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 34px; padding-right: 6px; border-radius: 4px; color: var(--accent); font-size: var(--size-small); font-weight: 600; list-style: none; cursor: pointer; }
+.branch-table > summary::-webkit-details-marker { display: none; }
+.branch-table > summary:hover { text-decoration: underline; }
+.branch-table > summary .badge { order: 2; margin: 0; }
+/* The arrow points down when closed and up when open. */
+.branch-table > summary::after { content: ''; width: 7px; height: 7px; margin-top: -4px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.branch-table[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+
+.branch-heads, .branch-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 0.8fr) 18px; align-items: center; gap: 16px; }
+.branch-heads { padding: 6px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: var(--size-label); font-weight: 600; }
+ul.plain > .branch-row { position: relative; min-height: 48px; padding: 6px 12px; }
+.branch-row + .branch-row { border-top: 1px solid var(--border); }
+.branch-row:hover { background: var(--bg); }
+.branch-name { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.branch-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); background: var(--bg); color: var(--accent); }
+.branch-row.main .branch-mark { background: var(--accent); color: var(--panel); }
+.branch-link { min-width: 0; color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+/* The whole row opens the draft; the review label stays on top of it. */
+.branch-link::after { content: ''; position: absolute; inset: 0; }
+.branch-row:hover .branch-link, .branch-row:hover .branch-go { color: var(--accent); }
+.branch-link:focus-visible { outline: none; }
+.branch-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-control); }
+.branch-row .badge { position: relative; z-index: 1; flex: none; margin: 0; text-decoration: none; }
+.branch-row a.badge:hover { text-decoration: underline; }
+.branch-by, .branch-when { display: flex; align-items: center; min-width: 0; color: var(--muted); font-size: var(--size-small); }
+.branch-by { gap: 8px; }
+.branch-go { display: grid; color: var(--muted); }
+.branch-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 640px) {
+  .doc-title-row { flex-wrap: wrap; }
+  .doc-name { flex-basis: calc(100% - 60px); }
+  .doc-title-row > .btn { flex: 1; justify-content: center; min-height: 44px; margin-bottom: 4px; }
+  .branch-table > summary { min-height: 44px; }
+  .branch-table, .doc-single { margin-left: 0; }
+  .branch-heads, .branch-by { display: none; }
+  .branch-table > ul { border-top: 1px solid var(--border); }
+  .branch-row { grid-template-columns: minmax(0, 1fr) 18px; gap: 2px 10px; }
+  .branch-when { grid-row: 2; padding-left: 39px; white-space: pre; }
+  .branch-go { grid-area: 1 / 2 / span 2; }
+  .branch-label { position: static; width: auto; height: auto; clip-path: none; }
+}
