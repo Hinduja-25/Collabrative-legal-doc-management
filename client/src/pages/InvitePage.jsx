@@ -111,7 +111,7 @@ export default function InvitePage() {
     navigate('/login', { state: { from: '/invite', email: inv.email } });
   }
 
-  const back = <Link className="auth-link" to={user ? '/' : '/login'}>{user ? 'Back to My cases' : 'Back to log in'}</Link>;
+  const back = <Link className="auth-link" to={user ? '/cases' : '/login'}>{user ? 'Back to My cases' : 'Back to log in'}</Link>;
   const problem = error && <div className="banner bad" role="alert" id="invite-error">{error}</div>;
 
   if (unavailable) {

@@ -27,7 +27,7 @@ export function afterLogin(state, user) {
   if (from === '/invite') return from;
   // Only paths inside this app ("/..."), never "//host".
   const inside = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login');
-  return inside && expiredUserId && expiredUserId === user.id ? from : '/';
+  return inside && expiredUserId && expiredUserId === user.id ? from : '/cases';
 }
 
 export function AuthProvider({ children }) {

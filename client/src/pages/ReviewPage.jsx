@@ -93,12 +93,12 @@ export default function ReviewPage() {
     const missing = q.error.status === 404;
     return (
       <div className="page wide review-page">
-        <Breadcrumbs trail={[['My cases', '/'], [missing ? 'Not found' : 'Not loaded']]} />
+        <Breadcrumbs trail={[['My cases', '/cases'], [missing ? 'Not found' : 'Not loaded']]} />
         <div className="case-missing" role="alert">
           <h1>{missing ? 'Review not found' : 'The review could not be loaded'}</h1>
           <p>{missing ? 'This review does not exist or you do not have access to it.' : q.error.message}</p>
           {missing
-            ? <Link className="btn primary" to="/">Go to My cases</Link>
+            ? <Link className="btn primary" to="/cases">Go to My cases</Link>
             : <button type="button" className="btn" onClick={() => q.refetch()}>Try again</button>}
         </div>
       </div>
@@ -196,7 +196,7 @@ export default function ReviewPage() {
   return (
     <div className="page wide review-page">
       <header className="review-head">
-        <Breadcrumbs trail={[['My cases', '/'], [info.data?.matter.name || 'Case', `/cases/${review.matterId}/team`], ['Review requests', `/cases/${review.matterId}/reviews`], [review.title]]} />
+        <Breadcrumbs trail={[['My cases', '/cases'], [info.data?.matter.name || 'Case', `/cases/${review.matterId}/team`], ['Review requests', `/cases/${review.matterId}/reviews`], [review.title]]} />
         <div className="review-title-row">
           <h1 className="review-title">{review.title}</h1>
           <span className={`badge state-${review.state}`}>{STATE_LABEL[review.state]}</span>

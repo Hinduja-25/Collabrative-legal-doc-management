@@ -46,7 +46,7 @@ export default function DocumentPage() {
         <div className="case-missing">
           <h1>{q.error.status === 404 ? 'Document not found' : 'The document could not be opened'}</h1>
           <p>{q.error.status === 404 ? 'This document does not exist, or you do not have access to it.' : q.error.message}</p>
-          {q.error.status === 404 ? <Link className="btn primary" to="/">Go to My cases</Link> : <button type="button" className="btn primary" onClick={() => q.refetch()}>Try again</button>}
+          {q.error.status === 404 ? <Link className="btn primary" to="/cases">Go to My cases</Link> : <button type="button" className="btn primary" onClick={() => q.refetch()}>Try again</button>}
         </div>
         <UnsentWork documentId={documentId} />
       </div>
@@ -80,7 +80,7 @@ function DocHeader({ doc, matter, role, branches, branchId, originFile, onPickBr
   return (
     <header className="doc-head">
       <div className="doc-head-main">
-        <Breadcrumbs trail={[['My cases', '/'], [matter.name, `/cases/${matter.id}/team`], ['Documents', `/cases/${matter.id}`]]} />
+        <Breadcrumbs trail={[['My cases', '/cases'], [matter.name, `/cases/${matter.id}/team`], ['Documents', `/cases/${matter.id}`]]} />
         <h1 className="doc-page-title" title={doc.title}>{doc.title}</h1>
       </div>
       <label className="draft-pick">

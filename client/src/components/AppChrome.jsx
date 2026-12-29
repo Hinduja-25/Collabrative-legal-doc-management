@@ -17,9 +17,9 @@ function CourtIcon({ size = 26 }) {
   );
 }
 
-export function Brand({ goesTo }) {
+export function Brand({ to, goesTo }) {
   return (
-    <Link to="/" className="brand" aria-label={`Legal Workspace, ${goesTo}`}>
+    <Link to={to} className="brand" aria-label={`Legal Workspace, ${goesTo}`}>
       <CourtIcon /><span className="brand-name">Legal Workspace</span>
     </Link>
   );

@@ -54,12 +54,12 @@ function CaseMain({ matterId, listButton }) {
     const missing = info.error.status === 404;
     return (
       <div className="case-main">
-        <div className="case-where">{listButton}<Breadcrumbs trail={[['My cases', '/'], [missing ? 'Not found' : 'Not loaded']]} /></div>
+        <div className="case-where">{listButton}<Breadcrumbs trail={[['My cases', '/cases'], [missing ? 'Not found' : 'Not loaded']]} /></div>
         <div className="case-missing" role="alert">
           <h1>{missing ? 'Case not found' : 'The case could not be loaded'}</h1>
           <p>{missing ? 'This case does not exist or you do not have access to it.' : info.error.message}</p>
           {missing
-            ? <Link className="btn primary" to="/">Go to My cases</Link>
+            ? <Link className="btn primary" to="/cases">Go to My cases</Link>
             : <button type="button" className="btn" onClick={() => info.refetch()}>Try again</button>}
         </div>
       </div>
@@ -71,7 +71,7 @@ function CaseMain({ matterId, listButton }) {
     <div className="case-main">
       <div className="case-where">
         {listButton}
-        <Breadcrumbs trail={[['My cases', '/'], [matter.name, `${base}/team`], [here || 'Not found']]} />
+        <Breadcrumbs trail={[['My cases', '/cases'], [matter.name, `${base}/team`], [here || 'Not found']]} />
       </div>
       <header className="case-head">
         <div>

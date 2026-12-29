@@ -25,8 +25,7 @@ function Shell() {
   const { user, loading, ended } = useAuth();
   const location = useLocation();
   if (loading) return <div className="page muted" role="status">Loading…</div>;
-  // Visitors see the front page at "/". Someone whose session just ended goes to Log in instead.
-  const isPublic = ['/invite', '/login'].includes(location.pathname) || (location.pathname === '/' && !ended?.userId);
+  const isPublic = ['/', '/invite', '/login'].includes(location.pathname);
   if (!user && !isPublic) {
     // The page is remembered only when the session ended while someone was working
     // here (see afterLogin). After "Log out" or a reload the next person starts on
@@ -43,7 +42,9 @@ function Shell() {
         {/* A logged-in user on /login goes on (same target as LoginPage uses). */}
         <Route path="/login" element={user ? <Navigate to={afterLogin(location.state, user)} replace /> : <LoginPage />} />
         <Route path="/invite" element={<InvitePage />} />
-        <Route path="/" element={user ? <CaseListPage /> : <LandingPage />} />
+        {/* The front page is for visitors; a logged-in user goes on to My cases. */}
+        <Route path="/" element={user ? <Navigate to="/cases" replace /> : <LandingPage />} />
+        <Route path="/cases" element={<CaseListPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/cases/:matterId/*" element={<CasePage />} />
         <Route path="/documents/:documentId" element={<DocumentPage />} />
@@ -61,7 +62,7 @@ function NotFound() {
       <div className="case-missing">
         <h1>Page not found</h1>
         <p>There is no page at this address.</p>
-        <Link className="btn primary" to="/">Go to My cases</Link>
+        <Link className="btn primary" to="/cases">Go to My cases</Link>
       </div>
     </div>
   );
@@ -74,10 +75,10 @@ function Header() {
     <>
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="topbar">
-        <Brand goesTo={user ? 'My cases' : 'home'} />
+        <Brand to={user ? '/cases' : '/'} goesTo={user ? 'My cases' : 'home'} />
         {user && (
           <>
-            <nav className="topnav" aria-label="Main"><NavLink to="/" end>My cases</NavLink></nav>
+            <nav className="topnav" aria-label="Main"><NavLink to="/cases" end>My cases</NavLink></nav>
             <SearchBox />
             <AccountMenu />
           </>

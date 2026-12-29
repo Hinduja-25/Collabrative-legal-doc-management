@@ -49,7 +49,7 @@ export default function SearchPage() {
 
   return (
     <div className="page search-page">
-      <Breadcrumbs trail={[['My cases', '/'], ['Search']]} />
+      <Breadcrumbs trail={[['My cases', '/cases'], ['Search']]} />
       <h1 className="search-title">{q ? <>Results for “{q}”</> : 'Search my cases'}</h1>
       <form
         className="search-hero"
