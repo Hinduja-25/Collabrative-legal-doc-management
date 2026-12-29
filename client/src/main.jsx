@@ -18,6 +18,7 @@ import './styles/reviews.css';
 import './styles/activity.css';
 import './styles/search.css';
 import './styles/auth.css';
+import './styles/landing.css';
 import './styles/cases.css';
 import './styles/case.css';
 

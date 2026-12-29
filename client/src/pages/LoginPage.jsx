@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth, afterLogin } from '../lib/auth.jsx';
 import { MailIcon } from '../components/AppChrome.jsx';
@@ -16,6 +16,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [demo] = useState(() => new URLSearchParams(location.search).has('demo')); // “Demo” on the front page
   const [email, setEmail] = useState(location.state?.email || ''); // known when an invitation sent them here
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -23,6 +24,8 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
+  const testsRef = useRef(null);
+  useEffect(() => { if (demo) testsRef.current.scrollIntoView({ block: 'nearest' }); }, [demo]);
 
   async function submit(e, em = email, pw = password) {
     e?.preventDefault();
@@ -65,7 +68,7 @@ export default function LoginPage() {
       </form>
       <div className="auth-or">Invited to a case?</div>
       <Link className="auth-link auth-invite" to="/invite"><MailIcon size={20} /><span>Use an invitation code</span></Link>
-      <details className="auth-tests">
+      <details className="auth-tests" ref={testsRef} open={demo}>
         <summary>Test accounts</summary>
         <ul>
           {DEMO.map(([em, pw, name, role]) => (

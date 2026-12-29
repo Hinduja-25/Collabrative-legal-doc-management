@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth, afterLogin } from './lib/auth.jsx';
 import { getSocket } from './lib/socket.js';
 import { AccountMenu, Brand, SearchBox } from './components/AppChrome.jsx';
+import LandingPage, { LandingNav } from './pages/LandingPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import CaseListPage from './pages/CaseListPage.jsx';
 import CasePage from './pages/CasePage.jsx';
@@ -24,7 +25,8 @@ function Shell() {
   const { user, loading, ended } = useAuth();
   const location = useLocation();
   if (loading) return <div className="page muted" role="status">Loading…</div>;
-  const isPublic = location.pathname === '/invite' || location.pathname === '/login';
+  // Visitors see the front page at "/". Someone whose session just ended goes to Log in instead.
+  const isPublic = ['/invite', '/login'].includes(location.pathname) || (location.pathname === '/' && !ended?.userId);
   if (!user && !isPublic) {
     // The page is remembered only when the session ended while someone was working
     // here (see afterLogin). After "Log out" or a reload the next person starts on
@@ -41,7 +43,7 @@ function Shell() {
         {/* A logged-in user on /login goes on (same target as LoginPage uses). */}
         <Route path="/login" element={user ? <Navigate to={afterLogin(location.state, user)} replace /> : <LoginPage />} />
         <Route path="/invite" element={<InvitePage />} />
-        <Route path="/" element={<CaseListPage />} />
+        <Route path="/" element={user ? <CaseListPage /> : <LandingPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/cases/:matterId/*" element={<CasePage />} />
         <Route path="/documents/:documentId" element={<DocumentPage />} />
@@ -67,11 +69,12 @@ function NotFound() {
 
 function Header() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   return (
     <>
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="topbar">
-        <Brand goesTo={user ? 'My cases' : 'Log in'} />
+        <Brand goesTo={user ? 'My cases' : 'home'} />
         {user && (
           <>
             <nav className="topnav" aria-label="Main"><NavLink to="/" end>My cases</NavLink></nav>
@@ -79,6 +82,7 @@ function Header() {
             <AccountMenu />
           </>
         )}
+        {!user && pathname === '/' && <LandingNav />}
       </header>
     </>
   );

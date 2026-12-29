@@ -4,7 +4,7 @@ Clear UI steps for each "Check this behaviour" item and for the connected check 
 The same behaviours are covered by automated tests; the test file is named for each part.
 
 **Before each scenario:** stop the app (`Ctrl+C`), run `npm run seed`, then `npm run dev`, and
-open http://localhost:5173.
+open http://localhost:5173 and choose **Sign in** on the front page.
 
 **Several users at once:** use one browser window per person (for example Chrome normal
 window = Arjun, Chrome private window = Nisha, Edge = Maya). The log-in page has a **Log in**

@@ -27,7 +27,7 @@
 .auth-or::before, .auth-or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 .auth-or + .auth-link { margin-top: 14px; }
 
-.auth-tests { margin-top: 20px; font-size: var(--size-small); }
+.auth-tests { margin-top: 20px; scroll-margin: calc(var(--bar-height) + 12px) 0 12px; font-size: var(--size-small); }
 .auth-tests > summary { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 4px; color: var(--muted); list-style: none; cursor: pointer; }
 .auth-tests > summary:hover { color: var(--accent); }
 .auth-tests > summary::-webkit-details-marker { display: none; }

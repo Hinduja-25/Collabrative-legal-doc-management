@@ -19,8 +19,8 @@ function CourtIcon({ size = 26 }) {
 
 export function Brand({ goesTo }) {
   return (
-    <Link to="/" className="brand" aria-label={`VAIDH-AI Legal Workspace, ${goesTo}`}>
-      <CourtIcon /><strong>VAIDH-AI</strong><span className="brand-product">Legal Workspace</span>
+    <Link to="/" className="brand" aria-label={`Legal Workspace, ${goesTo}`}>
+      <CourtIcon /><span className="brand-name">Legal Workspace</span>
     </Link>
   );
 }
@@ -103,6 +103,8 @@ export const BulletsIcon = icon(<><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" />
 export const NumbersIcon = icon(<><path d="M10 6.5h10M10 12h10M10 17.5h10" /><path d="M4.5 5 6 4v5M4.3 15.4c.4-1.200 2.700-1 2.500.5-.1.900-1.500 1.700-2.500 3.100h2.700" strokeWidth="1.500" /></>);
 export const UndoIcon = icon(<><path d="M8.5 5 4 9.500l4.500 4.500" /><path d="M4 9.500h10a5 5 0 0 1 0 10h-3" /></>);
 export const RedoIcon = icon(<><path d="M15.500 5 20 9.500 15.500 14" /><path d="M20 9.500H10a5 5 0 0 0 0 10h3" /></>);
+export const CheckIcon = icon(<><path d="M20 11.2V12a8 8 0 1 1-4.7-7.300" /><path d="m8.500 11.500 3 3L20 6" /></>);
+export const PeopleIcon = icon(<><circle cx="9" cy="8" r="3.2" /><path d="M3 19.500c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500" /><path d="M16 5.200a3.200 3.200 0 0 1 0 5.600M17.500 14.500c2.100.700 3.500 2.500 3.500 5" /></>);
 export const MailIcon = icon(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7.500 8 6 8-6" /></>);
 export const ChevronIcon = icon(<path d="m6 9.5 6 6 6-6" />);
 export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);

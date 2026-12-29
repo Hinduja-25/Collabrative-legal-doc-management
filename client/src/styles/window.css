@@ -26,5 +26,5 @@
 
 @media (max-width: 640px) {
   .pop-window { padding: 22px 20px 20px; }
-  .pop-actions .btn { flex: 1 1 100%; min-height: 44px; }
+  .pop-actions .btn { flex: 1 1 100%; min-height: 44px; text-align: center; line-height: 1.9; }
 }

@@ -85,7 +85,7 @@ npm run setup               # = npm run db:create && npm run db:migrate && npm r
 npm run dev
 ```
 
-Open **http://localhost:5173**. The API runs on http://localhost:4000. In development the
+Open **http://localhost:5173** and choose **Sign in** on the front page (**Demo** plays the demo video, which needs an internet connection). The API runs on http://localhost:4000. In development the
 Vite server forwards API calls and the live connection to it, so the browser sees one address.
 
 Stop with `Ctrl+C`. To run the built app instead: `npm run build`, then `npm start` (same URL).
