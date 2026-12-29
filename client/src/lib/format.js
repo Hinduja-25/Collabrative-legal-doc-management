@@ -11,6 +11,9 @@ export function ago(d) {
   return new Date(d).toLocaleDateString();
 }
 
+// For example “29 December 2026”.
+export const fmtDay = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+
 // The heading of a day in a list.
 export function dayLabel(d) {
   const day = new Date(d);

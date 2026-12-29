@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 // A form that shows its own error and stays open when saving fails.
 // danger: the action takes something away, so its button is red.
-export function Form({ submit, back = 'Cancel', ready = true, focusBack = false, danger = false, onBack, onSubmit, children }) {
+export function Form({ submit, busyText = 'Please wait…', back = 'Cancel', ready = true, focusBack = false, danger = false, onBack, onSubmit, children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -25,7 +25,7 @@ export function Form({ submit, back = 'Cancel', ready = true, focusBack = false,
       {error && <div className="banner bad" role="alert">{error}</div>}
       <div className="pop-actions">
         <button type="button" className="btn" autoFocus={focusBack} disabled={busy} onClick={onBack}>{back}</button>
-        <button className={danger ? 'btn primary danger' : 'btn primary'} disabled={busy || !ready}>{busy ? 'Please wait…' : submit}</button>
+        <button className={danger ? 'btn primary danger' : 'btn primary'} disabled={busy || !ready}>{busy ? busyText : submit}</button>
       </div>
     </form>
   );
