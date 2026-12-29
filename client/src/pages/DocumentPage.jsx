@@ -27,6 +27,7 @@ import VersionPages from '../components/VersionPages.jsx';
 import { NoteWindow, SavedMessage } from '../components/VersionNote.jsx';
 import { Form, Window } from '../components/Window.jsx';
 import AiPanel from '../components/AiPanel.jsx';
+import { reportPanel } from '../assistant/assistantNavigation.js';
 
 export default function DocumentPage() {
   const { documentId } = useParams();
@@ -177,7 +178,8 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   const [state, setState] = useState(null);
   const review = useReviewTargets(documentId, branchId, headInfo.branches, headInfo.doc.mainBranchId);
   const [requesting, setRequesting] = useState(false); // the "Request a review" window is open
-  const [side, setSide] = useState(useLocation().state?.panel || 'comments');
+  const { state: arrival, key: arrivalKey } = useLocation();
+  const [side, setSide] = useState(arrival?.panel || 'comments');
   const [draft, setDraft] = useState(null);
   const [aiDraft, setAiDraft] = useState(null); // selection to rewrite with AI
   const [activeId, setActiveId] = useState(null);
@@ -193,6 +195,16 @@ function BranchEditor({ head: headInfo, documentId, branchId, matterId, permissi
   // On a small screen the panels are below the draft: go to them instead of only showing them.
   const workRef = useRef(null);
   const goTo = (selector) => setTimeout(() => workRef.current?.querySelector(selector)?.scrollIntoView({ behavior: 'smooth' }), 50);
+  // The assistant can ask for a panel, also when this draft is open already.
+  useEffect(() => {
+    if (!arrival?.show) return;
+    openPanel(arrival.panel);
+    if (isSmall()) goTo('.side-col');
+  }, [arrivalKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    reportPanel(showPanel ? side : null);
+    return () => reportPanel(null);
+  }, [showPanel, side]);
   const togglePanel = () => {
     if (!isSmall()) { setShowPanel((v) => !v); return; }
     setShowPanel(true);

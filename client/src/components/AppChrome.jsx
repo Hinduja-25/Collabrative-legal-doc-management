@@ -106,6 +106,10 @@ export const RedoIcon = icon(<><path d="M15.500 5 20 9.500 15.500 14" /><path d=
 export const CheckIcon = icon(<><path d="M20 11.2V12a8 8 0 1 1-4.7-7.300" /><path d="m8.500 11.500 3 3L20 6" /></>);
 export const PeopleIcon = icon(<><circle cx="9" cy="8" r="3.2" /><path d="M3 19.500c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500" /><path d="M16 5.200a3.200 3.200 0 0 1 0 5.600M17.500 14.500c2.100.700 3.500 2.500 3.500 5" /></>);
 export const MailIcon = icon(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7.500 8 6 8-6" /></>);
+export const AssistantIcon = icon(<><path d="M20 11.5a7 7 0 0 1-7 7H9l-4.5 2.5 1-4A7 7 0 0 1 11 4.5h2a7 7 0 0 1 7 7Z" /><path d="M8.5 11.500h.01M12 11.500h.01M15.500 11.500h.01" strokeWidth="2.400" /></>);
+export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
+export const MinusIcon = icon(<path d="M5 12h14" />);
+export const CloseIcon = icon(<path d="m6 6 12 12M18 6 6 18" />);
 export const ChevronIcon = icon(<path d="m6 9.5 6 6 6-6" />);
 export const UpIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const DownIcon = icon(<path d="M12 5v14M6 13l6 6 6-6" />);

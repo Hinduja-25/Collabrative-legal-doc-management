@@ -21,6 +21,7 @@ import './styles/auth.css';
 import './styles/landing.css';
 import './styles/cases.css';
 import './styles/case.css';
+import './styles/assistant.css';
 
 // Private data must not linger in a client cache after access changes:
 // queries are refetched on focus/reconnect and dropped quickly when unused.

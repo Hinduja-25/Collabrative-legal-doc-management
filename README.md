@@ -16,6 +16,7 @@ an AI (demo mode, prepared replies) to rewrite selected text under the same rule
 | 3. Real-time editing and recovery | Done |
 | 4. Git-style revisions, review and merge | Done |
 | 5. AI rewrite with prepared replies | Done (demo mode; no model or API key) |
+| Workspace Assistant (extra) | Done. Built-in rules by default; Google Gemini optional and not tested against the real service |
 | Connected check (page 12) | Steps 1–5 in full |
 
 ---
@@ -65,6 +66,7 @@ Edit `.env`:
 |---|---|
 | `DB_USER`, `DB_PASSWORD` | The MySQL login from 2.1 (`root` or `legal_ws`). |
 | `FILE_MASTER_KEY` | A new random key. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `ASSISTANT_AI`, `GEMINI_API_KEY` | Optional, for the Workspace Assistant: `gemini` and a key from Google AI Studio. Left as they are, nothing is sent outside. See 7.9. |
 | Everything else | Can stay as it is. |
 
 MySQL 8's default login method needs `allowPublicKeyRetrieval` on a local non-TLS connection.
@@ -125,9 +127,9 @@ The log-in page also has a button for each of these accounts, under **Test accou
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automated tests (17 files, 184 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm test` | All automated tests (19 files, 267 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
 | `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
-| `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, …). |
+| `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, `assistant`, …). |
 | `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
 | `npm run seed` | Reset to the starting state. |
 | `npm run package` | Builds the submission ZIP from the last commit (see [Packaging](#packaging)). |
@@ -373,6 +375,32 @@ approvals, merges, AI requests, replies, decisions and case-instruction changes.
 log (pino) prints only method, path without query string, status and error names; request
 bodies, cookies and secrets are redacted.
 
+### 7.9 Workspace Assistant
+
+The round button at the bottom right opens a chat that finds documents, cases and clients,
+opens pages, answers questions such as "who has access to this case?" and explains features.
+It only reads. It is separate from the AI rewriting.
+
+- **One message:** log-in check, limits, then the choice of ONE tool: a button names it, plain
+  requests are read by fixed rules (`assistant/rules.js`), anything else goes to Gemini if it is
+  on. The tool's arguments are checked (Zod), access is checked against the current rows, and
+  the server writes the answer from the database.
+- **The AI service never writes an answer.** It must return a tool call. Unknown tools, wrong
+  arguments, errors or 8 seconds without a reply: the fixed rules answer instead.
+- **Sent to Google when it is on:** the words typed now and earlier in this chat, the kind of page,
+  and the shape of earlier answers ("document list, 8 rows"). Not sent: names from results, ids,
+  emails, document or comment text. What people type can itself hold a name, and on Google's free
+  plan typed text may be used to improve its products. The window says that Gemini is on.
+- **Memory:** only in the open tab, cleared by New conversation, log-out, a change of person, or
+  when access to a case is removed. The log holds the tool name, time and success, never words.
+- **Limits:** 20 messages a minute per person, one at a time, 1,000 characters each.
+- **It cannot:** search inside text (it offers the Search page), create cases, or say who a review
+  is assigned to, because the app does not store that. "Waiting for you" means your role can do
+  the next step.
+
+To turn Gemini on, set `ASSISTANT_AI=gemini` and `GEMINI_API_KEY=...` in `.env` and restart.
+`ASSISTANT_MODEL` changes the model (default `gemini-3.1-flash-lite`, which Google plans to retire on 7 May 2027; use `gemini-3.5-flash-lite` then).
+
 ## 8. Latency
 
 **Method** (`server/scripts/measure-latency.js`):
@@ -433,6 +461,7 @@ but the edits stay in the history; run `npm run seed` afterwards.
 | Case instructions with sources, correct / delete, kept per case | `ai/context.js` | `ai.test.js` |
 | Only allowed services receive case data | `ai/aiService.js` (`checkOutbound`) | `ai.test.js` |
 | Re-check permission, input version, selection, context, cancellation; late/duplicate replies; all 8 ai_cases | `ai/aiService.js` | `ai.test.js`, `connected.test.js` |
+| Workspace Assistant: read-only tools, permissions, follow-ups, AI service faked | `assistant/`, `routes/assistant.js` | `assistant.test.js`, `assistantRules.test.js` |
 
 ## 10. Limitations
 
@@ -441,8 +470,9 @@ but the edits stay in the history; run `npm run seed` afterwards.
 - **Conflicts are decided per paragraph.** Two edits to *different words* of one paragraph merge; anything overlapping becomes a conflict for a person to decide, even when a smarter merge might have been possible.
 - **Word import/export keeps** headings, lists, numbering, bold, italic and the text, including Hindi. Tables, images, comments, tracked changes, fonts, margins and page breaks are not kept, and the import report lists them.
 - **The review table only reads three fields** (effective date, liability cap, notice period), using fixed sentence patterns written for the supplied documents.
-- **Local prototype only.** No HTTPS, no email sending (invitation codes are shown to the partner to pass on), no rate limiting (so also no limit on code guesses), a single server process, no file virus scanning.
+- **Local prototype only.** No HTTPS, no email sending (invitation codes are shown to the partner to pass on), no rate limiting except for the assistant (so also no limit on code guesses), a single server process, no file virus scanning.
 - **The AI is a demo.** The replies are prepared or come from a few fixed rewrite rules, and no real model is connected. A late proposal is refused if its paragraph changed at all, even outside the selected words. Ask again makes a fresh one.
+- **The assistant's built-in rules know common English questions only.** Unusual wording needs Gemini. Its limits per person are kept in the memory of one server.
 - **Tested only on Windows 11** with Chrome and Edge.
 
 ## Assumptions

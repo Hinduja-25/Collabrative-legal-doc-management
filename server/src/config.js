@@ -56,6 +56,15 @@ export const config = {
     .filter(Boolean),
   // Demo AI service: time per progress step (ms). Tests use a few ms.
   aiDemoStepMs: Number(process.env.AI_DEMO_STEP_MS || (isTest ? 5 : 700)),
+  // Workspace Assistant. Without ASSISTANT_AI=gemini AND a key it uses built-in rules
+  // only and sends nothing outside this server. Tests never use the real service.
+  assistant: {
+    ai: isTest ? 'off' : process.env.ASSISTANT_AI || 'off',
+    apiKey: isTest ? '' : process.env.GEMINI_API_KEY || '',
+    model: process.env.ASSISTANT_MODEL || 'gemini-3.1-flash-lite',
+    timeoutMs: 8000,
+    perMinute: isTest ? 100000 : 20,
+  },
   logLevel: isTest ? process.env.LOG_LEVEL_TEST || 'silent' : process.env.LOG_LEVEL || 'info',
   sampleDataDir: path.join(REPO_ROOT, 'sample_data'),
 };
