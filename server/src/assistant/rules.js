@@ -176,6 +176,11 @@ export function understand(message, ctx) {
   // ---- going somewhere ----
   const ref = /^(?:open|show|view|go|take me|back|return)(?: back)?(?: to)? (the|this|that|current|last|previous) (case|matter)$/.exec(t);
   if (ref) return call('navigateToPage', { page: 'case_documents', case: { that: 'last', last: 'last', previous: 'previous' }[ref[1]] || 'current' });
+  const theDoc = /^(?:open|show|view|go|take me|back|return)(?: me)?(?: back)?(?: to)? (the|this|that|current) (document|draft)$/.exec(t);
+  if (theDoc) {
+    if (theDoc[1] !== 'that' && ctx.page.reviewId) return call('navigateToPage', { page: 'document', document: 'current' }); // the document under review
+    return call('navigateToPage', { page: 'item', target: theDoc[1] !== 'that' && ctx.page.documentId ? 'current' : 'last' });
+  }
   if (/^(open|show|view|go|take|bring|navigate|back|return|see)\b/.test(t)) {
     const p = place(t, ctx);
     // "show documents created yesterday" is a search, not a page.

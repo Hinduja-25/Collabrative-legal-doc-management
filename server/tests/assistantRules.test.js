@@ -74,6 +74,12 @@ describe('built-in understanding', () => {
     expect(ask('Who is working on it?', { selected: [{}] }).args).toEqual({ case: 'last' });
   });
 
+  it('“the document” on a review page is the one under review', () => {
+    expect(ask('Open the document', { page: { reviewId: 'x' } })).toEqual({ tool: 'navigateToPage', args: { page: 'document', document: 'current' } });
+    expect(ask('Open the document', { page: { documentId: 'x' } }).args).toEqual({ page: 'item', target: 'current' });
+    expect(ask('Open the document').args).toEqual({ page: 'item', target: 'last' });
+  });
+
   it('orders are only explained, legal questions are declined', () => {
     for (const t of ['delete this document', 'approve the review', 'merge this branch', 'invite Rahul', 'Please create a new case']) {
       expect(ask(t)).toMatchObject({ tool: 'replyWithNotice', args: { notice: 'read_only' } });

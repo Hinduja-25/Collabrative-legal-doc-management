@@ -127,7 +127,7 @@ The log-in page also has a button for each of these accounts, under **Test accou
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automated tests (19 files, 267 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
+| `npm test` | All automated tests (19 files, 268 checks). They use the separate `legal_ws_test` database and `server/storage-test`, so your demo data is untouched. Each file resets that database first. About 4 minutes. |
 | `npm run test:connected` | Only the connected check from page 12, as one story (see below). About 45 s. |
 | `npm test -w server -- merge` | Any single test file by name (`access`, `files`, `members`, `documents`, `comments`, `findings`, `realtime`, `offline`, `restart`, `history`, `merge`, `ai`, `assistant`, …). |
 | `npm run measure:latency` | Edit-to-display time between two users (needs `npm run dev` running). See [Latency](#latency). |
